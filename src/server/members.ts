@@ -69,8 +69,8 @@ export async function changeMember(env:Env,user:User,userId:string,input:unknown
   const ownerOnly=before.roles.includes('admin')||next.includes('admin');
   if(ownerOnly&&row.owner_id!==user.id)fail('Only the club owner can add, change or remove a club admin.',403);
   if(before.version!==value.expectedVersion){
-   // The reply to this same change may have been lost.
-   const saved=await earlierSave<User>(env.DB,state,user,kind,{collection:'identities',id:userId,expectedVersion:value.expectedVersion},body=>sameRoles(body.roles,next)||value.action!=='roles');
+   // The reply to this same change may have been lost. That only counts while nothing has changed since.
+   const saved=before.version===value.expectedVersion+1&&await earlierSave<User>(env.DB,state,user,kind,{collection:'identities',id:userId,expectedVersion:value.expectedVersion},body=>sameRoles(body.roles,next)||value.action!=='roles');
    if(!saved)fail('Someone else changed this member. Check their access and try again.',409);
    return {member:before,endedAssignments:0};
   }
@@ -80,8 +80,9 @@ export async function changeMember(env:Env,user:User,userId:string,input:unknown
   // Tasks don't look at roles when they are used, so end them when a member stops being a scorer.
   // Everything else a role allows is checked against the current roles on every request.
   const stopsScoring=scores(before.roles)&&!scores(next),tasks=stopsScoring?await givenTasks(env.DB,state,userId):[];
-  const identity=await env.DB.prepare("SELECT * FROM aggregates WHERE generation=? AND collection='identities' AND id=?").bind(state.generation,userId).first<Aggregate<unknown>>();
-  const changes:Change[]=[{collection:'identities',id:userId,before:identity,body:{id:userId,name:before.name,email:before.email,roles:next}},
+  // The save compares this version, so it has to be the one checked above. Reading it again could pick up a later change.
+  const identity=(roles:Role[])=>({id:userId,name:before.name,email:before.email,roles});
+  const changes:Change[]=[{collection:'identities',id:userId,before:before.version?{generation:state.generation,collection:'identities',id:userId,version:before.version,body:identity(before.roles),deleted:0}:null,body:identity(next)},
    ...tasks.map(task=>({collection:'grants',id:task.id,before:task,body:revokeAssignment(task)}))];
   const active=value.action!=='remove',losesAdmin=before.roles.includes('admin')&&(!active||!next.includes('admin'));
   const session=(user as User&{sessionId?:string}).sessionId;

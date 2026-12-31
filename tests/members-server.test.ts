@@ -3,10 +3,13 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {unstable_splitSqlQuery} from 'wrangler';
-import {afterEach,describe,expect,it} from 'vitest';
+import {afterEach,describe,expect,it,vi} from 'vitest';
 import type {Bootstrap,Grant,OperationReceipt,Role,ScoreOperation,User} from '../src/domain/types';
 import {changeMember,type ClubMember} from '../src/server/members';
-import {restoreBundle,type Bundle} from '../src/server/portability';
+import * as authentication from '../src/server/auth';
+import {site,type Env} from '../src/server/db';
+import {app} from '../src/server/index';
+import type {ClubRecords} from '../src/server/portability';
 import {recurve,home,restoreTarget,visitingArcherFixture} from './visiting-archer-fixture';
 
 type List={owner:boolean;members:ClubMember[]};
@@ -150,6 +153,39 @@ describe('club members',()=>{
   await f.refused(409,f.admin,f.stranger,{action:'restore'});
  });
 
+ it('refuses an old edit when two later changes put the roles back while it was being read',async()=>{
+  const f=await club(),{version}=await f.member(f.keeper),DB=f.env.DB,prepare=DB.prepare.bind(DB);
+  let later=false;
+  // Both changes land straight after this edit reads the member.
+  DB.prepare=((query:string)=>{
+   const statement=prepare(query);if(later||!query.includes('AS owner_id')||!query.includes('WHERE u.id=?'))return statement;
+   return {bind:(...values:unknown[])=>({first:async()=>{
+    const row=await statement.bind(...values).first();later=true;
+    await changeMember(f.env,f.owner,f.keeper.id,{action:'roles',roles:['coach'],expectedVersion:version});
+    await changeMember(f.env,f.owner,f.keeper.id,{action:'roles',roles:['scorer'],expectedVersion:version+1});
+    return row;
+   }})} as unknown as D1PreparedStatement;
+  }) as D1Database['prepare'];
+  await expect(changeMember(f.env,f.admin,f.keeper.id,{action:'roles',roles:['participant'],expectedVersion:version})).rejects.toMatchObject({status:409,message:expect.stringContaining('Someone else changed this member')});
+  expect(later).toBe(true);
+  expect(await f.member(f.keeper)).toMatchObject({roles:['scorer'],version:version+2});expect(f.audit()).toHaveLength(2);
+ });
+
+ it('doesn’t report an old change as saved once a later one has replaced it',async()=>{
+  const f=await club(),conflict=/Someone else changed this member/,{version}=await f.member(f.keeper);
+  const remove={action:'remove'},restore={action:'restore'},coach={action:'roles',roles:['coach'] as Role[]};
+  await f.done(f.admin,f.keeper,remove,version);await f.done(f.admin,f.keeper,restore,version+1);
+  expect(await f.refused(409,f.admin,f.keeper,remove,version)).toMatch(conflict);
+  await f.done(f.admin,f.keeper,restore,version+1);
+  await f.done(f.admin,f.keeper,remove);
+  expect(await f.refused(409,f.admin,f.keeper,restore,version+1)).toMatch(conflict);
+  await f.done(f.admin,f.keeper,restore);
+  const before=(await f.member(f.keeper)).version;
+  await f.done(f.admin,f.keeper,coach,before);await f.done(f.admin,f.keeper,coach,before);
+  await f.done(f.admin,f.keeper,{action:'roles',roles:['scorer']});
+  expect(await f.refused(409,f.admin,f.keeper,coach,before)).toMatch(conflict);
+ });
+
  it('refuses incomplete, unknown and unchanged requests',async()=>{
   const f=await club(),{version}=await f.member(f.keeper);
   for(const body of [{},{action:'delete'},{action:'roles'},{action:'roles',roles:[]},{action:'roles',roles:['owner']},{action:'roles',roles:['coach','coach']},{action:'remove',roles:['coach']},{action:'roles',roles:['scorer']}])
@@ -167,22 +203,74 @@ describe('club members',()=>{
   await f.done(f.owner,f.third,{action:'roles',roles:['scorer']});expect(await waiting()).toEqual(['three']);
  });
 
- it('exports and imports a club whose members changed',async()=>{
-  const f=await club();await f.enter('Open');await f.deliver(await f.operations(await f.assign()));
-  await f.done(f.owner,f.keeper,{action:'roles',roles:['coach']});await f.done(f.owner,f.keeper,{action:'remove'});
-  const bundle=JSON.parse(JSON.stringify(await f.read<Bundle>(f.owner,'export'))) as Bundle,target=await restoreTarget();
-  await restoreBundle(target.env,target.admin,bundle);
-  const scores=await target.env.DB.prepare("SELECT id FROM aggregates WHERE collection='scores' AND generation=(SELECT generation FROM site)").all();
-  expect(scores.results).toHaveLength(6);
-  const {results}=await target.env.DB.prepare("SELECT kind FROM audit WHERE kind LIKE 'member-%' ORDER BY rowid").all<{kind:string}>();
-  expect(results.map(r=>r.kind).sort()).toEqual(['member-removed','member-roles-changed']);
+ it('refuses an invitation from an admin whose access ended after the request was let in',async()=>{
+  const f=await club(),body={name:'Late',email:'late@club.test',roles:['admin']};
+  const invites=()=>f.sql.prepare('SELECT id,name FROM invites ORDER BY name').all();
+  await f.post(f.owner,'admin/invites',{...body,name:'Kept'});
+  const kept=invites(),cancel=(who:User)=>f.send(who,'admin/invites/'+String(kept[0]!.id)+'/revoke',{});
+  // The fixture still hands each route the account as it was when the request arrived.
+  const refused=async(who:User)=>{
+   const reply=await f.send(who,'admin/invites',body);
+   expect(reply.status).toBe(403);expect(await reply.json()).toMatchObject({error:'An administrator is required.'});
+   expect((await cancel(who)).status).toBe(409);expect(invites()).toEqual(kept);
+  };
+  await f.done(f.owner,f.admin,{action:'remove'});await refused(f.admin);
+  await f.done(f.owner,f.third,{action:'roles',roles:['scorer']});await refused(f.third);
+  const session=f.sql.prepare('UPDATE "session" SET expiresAt=? WHERE userId=?');
+  session.run('2020-01-01T00:00:00.000Z',f.owner.id);await refused(f.owner);
+  session.run('2099-01-01T00:00:00.000Z',f.owner.id);
+  expect((await cancel(f.owner)).status).toBe(200);expect(invites()).toEqual([]);
+ });
+
+ it('exports and imports a club whose members changed, with every score, scorer and change intact',async()=>{
+  const f=await club();await f.enter('Open');const grant=await f.assign();await f.deliver(await f.operations(grant));
+  // Exports put history in time order, so give each change its own millisecond.
+  for(const [who,change] of [[f.owner,{action:'roles',roles:['coach'] as Role[]}],[f.admin,{action:'remove'}],[f.admin,{action:'restore'}],[f.admin,{action:'remove'}]] as const){
+   await f.done(who,f.keeper,change as {action:string;roles?:Role[]});await new Promise(resolve=>setTimeout(resolve,2));
+  }
+  const call=async<T>(env:Env,as:User,path:string,body?:object)=>{
+   vi.mocked(authentication.currentUser).mockImplementation(async()=>as);
+   const reply=await app.request('/api/'+path,body?{method:'POST',headers:{Origin:env.APP_ORIGIN!,'Content-Type':'application/json'},body:JSON.stringify(body)}:{},env),text=await reply.text();
+   expect(reply.status,path+' '+text.slice(0,300)).toBe(200);return JSON.parse(text) as T;
+  };
+  const kept=async(env:Env)=>{
+   const {generation}=await site(env.DB),all=async(sql:string):Promise<Record<string,unknown>[]>=>(await env.DB.prepare(sql).bind(generation).all<Record<string,unknown>>()).results;
+   return {
+    scores:(await all("SELECT id,version,entry_id,keeper_id AS keeper,body FROM aggregates WHERE generation=? AND collection='scores' ORDER BY id")).map(({keeper,...row})=>({...row,keeper,body:JSON.parse(String(row.body)) as unknown})),
+    sent:await all('SELECT id,actor_id,entry_id,status,body,receipt,received_at FROM operations WHERE generation=? ORDER BY id'),
+    history:await all("SELECT kind,actor_id,at,before_json,after_json,reason FROM audit WHERE generation=? AND kind LIKE 'member-%' ORDER BY rowid"),
+   };
+  };
+  const before=await kept(f.env);
+  const {ticket,records}=await call<{ticket:string;records:ClubRecords}>(f.env,f.owner,'export/start',{});
+  expect([records.version,records.evidenceFiles]).toEqual([4,[]]);
+  await call(f.env,f.owner,'export/finish',{ticket});
+
+  const {env,admin}=await restoreTarget(),{site_id:siteId,generation,revision}=await site(env.DB);
+  const {journal,audit,operations,checksum,...metadata}=JSON.parse(JSON.stringify(records)) as ClubRecords;
+  const {id}=await call<{id:string}>(env,admin,'restore/start',{siteId,generation,revision,checksum});
+  await call(env,admin,'restore/stage',{id,index:0,pages:[{kind:'journal',rows:journal},{kind:'audit',rows:audit},{kind:'operations',rows:operations}]});
+  await call(env,admin,'restore/finish',{id,checksum,parts:1,metadata});
+
+  const after=await kept(env);
+  expect(after).toEqual(before);
+  expect(after.scores).toHaveLength(6);expect(new Set(after.scores.map(score=>score.keeper))).toEqual(new Set(['keeper']));
+  expect(new Set(after.sent.map(row=>row.actor_id))).toEqual(new Set(['keeper']));
+  const was=(roles:Role[],active:boolean)=>({userId:'keeper',roles,active});
+  expect(after.history.map(row=>[row.kind,row.actor_id,JSON.parse(String(row.before_json)),JSON.parse(String(row.after_json))])).toEqual([
+   ['member-roles-changed','organizer',was(['scorer'],true),{...was(['coach'],true),endedAssignments:[grant.id]}],
+   ['member-removed','second-admin',was(['coach'],true),was(['coach'],false)],
+   ['member-restored','second-admin',was(['coach'],false),was(['coach'],true)],
+   ['member-removed','second-admin',was(['coach'],true),was(['coach'],false)]]);
+  // The history comes across. The old accounts don't.
+  expect((await call<List>(env,admin,'admin/members')).members.map(member=>member.id)).toEqual([admin.id]);
  });
 });
 
 describe('a removed member’s sign-in',()=>{
  const open:Miniflare[]=[],origin='http://localhost:8787',password='Synthetic-password-1!';
  afterEach(async()=>{await Promise.all(open.splice(0).map(mf=>mf.dispose()));});
- it('stops at once on every device, keeps a waiting score sendable, and works again after restoring',async()=>{
+ async function worker(){
   const root=fileURLToPath(new URL('../',import.meta.url));
   const bundled=await build({entryPoints:['src/server/index.ts'],absWorkingDir:root,bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],conditions:['workerd','worker','browser'],external:['node:*','cloudflare:*'],target:'es2022'});
   const mf=new Miniflare(convertV4MiniflareOptions({modules:true,script:bundled.outputFiles[0].text,compatibilityDate:'2026-11-19',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],r2Buckets:['EVIDENCE'],
@@ -197,9 +285,39 @@ describe('a removed member’s sign-in',()=>{
   };
   const ok=async<T>(...args:Parameters<typeof call>)=>{const reply=await call(...args),text=await reply.text();expect(reply.status,args[0]+' '+text.slice(0,300)).toBe(200);return JSON.parse(text) as T;};
   const cookies=(reply:Awaited<ReturnType<typeof call>>)=>reply.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
-  const setup=await call('setup','',{name:'Olive Owner',email:'owner@example.test',password}),owner=cookies(setup);
-  const {token}=await ok<{token:string}>('admin/invites',owner,{name:'Mia Member',email:'mia@example.test',roles:['scorer']});
-  const joined=await call('invites/accept','',{token,password}),phone=cookies(joined),{user}=await joined.json() as {user:User};
+  const owner=cookies(await call('setup','',{name:'Olive Owner',email:'owner@example.test',password}));
+  const invite=async(as=owner)=>(await ok<{token:string}>('admin/invites',as,{name:'Mia Member',email:'mia@example.test',roles:['scorer']})).token;
+  return {db,call,ok,cookies,owner,invite};
+ }
+
+ it('leaves no account behind when the invitation is cancelled while it is being accepted',async()=>{
+  const {db,call,ok,cookies,owner,invite}=await worker();
+  const rows=async()=>Object.fromEntries(await Promise.all(['user','account','session','members','invites'].map(async table=>[table,(await db.prepare(`SELECT * FROM "${table}" ORDER BY 1`).all()).results])));
+  const mia=async()=>[await db.prepare("SELECT count(*) AS n FROM \"user\" WHERE email='mia@example.test'").first('n'),await db.prepare('SELECT count(*) AS n FROM account').first('n'),await db.prepare('SELECT count(*) AS n FROM members').first('n')];
+  const before=await rows();
+  // Removing the admin who sent it does this. Here it lands after the new login is made and before the membership.
+  const cancelWhileJoining=()=>db.prepare('CREATE TRIGGER cancel_while_joining AFTER INSERT ON "session" BEGIN DELETE FROM invites WHERE claimed_by IS NULL; END').run();
+  const first=await invite();await cancelWhileJoining();
+  const cancelled=await call('invites/accept','',{token:first,password});
+  expect(cancelled.status).toBe(400);expect(await cancelled.json()).toMatchObject({error:'This invitation was cancelled.'});
+  expect(cancelled.headers.getSetCookie()).toEqual([]);expect(await rows()).toEqual(before);
+
+  // If the clean-up can't finish, none of it happens: the login is left whole, as before.
+  await db.prepare("CREATE TRIGGER stop_clean_up BEFORE DELETE ON \"user\" BEGIN SELECT RAISE(ABORT,'stopped'); END").run();
+  const stopped=await call('invites/accept','',{token:await invite(),password});
+  expect(stopped.status).toBeGreaterThanOrEqual(500);expect(stopped.headers.getSetCookie()).toEqual([]);
+  expect(await mia()).toEqual([1,2,1]);
+  expect((await call('login','',{email:'mia@example.test',password})).status).toBe(403);
+  await db.batch(['DROP TRIGGER stop_clean_up','DROP TRIGGER cancel_while_joining','DELETE FROM "user" WHERE email=\'mia@example.test\''].map(sql=>db.prepare(sql)));
+
+  const joined=await call('invites/accept','',{token:await invite(),password});expect(joined.status).toBe(200);
+  const {user}=await ok<{user:User}>('session',cookies(joined));expect(user).toMatchObject({email:'mia@example.test',roles:['scorer']});
+  expect((await ok<List>('admin/members',owner)).members.map(member=>member.email).sort()).toEqual(['mia@example.test','owner@example.test']);
+ },60_000);
+
+ it('stops at once on every device, keeps a waiting score sendable, and works again after restoring',async()=>{
+  const {db,call,ok,cookies,owner,invite}=await worker();
+  const joined=await call('invites/accept','',{token:await invite(),password}),phone=cookies(joined),{user}=await joined.json() as {user:User};
   const signIn=()=>call('login','',{email:'mia@example.test',password}),tablet=cookies(await signIn());
   const item=async<T>(collection:string,value:object)=>(await ok<{item:T}>('admin/'+collection,owner,{item:value})).item;
   const {defaultPreset}=await import('../src/domain/seed');
