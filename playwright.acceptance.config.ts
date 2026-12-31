@@ -8,7 +8,7 @@ export default defineConfig({
   testDir:'./tests/acceptance',
   outputDir:'.local/acceptance',
   timeout:240_000,
-  use:{...mobile.use,trace:'off',screenshot:'only-on-failure'},
+  use:{...mobile.use,trace:process.env.GITHUB_ACTIONS?'retain-on-failure':'off',screenshot:'only-on-failure'},
   projects:[
     ...mobile.projects!,
     {name:'compact-chromium',use:{...devices['Pixel 7'],viewport:{width:360,height:800}}},

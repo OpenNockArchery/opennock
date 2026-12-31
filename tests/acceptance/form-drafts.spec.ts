@@ -278,8 +278,10 @@ test('Unfinished groups and scoring access stay on the device and never revise t
   // An archer picked here and then grouped elsewhere stays there unless someone decides otherwise.
   const person=await create<Person>('people',{id:uuid(),name:'Gray Holt',bowTypes:['Recurve'],fields:{},coachIds:[],guardianIds:[]}),gray=await create<Entry>('entries',{...avery,id:uuid(),archerId:person.id,name:'Gray Holt',archerNumber:'9'}),one=(await groups()).find(item=>item.name==='Group 1')!;
   const groupOf=async()=>(await snapshot()).entries.find(item=>item.id===gray.id)!.groupId,moved=page.getByRole('group',{name:'Assignment of Gray Holt',exact:true});
-  await back();await box('Group').selectOption(six.id);await press(tick('Gray Holt'));await expect.poll(stored).toBe(1);await site.elsewhere('/admin/groups',{item:{...one,entryIds:[gray.id]}});
-  await press(button('Save group'));await expect(moved).toContainText('Gray Holt was assigned after you chose them and is now in Group 1.');expect(await groupOf()).toBe(one.id);
+  await back();await box('Group').selectOption(six.id);await press(tick('Gray Holt'));await expect.poll(stored).toBe(1);
+  // Keep the app from hearing about it before the save, so the server has to refuse.
+  await page.route('**/api/changes?*',async route=>{const reply=await route.fetch();await route.fulfill({response:reply,json:{...await reply.json(),changed:false}});});
+  await site.elsewhere('/admin/groups',{item:{...one,entryIds:[gray.id]}});await press(button('Save group'));await page.unroute('**/api/changes?*');await expect(moved).toContainText('Gray Holt was assigned after you chose them and is now in Group 1.');expect(await groupOf()).toBe(one.id);
   await back();await box('Group').selectOption(six.id);await expect(moved).toBeVisible();await expect(button('Save group')).toBeDisabled();await shot('group-archer-moved');
   await press(button('Leave them there'));await expect(moved).toHaveCount(0);await expect(tick('Gray Holt')).not.toBeChecked();await expect.poll(stored).toBe(0);
   await press(tick('Gray Holt'));await expect(moved).toHaveCount(0);await press(button('Save group'));await expect(done).toBeVisible();await expect.poll(groupOf).toBe(six.id);await expect.poll(stored).toBe(0);

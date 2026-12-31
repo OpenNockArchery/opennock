@@ -182,7 +182,8 @@ test('share two parts privately, retry the ordered PDF and restore both crops',a
    expect(downloads).toEqual(['Scorecard-B.pdf']);
    await verifyPdf(pdf,images,[source.name,source.id,source.hash,card.id,card.captureId]);
 
-   const exported=await admin.get('/api/export');
+   // The local server can close a connection that sat unused.
+   const exported=await admin.get('/api/export',{maxRetries:2});
    expect(exported.status()).toBe(200);
    const bundle=await exported.json() as Bundle;
    expect(bundle.evidenceFiles).toHaveLength(3);
