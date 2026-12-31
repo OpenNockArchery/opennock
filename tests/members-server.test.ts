@@ -315,6 +315,20 @@ describe('a removed member’s sign-in',()=>{
   expect((await ok<List>('admin/members',owner)).members.map(member=>member.email).sort()).toEqual(['mia@example.test','owner@example.test']);
  },60_000);
 
+ it('never lets someone who was removed turn on an authenticator for their old login',async()=>{
+  const {db,call,ok,cookies,owner,invite}=await worker();
+  const joined=await call('invites/accept','',{token:await invite(),password}),{user}=await joined.json() as {user:User};
+  const change=async(action:string)=>ok<Changed>('admin/members/'+user.id,owner,{action,expectedVersion:(await ok<List>('admin/members',owner)).members.find(m=>m.id===user.id)!.version});
+  const direct=async()=>cookies(await call('auth/sign-in/email','',{email:'mia@example.test',password}));
+  const enable=(cookie:string)=>call('auth/two-factor/enable',cookie,{password,method:'totp',issuer:'Open Nock'});
+  await change('remove');
+  const refused=await enable(await direct());expect(refused.status).toBe(403);
+  expect(await db.prepare('SELECT count(*) AS n FROM "twoFactor"').first('n')).toBe(0);
+  await change('restore');
+  expect((await call('login','',{email:'mia@example.test',password})).status).toBe(200);
+  expect((await enable(await direct())).status).toBe(200);
+ },60_000);
+
  it('stops at once on every device, keeps a waiting score sendable, and works again after restoring',async()=>{
   const {db,call,ok,cookies,owner,invite}=await worker();
   const joined=await call('invites/accept','',{token:await invite(),password}),phone=cookies(joined),{user}=await joined.json() as {user:User};

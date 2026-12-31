@@ -126,6 +126,9 @@ export function auth(env: Env, request: Request, allowSignup = false, renew?:typ
           }
         }catch{throw new APIError('SERVICE_UNAVAILABLE',{message:'Sign-in is temporarily unavailable. Try again shortly.'},{'Retry-After':'2'});}
         for(const principal of principals)await consumeAccount('mfa',principal,true);
+        // Someone who was removed must not change how the account signs in if it's restored later.
+        // The shared identity service also starts from these settings and has no member list.
+        if(!hosted&&!allowSignup)for(const principal of principals)if(!await available(()=>env.DB.prepare('SELECT 1 FROM members WHERE user_id=? AND active=1').bind(principal).first()))throw new APIError('FORBIDDEN',{message:'This account has no active club invitation.'});
       }
     })},
     plugins: [username(), twoFactor({issuer: 'Open Nock'})],

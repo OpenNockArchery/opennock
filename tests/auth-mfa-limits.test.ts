@@ -44,6 +44,7 @@ function fixture(){
  // The installed D1 adapter writes ISO strings even though SQLite's schema
  // declares INTEGER affinity. Match its real representation, including expiry.
  for(const user of ['adult-a','adult-b'])sql.prepare('INSERT INTO "user"(id,name,email,createdAt,updatedAt,twoFactorEnabled) VALUES(?,?,?,?,?,1)').run(user,`Synthetic ${user}`,`${user}@example.test`,date(instant),date(instant));
+ for(const user of ['adult-a','adult-b'])sql.prepare('INSERT INTO members(user_id,roles) VALUES(?,?)').run(user,'["scorer"]');
  let sequence=0;
  const signed=async(name:string,value:string,key=secret)=>(await serializeSignedCookie(name,value,key,{httpOnly:true,secure:true,path:'/'})).split(';')[0];
  const challenge=async(user='adult-a',expires=Date.now()+600_000)=>{
