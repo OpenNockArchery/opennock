@@ -101,7 +101,11 @@ test('reconnect an offline group, keep both edits and resolve just the disputed 
   async function login(view:Page,account:typeof scorer,offline=false){
    view.setDefaultTimeout(16000);
    await view.bringToFront();
-   if(offline)await view.reload();else await view.goto('/');
+   if(offline){
+    // Chromium on Linux tells the closing page it is online again, and the app then sends its waiting scores.
+    await view.evaluate(()=>{window.fetch=()=>Promise.reject(new TypeError('Offline'));});
+    await view.reload();
+   }else await view.goto('/');
    await view.getByLabel('Email',{exact:true}).fill(account.email);
    await view.getByLabel('Password',{exact:true}).fill(account.password);
    if(offline)await press(button('Sign in',view));else await submitOnlineAuthentication(view,'Sign in',false,hasTouch);
@@ -243,7 +247,7 @@ test('reconnect an offline group, keep both edits and resolve just the disputed 
    expect(evidence.operation).toMatchObject({grantId:grant.id,entryId:entries[0].id,keeperId:scorer.user.id,end:1,baseRevision:3,predecessorId:original.lastOperationId});
    if(loseReply){
     expect(lost.filter(r=>r.status==='conflict')).toMatchObject([{operationId:evidence.operation.id,conflictingRevision:online.revision}]);
-    expect(lost.some(r=>r.status==='received')).toBe(true);
+    expect(lost).toContainEqual(expect.objectContaining({status:'received'}));
     for(const receipt of lost){
      const expected=receipt.status==='received'?{...receipt,status:'duplicate'}:receipt;
      expect(retries).toContainEqual(expect.objectContaining(expected));

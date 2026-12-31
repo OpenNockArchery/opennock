@@ -245,10 +245,12 @@ test('two archers on one page receive only their own card after the sheet is rev
      canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
      const context=canvas.getContext('2d')!;context.drawImage(img,0,0);
      const data=context.getImageData(0,0,canvas.width,canvas.height).data;
+     // Each card has a solid bar in its own colour. Linux also tints the edges of small text, so match the bar itself.
+     const like=(i:number,bar:number[])=>bar.every((value,n)=>Math.abs(data[i+n]-value)<=30);
      let red=0,blue=0;
      for(let i=0;i<data.length;i+=4){
-      if(data[i]>170&&data[i+2]<50)red++;
-      if(data[i+2]>170&&data[i]<50)blue++;
+      if(like(i,[214,33,20]))red++;
+      if(like(i,[26,69,217]))blue++;
      }
      return {red,blue};
     });
@@ -264,7 +266,7 @@ test('two archers on one page receive only their own card after the sheet is rev
    }
    // Move the three files into a clean, isolated Worker. Verify the original
    // and both crops still have the original hashes, bindings and bytes.
-   const exported=await admin.get(origin+'/api/export');
+   const exported=await admin.get(origin+'/api/export',{maxRetries:2});
    expect(exported.status()).toBe(200);
    const bundle=await exported.json();
    expect(bundle.evidenceFiles).toHaveLength(3);
@@ -474,7 +476,8 @@ test('resume a missing area, withdraw a misdirected copy and restore the three r
      if(read.ok())await validateCardRaster(new Uint8Array(await read.body()),824,416);
     }
    }
-   const exported=await admin.get('/api/export');
+   // The local server can close a connection that sat unused.
+   const exported=await admin.get('/api/export',{maxRetries:2});
    expect(exported.status()).toBe(200);
    const bundle=await exported.json();
    expect(bundle.evidenceFiles).toHaveLength(5);
