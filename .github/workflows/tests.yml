@@ -1,0 +1,116 @@
+name: Tests
+
+# These jobs need no secrets and deploy nothing.
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: Browser tests to run
+        type: choice
+        options: [every device, one device each]
+        default: every device
+  schedule:
+    - cron: '17 9 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  # The nightly run is only for a public repository, where these machines are free.
+  plan:
+    if: github.event_name != 'schedule' || !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      options: ${{ steps.plan.outputs.options }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - id: plan
+        env:
+          EVERY_DEVICE: ${{ github.event_name == 'schedule' || inputs.devices == 'every device' }}
+        run: |
+          if [ "$EVERY_DEVICE" = true ]; then
+            echo 'options=--all-devices' >> "$GITHUB_OUTPUT"
+            echo "shards=$(seq 1 12 | jq -cs .)" >> "$GITHUB_OUTPUT"
+          else
+            echo 'options=--each-once' >> "$GITHUB_OUTPUT"
+            echo "shards=$(seq 1 4 | jq -cs .)" >> "$GITHUB_OUTPUT"
+          fi
+
+  code:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.8.1
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: build
+          path: dist/client/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  browsers:
+    needs: [plan, code]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.8.1
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build
+          path: dist/client/
+      - env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          OPTIONS: ${{ needs.plan.outputs.options }}
+        run: node scripts/browser-tests.mjs --workers=2 --output=ci --shard="$SHARD" $OPTIONS
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: failures-${{ matrix.shard }}
+          path: |
+            .local/batch/ci/
+            .local/batch/ci-logs/
+          include-hidden-files: true
+          retention-days: 3
+
+  # Branch rules require this one job, whatever the number of parts above.
+  passed:
+    if: always() && (github.event_name != 'schedule' || !github.event.repository.private)
+    needs: [code, browsers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULTS: ${{ needs.code.result }} ${{ needs.browsers.result }}
+        run: test "$RESULTS" = 'success success'

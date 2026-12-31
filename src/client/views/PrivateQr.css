@@ -1,0 +1,6 @@
+.private-qr,.scanner video{width:min(100%,17rem);height:auto;margin:auto;display:block;border-radius:10px}
+.scanner{display:grid;justify-items:start;gap:.4rem;min-width:0}
+.scanner video{background:#111d34;max-height:40vh}
+.scanner p{font-size:.95rem;color:var(--dim)}
+.secret-output{font-family:monospace;user-select:all;overflow-wrap:anywhere;letter-spacing:.035em;color:#173eaa;padding:.6rem;border-radius:.5rem;background:var(--tint)}
+@media print{.private-qr,.scanner,.secret-output,.quick-secret{display:none!important}}

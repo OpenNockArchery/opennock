@@ -1,0 +1,140 @@
+import {expect,type APIRequestContext,type Locator} from '@playwright/test';
+import {test} from '../empty-workspace';
+import {withMobileOwner} from '../mobile/owner-fixture';
+import {submitOnlineAuthentication} from '../auth-browser';
+import type {Bootstrap} from '../../src/domain/types';
+import type {PracticeLibrary,SavedPractice} from '../../src/domain/quick-practice';
+
+test.use({trace:'off',video:'off',screenshot:'off'});
+test('a participant scores themselves with an existing archer and a same-name guest, then tracks home practice privately',async({emptyOrigin:origin,page,context},info)=>{
+ page.setDefaultTimeout(15000);
+ const uuid=()=>crypto.randomUUID();
+ const button=(name:string)=>page.getByRole('button',{name,exact:true});
+ const press=async(l:Locator)=>{if(info.project.use.hasTouch)await l.tap();else await l.click();};
+ const nav=async(name:string)=>{
+  if(await button('Toggle navigation').isVisible())await press(button('Toggle navigation'));
+  await press(button(name));
+ };
+ const capture=async(file:string)=>{
+  await expect(page.locator('.quick-secret')).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  // Let the mobile tap highlight fade before capturing the settled layout.
+  if(info.project.use.hasTouch)await page.waitForTimeout(350);
+  await page.screenshot({path:info.outputPath(file+'.png'),fullPage:true,scale:'css',animations:'disabled'});
+ };
+ async function api<T>(client:APIRequestContext,path:string,body?:object){
+  const response=body?await client.post(origin+'/api'+path,{headers:{Origin:origin},data:body}):await client.get(origin+'/api'+path);
+  expect(response.status(),path).toBe(200);return await response.json() as T;
+ }
+ const boot=(client:APIRequestContext)=>api<Bootstrap>(client,'/bootstrap');
+ const user={email:uuid()+'@example.test',password:uuid()+'7aB!',name:'Jordan C.'};
+ const login=async(offline=false)=>{
+  await page.getByLabel('Email',{exact:true}).fill(user.email);
+  await page.getByLabel('Password',{exact:true}).fill(user.password);
+  if(offline)await press(button('Sign in'));else await submitOnlineAuthentication(page);
+  await expect(page.locator('.topbar')).toBeVisible();
+ };
+ const score=async(...arrows:string[])=>{
+  const keypad=page.getByRole('group',{name:'Arrow value keypad'});
+  for(const arrow of arrows)await press(keypad.getByRole('button',{name:arrow,exact:true}));
+  await expect(page.getByRole('status',{name:'Current end save status'})).toContainText('3 of 3 arrows');
+ };
+ const oneEnd=async(distance:string)=>{
+  await page.getByLabel('Distance (optional)',{exact:true}).fill(distance);
+  const round=page.locator('.quick summary').filter({hasText:'Round'});
+  await press(round);await page.getByLabel('Ends',{exact:true}).fill('1');await press(round);
+ };
+ const finish=async()=>{await press(button('Finish practice'));await press(button('Finish and lock scores'));};
+ await withMobileOwner(origin,async admin=>{
+  const grant=await api<{token:string}>(admin,'/admin/invites',{email:user.email,name:user.name,roles:['participant']});
+  const actor=(await api<{user:{id:string}}>(page.request,'/invites/accept',{...user,token:grant.token})).user.id;
+  const sam=uuid(),hidden=uuid();
+  for(const [id,name,guardianIds] of [[sam,'Sam R.',[actor]],[hidden,'Hidden profile',[]]] as const){
+   await api(admin,'/admin/people',{item:{id,name,bowTypes:['Recurve'],fields:{},coachIds:[],guardianIds}});
+  }
+  const before=await boot(admin);
+  const library=(client:APIRequestContext,account:string)=>api<PracticeLibrary>(client,'/quick-practice',{action:'library',offset:0,actor:account,siteId:before.siteId,generation:before.generation});
+  await page.goto(origin+'/');await login();
+  await press(page.locator('.connection'));await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+  await press(button('Close device status'));
+  await nav('Quick practice');
+  await expect(page.locator('.quick')).toContainText('Always private');
+  await expect(page.locator('.quick')).toContainText('kept for 60 days');
+  await press(button('Me'));await press(button('Add archer'));
+  await expect(page.locator('.quick-options button')).toHaveCount(1);
+  await expect(page.locator('.quick-options')).not.toContainText('Hidden profile');
+  await page.getByLabel('Find an archer').fill('sam');
+  await press(button('Sam R.'));await expect(button('Remove Sam R.')).toBeVisible();
+  await press(button('Add archer'));
+  await page.getByRole('searchbox',{name:'Find an archer'}).fill('Sam R.');await press(button('Add guest'));
+  await oneEnd('18');
+  await capture('15-mixed-practice');
+  await press(button('Start scoring'));
+  const group=page.getByRole('group',{name:'Choose an archer'});
+  await expect(group.getByRole('button')).toHaveCount(3);
+  const labels=await group.locator('.guest-label').allTextContents();
+  expect(new Set(labels).size).toBe(3);
+  await score('X','9','M');
+  await expect(page.getByRole('status',{name:'Current end save status'})).toContainText('Received by server');
+  await context.setOffline(true);
+  await press(button('Next Archer'));await score('7','8','9');
+  await press(button('Next Archer'));await score('3','4','5');
+  await finish();
+  await expect(page.getByText(/Your card will appear in My shooting/)).toBeVisible();
+  await press(page.getByRole('group',{name:'Choose a scorecard'}).getByRole('button').nth(1));
+  await expect(page.getByText('Sharing will be available after this practice syncs.')).toBeVisible();
+  await page.reload();await login(true);await nav('Quick practice');
+  await press(page.getByRole('button',{name:/Jordan.*Review/}));
+  await expect(page.getByText(/Your card will appear in My shooting/)).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText('Saved to My shooting')).toBeVisible({timeout:30000});
+  await expect(button('Share scorecard')).toHaveCount(0);
+  const mine=await library(page.request,actor);
+  expect(mine.practices).toHaveLength(1);expect(mine.cards).toHaveLength(1);
+  expect(mine.cards[0].card.round).toEqual([['X','9','M']]);expect(mine.cards[0].person).toBeNull();
+  const source=await api<SavedPractice>(page.request,'/quick-practice',{action:'read',actor,siteId:before.siteId,generation:before.generation,id:mine.practices[0].id});
+  expect(source.practice.guests.map(g=>g.personId)).toEqual([undefined,sam,undefined]);
+  expect(source.practice.guests.map(g=>g.code)).toEqual(labels);
+  expect(source.links).toEqual({[labels[0]]:'linked'});
+  const choose=page.getByRole('group',{name:'Choose a scorecard'}).getByRole('button');
+  await press(choose.nth(1));await expect(page.locator('.quick-card')).toContainText('24 pts');
+  await expect(button('Share scorecard')).toBeVisible();
+  await press(choose.nth(2));await expect(page.locator('.quick-card')).toContainText('12 pts');
+  await press(choose.first());await press(button('View my shooting'));
+  const stats=page.locator('.private-totals dd'),rows=page.locator('.private-entry');
+  await expect(stats).toHaveText(['1','3','1']);await expect(rows).toContainText('19 pts');
+  await expect(rows).toContainText('6.33');
+  await page.getByLabel('Whose history').selectOption(sam);
+  await expect(page.getByText('No saved cards yet')).toBeVisible();
+  await expect(rows).toHaveCount(0);
+  await page.getByLabel('Whose history').selectOption('');
+  await press(button('Score myself'));
+  await expect(button('Me')).toHaveAttribute('aria-pressed','true');
+  await oneEnd('10');await press(button('Start scoring'));
+  await press(page.getByRole('group',{name:'Arrow value keypad'}).getByRole('button',{name:'8',exact:true}));
+  await expect(page.getByRole('status',{name:'Current end save status'})).toContainText('1 of 3 arrows');
+  await press(button('My practices'));
+  await press(page.getByRole('button',{name:/Practice in progress.*Resume/}));
+  await expect(button('Arrow 1, 8')).toBeVisible();
+  await score('9','X');await finish();
+  await press(button('View my shooting'));
+  await expect(stats).toHaveText(['2','6','2']);await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('27 pts');await expect(rows.first()).toContainText('9.00');
+  await capture('16-my-shooting');
+  await page.getByRole('combobox',{name:'Practice format',exact:true}).selectOption({label:'18 m · 1 × 3'});
+  await expect(rows).toHaveCount(1);await press(rows.first());
+  await expect(page.locator('.quick-card')).toContainText('X · 9 · M');
+  await expect(page.locator('.quick')).not.toContainText('Unofficial');
+  await expect(page.locator('.quick')).not.toContainText('Sam R.');
+  await capture('17-personal-card');
+  await press(button('My shooting history'));
+  await expect(rows).toHaveCount(1);await expect(rows.first()).toContainText('19 pts');
+  await page.reload();await expect(page.locator('.topbar')).toBeVisible();await nav('My shooting');
+  await expect(stats).toHaveText(['2','6','2']);
+  const outside=await library(admin,before.user.id);
+  expect(outside.cards).toEqual([]);expect(outside.practices).toEqual([]);
+  const after=await boot(admin);
+  for(const field of ['people','events','entries','scores','goals','grants','cohorts','notes'] as const)expect(after[field]).toEqual(before[field]);
+  expect(after.revision).toBe(before.revision);
+ });
+});

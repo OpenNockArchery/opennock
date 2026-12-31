@@ -1,0 +1,15 @@
+.shoot-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+.shoot-actions button{flex:none;min-height:44px}
+.shoot-inline{display:flex;justify-content:flex-start}
+.shoot-dialog{border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--navy);padding:1.3rem;width:min(24rem,calc(100vw - 2rem));max-height:90dvh;box-shadow:0 12px 50px #0a1c3630;overflow-wrap:anywhere}
+.shoot-dialog::backdrop{background:#0c193d70}
+.shoot-dialog header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.shoot-dialog header button{border:0;padding:.5rem;min-height:44px;min-width:44px}
+.shoot-dialog p,.shoot-dialog h2{margin:0}
+.shoot-dialog .muted,.shoot-dialog p[role=status]{text-align:center}
+.shoot-dialog .secret-output{display:block;margin-top:.5rem}
+.shoot-dialog .stack{gap:.8rem}
+.shoot-dialog .scanner{justify-items:stretch}
+@media(max-width:570px){.shoot-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.shoot-actions button{font-size:.94rem;padding:.5rem .25rem}.shoot-actions .primary{grid-column:1/-1}}
+@media(max-width:355px){.shoot-actions .btn:not(.primary) svg{display:none}}
+@media print{.shoot-dialog,.shoot-actions,.shoot-inline{display:none}}

@@ -1,0 +1,42 @@
+.panel fieldset{border:1px solid var(--line,#dbe2eb);border-radius:10px;padding:1rem}.panel legend{font-weight:650;padding:0 .4rem}.panel select[multiple]{min-height:9rem}.table-wrap input{min-width:5rem;max-width:100%}.panel code{overflow-wrap:anywhere}.panel pre{white-space:pre-wrap;overflow-wrap:anywhere}.panel img[alt^="QR"]{background:white}.field small{font-weight:400}.panel form .row>label{display:flex;align-items:center;gap:.5rem}.panel form .row>label.field{display:flex;align-items:stretch}.panel .grid{align-items:start}@media print{.sidebar,.topbar,.app-footer,.btn,form,nav{display:none!important}.main-content{padding:0!important}.panel{box-shadow:none!important;break-inside:avoid}a{overflow-wrap:anywhere}}
+.photo-context{padding-top:.25rem}.photo-card>header h2{margin-bottom:.35rem}.photo-card>p{margin:.2rem 0}
+
+.club-transfer{min-width:0;overflow-wrap:anywhere}
+.club-transfer .field input,.club-transfer .btn{min-height:44px;min-width:0}
+.club-transfer-progress p{margin:0;flex:1 1 12rem;font-variant-numeric:tabular-nums}
+.import-summary{padding:.8rem 1rem .3rem;color:#192941;background:#f1f5fc;border-radius:12px}
+.import-summary dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.75rem;margin:.9rem 0 .4rem}
+.import-summary dt{font-weight:500;font-size:.9rem;color:#53657e}
+.import-summary dd{margin:0;font-weight:700;font-size:1.25rem;font-variant-numeric:tabular-nums}
+
+.evidence-upload summary{cursor:pointer;min-height:44px;padding-block:12px;font-weight:650}
+.evidence-upload select,.evidence-upload input:not([type=checkbox]),.evidence-upload button,.photo-card button{min-height:44px;max-width:100%}
+.evidence-upload fieldset,.evidence-upload .field,.evidence-upload details{min-width:0}
+.photo-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(5rem,25%);gap:.8rem}
+.evidence-upload .photo-archers{display:grid;min-width:0;gap:.25rem;padding-block:.6rem}
+.photo-archers>p,.photo-card .photo-subjects{margin:.25rem 0 .5rem}
+.photo-archers>label{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .75rem;min-height:48px;cursor:pointer;border-top:1px solid var(--line,#dbe2eb);padding:.55rem .25rem}
+.photo-archers>label span{font-weight:600;flex:1 1 7rem;min-width:0;overflow-wrap:anywhere}
+.photo-archers>label small{color:var(--muted);margin-inline-start:auto;overflow-wrap:anywhere}
+.photo-archers input{margin:0;flex:none}
+.photo-card{overflow-wrap:anywhere;gap:1rem}
+.photo-card>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 1rem}
+.photo-card>header>div{flex:1 1 20rem;min-width:0}
+.photo-card .photo-expiry{border-top:1px solid var(--line,#dbe2eb);padding-top:.8rem}
+.photo-card :is(header,.photo-expiry) p{margin:0}
+.photo-card .photo-expiry form,.photo-card .photo-expiry button{width:auto;max-width:100%}
+.photo-card>header>a{display:inline-flex;align-items:center;min-height:44px;align-self:flex-start;font-weight:600}
+@media(max-width:480px){.evidence-upload .photo-archers{padding-inline:.65rem}.photo-archers>label{display:grid;grid-template-columns:20px minmax(0,1fr);row-gap:2px}.photo-archers input{grid-row:span 2}.photo-archers>label small{grid-column:2;margin:0}}
+
+.movement-editor{min-width:0}
+.movement-editor .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+.movement-editor .field,.movement-editor select,.movement-editor fieldset{min-width:0;max-width:100%}
+.movement-editor form>.field{width:min(100%,28rem)}
+.movement-editor form>.btn{align-self:flex-start}
+.movement-editor>h2,.movement-editor>h3{margin:0}
+.movement-editor .assignment-history{list-style:none;padding:0;margin:0}
+.movement-editor .assignment-history li{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.55rem 1rem;border-top:1px solid var(--line);padding:.9rem 0;font-size:.95rem;overflow-wrap:anywhere}
+.movement-editor .assignment-history li:last-child{padding-bottom:0}
+.movement-editor .assignment-history li>div{display:grid;align-content:start;gap:.2rem}
+.audience-check{display:flex;align-items:center;gap:.55rem;min-height:44px;cursor:pointer}
+.audience-check input{flex:none;margin:0}

@@ -1,0 +1,11 @@
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {startMailbox} from './local-mailbox.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const script=fileURLToPath(new URL('../node_modules/wrangler/bin/wrangler.js',import.meta.url));
+const mailbox=await startMailbox(5174).catch(()=>startMailbox());
+console.log('Local mailbox: '+mailbox.url);
+const args=['dev','--var','LOCAL_MAILBOX_URL:'+mailbox.url,'--config','dist/opennock_local/wrangler.json','--env-file',fileURLToPath(new URL('../.dev.vars',import.meta.url)),'--persist-to',fileURLToPath(new URL('../.wrangler/state',import.meta.url)),'--local','--ip','127.0.0.1','--port','5173','--log-level','warn'];
+const child=spawn(process.execPath,[script,...args],{cwd:root,stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false',WRANGLER_LOG_PATH:fileURLToPath(new URL('../.local/wrangler-logs/',import.meta.url))}});
+for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>child.kill(signal));
+child.on('exit',code=>process.exit(code??1));

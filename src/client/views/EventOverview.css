@@ -1,0 +1,17 @@
+.event-title{flex:1 1 auto;max-width:100%;display:flex;align-items:center;justify-content:space-between;gap:.8rem}
+.event-title h1{min-width:0}
+.event-title .btn{flex:none;padding:.45rem;min-width:44px;justify-content:center}
+.club-nav.event-sections{padding:4px 4px .5rem}
+.event-sections button:focus-visible{outline-offset:0}
+.event-overview{display:grid;gap:.8rem}
+.panel.event-overview>h2,.event-overview p{margin:0}
+.event-overview>ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.5rem}
+.event-overview li{display:grid;min-width:0}
+.event-overview li .plain{border:1px solid #dfe6ef;border-radius:8px}
+.event-overview li>*{min-height:60px;padding:.65rem .8rem;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.6rem;text-align:left;overflow-wrap:anywhere}
+.event-overview li>*>span{display:grid;gap:.1rem;min-width:0}
+.event-overview strong{font-weight:650}
+.event-overview small{color:#53647b;font-size:.85rem}
+.event-overview svg{color:#53647b}
+.event-overview .needs{border-color:#f0d9ad;background:#fff9ec}
+.event-overview .needs small,.event-overview .needs svg{color:#81480b}

@@ -1,0 +1,20 @@
+{
+  // Sends the app's account emails. Nothing deploys this automatically; see ../docs/EMAIL.md.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "opennock-identity-mailer",
+  "main": "index.ts",
+  "compatibility_date": "2026-11-19",
+  // Only a service binding can reach this Worker. Never add a route.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Before deploying, replace each example.invalid value. Nothing sends until then.
+  "vars": {
+    "SENDER_ADDRESS": "no-reply@mail.example.invalid",
+    "SENDER_NAME": "Open Nock",
+    "ACCOUNT_ORIGIN": "https://account.example.invalid"
+  },
+  // The allowed sender must be the same address as SENDER_ADDRESS.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@mail.example.invalid"] }],
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "send_metrics": false
+}

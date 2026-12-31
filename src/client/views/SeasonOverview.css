@@ -1,0 +1,111 @@
+.progress-page{--progress-accent:#2454d1;--progress-secondary:#526781;--progress-rule:#dce5f2;color:#152840;min-width:0;overflow-wrap:anywhere}
+.progress-page :is(section,div,aside,header,fieldset,label){min-width:0}
+.progress-page :is(#progress-overview,#round-review,#progress-goals,#practice-comparison,#round-worksheet,#round-diagnostics,#round-notes,#end-detail){scroll-margin-top:5rem}
+.progress-page [tabindex="-1"]:focus{outline:0}
+.progress-heading{display:grid;align-items:center;gap:1rem;grid-template-columns:minmax(0,1fr) minmax(14rem,26%)}
+.progress-heading .eyebrow{font-size:.76rem;letter-spacing:.1em;color:var(--progress-secondary);margin-bottom:.25rem}
+.progress-heading h1{letter-spacing:-.035em;font-size:clamp(1.45rem,2.4vw,2rem);line-height:1.25}
+.progress-heading .field,.season .field,.history-card .field{display:grid;gap:.25rem;color:#516688;font-size:.88rem;font-weight:500}
+.progress-heading select,.progress-page .season :is(select,input),.history-card select{max-width:100%;width:100%;min-width:0;min-height:44px;color:#14253f;background:white;font-size:1rem;font-weight:500;text-overflow:ellipsis;border:1px solid #c6d4e7}
+.season{font-variant-numeric:tabular-nums;line-height:1.45}
+.progress-page .season button,.progress-page .season summary,.progress-nav button,.season-back{min-height:44px;min-width:44px;touch-action:manipulation;cursor:pointer}
+.progress-page :where(button,select,summary,input):focus-visible{outline:3px solid #2454d1;outline-offset:2px}
+.season-filters,.season-dates{display:grid;grid-template-columns:minmax(9rem,18%) minmax(0,1fr) minmax(11rem,23%);gap:.9rem}
+.season-dates{margin-top:.75rem;grid-template-columns:repeat(2,minmax(0,14rem))}
+.season-content{display:grid;grid-template-columns:minmax(0,2fr) minmax(16rem,1fr);gap:clamp(1.2rem,3vw,3.5rem);padding-top:1.4rem;border-top:1px solid var(--progress-rule);margin-top:1.3rem}
+.season h2{font-weight:650;font-size:1.18rem;line-height:1.4;letter-spacing:-.02em}
+.season h3{font-size:1rem;font-weight:600}
+.season-context{display:flex;align-items:start;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.season small,.season-context p,.season-chart-title,.season-latest span{display:block;font-size:.93rem;color:var(--progress-secondary)}
+.season-best{display:grid;border-left:2px solid #b7c9f7;padding-left:.75rem}
+.season-best strong{font-size:1.17rem}
+.season-chart-title{display:flex;justify-content:space-between;align-items:center;margin-top:.65rem;min-height:44px}
+.season-chart-title button{padding:.2rem;background:transparent;border:none;color:var(--progress-accent)}
+.season-chart{display:flow-root}
+.season-plot{position:relative;height:clamp(120px,19vh,206px);margin:2rem .4rem 3.4rem 2.55rem}
+.season-tick{position:absolute;left:0;width:100%;border-top:1px solid var(--progress-rule)}
+.season-tick span{position:absolute;white-space:nowrap;overflow-wrap:normal;right:calc(100% + .5rem);top:0;transform:translateY(-50%);font-size:.82rem;color:var(--progress-secondary)}
+.season-plot svg{height:100%;width:100%;position:absolute;inset:0;overflow:visible;color:#315de0}
+.season-point{position:absolute;top:0;height:100%;width:0}
+.season-point button{position:absolute;left:0;transform:translate(-50%,-50%);width:46px;height:46px;border:0;background:transparent;padding:0;display:grid;place-items:center;border-radius:50%}
+.season-point button i{display:block;width:10px;height:10px;border-radius:50%;background:#315de0}
+.season-point button strong{position:absolute;bottom:calc(50% + .54rem);font-size:.96rem;color:#14253b;background:#fffe;line-height:1.25;border-radius:.25em;padding:0 .12rem}
+.season-point button:hover i,.season-point button:focus-visible i{box-shadow:0 0 0 6px #315de02b}
+.season-point span{position:absolute;left:0;top:calc(100% + .86rem);transform:translateX(-50%);white-space:nowrap;font-size:.82rem;color:var(--progress-secondary)}
+.season-latest{padding:.95rem 1.15rem;display:flex;justify-content:space-between;align-items:center;gap:.4rem 1.25rem;flex-wrap:wrap;background:#f2f6fc;border-radius:10px}
+.season-latest strong{display:block;font-size:1.6rem;letter-spacing:-.04em;margin:.22rem 0}
+.season-latest>div:last-child{display:flex;align-items:center;gap:.18rem 1rem;flex-wrap:wrap}
+.season :is(.season-latest,.season-goal,.season-note,.season-ledger) button,.progress-nav button,.season-back{border:0;background:transparent;padding:.32rem 0;color:var(--progress-accent);font-weight:600;font-size:.94rem;gap:.1rem}
+.season :is(.season-latest,.season-goal,.season-note,.season-ledger) button:hover,.progress-nav button:hover,.season-back:hover{text-decoration:underline}
+.season-ledger{margin-top:1rem}
+.season-ledger summary{font-weight:600;color:var(--progress-accent);font-size:.96rem;padding:.6rem 0}
+.season-ledger article,.history-card article{border-top:1px solid var(--progress-rule);padding:1rem 0}
+.season-ledger article{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.3rem}
+.season-ledger article p,.season-ledger>p{color:var(--progress-secondary);font-size:.93rem}
+.season-ledger>p{margin:.3rem 0 .9rem}
+.season-empty{border:1px dashed #c5d3e6;border-radius:10px;background:#f7f9fd;padding:1.3rem;margin:1.2rem 0}
+.season-empty p{margin-top:.4rem;color:var(--progress-secondary)}
+.season-goals{display:flex;flex-direction:column;gap:1.05rem;align-self:start}
+.season-goal{display:grid;justify-items:start;gap:.22rem}
+.season-goal strong{display:block;font-size:1.3rem;font-weight:550;letter-spacing:-.02em;color:var(--progress-accent)}
+.season-goal p,.season-goal small,.season-note small{font-size:.88rem;color:var(--progress-secondary)}
+.season-goal progress{appearance:none;display:block;width:100%;height:8px;border:none;border-radius:8px;overflow:hidden;background:#dde5f0;margin:.45rem 0}
+.season-goal progress::-webkit-progress-bar{background:#dde5f0}
+.season-goal progress::-webkit-progress-value{background:#315de0;border-radius:8px}
+.season-goal progress::-moz-progress-bar{background:#315de0;border-radius:8px}
+.season-note{border-top:1px solid var(--progress-rule);padding-top:1rem}
+.season-note p{margin-top:.35rem;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.progress-nav{display:flex;gap:.1rem 1.5rem;align-items:center;flex-wrap:wrap}
+.history-card{width:min(94vw,560px);max-height:88dvh;overflow:auto;margin:auto;border:none;border-radius:14px;color:#14253b;padding:1.2rem;overscroll-behavior:contain;--key:minmax(0,1fr)}
+.history-card::backdrop{background:#14243b80}
+body:has(.history-card[open]){overflow:hidden}
+.history-card :is(p,small){font-size:.94rem;color:var(--progress-secondary)}
+.history-card h3{font-size:1.5rem;margin:.45rem 0}
+.history-card .order-switch{margin:.85rem 0}
+.history-card a{display:inline-flex;min-height:44px;align-items:center;padding:0 .6rem}
+.history-card .history-end{width:100%;display:grid;grid-template-columns:2rem minmax(0,1fr) auto;text-align:left;background:#f2f6fc;border:none;gap:.35rem;margin-bottom:.4rem}
+@media(max-width:1050px){
+ .season-content{gap:1rem;grid-template-columns:minmax(0,1.7fr) minmax(13rem,1fr)}
+ .season-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .season-filters label:nth-child(2){grid-column:1/-1;grid-row:2}
+}
+@media(max-width:730px){
+ .progress-heading{display:flex;flex-direction:column;align-items:stretch;gap:.6rem}
+ .season-content{grid-template-columns:100%;padding-top:1rem;margin-top:1rem}
+ .season.panel{padding:1rem}
+ .season-filters,.season-dates{gap:.65rem}
+ .season-dates{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .season .field :is(input,select),.progress-heading select,.history-card select{font-size:16px}
+ .season .field input{padding-inline:.3rem}
+ .season-context h2{font-size:1.08rem}
+ .season-best{display:flex;align-items:center;gap:.5rem;border:0;padding:0}
+ .season-best strong{font-size:1.04rem}
+ .season-plot{height:125px;margin-top:1.45rem}
+ .season-latest{padding:.8rem .9rem .35rem}
+ .season-latest strong{font-size:1.38rem}
+ .season-latest>div:last-child{width:100%;justify-content:space-between;gap:0 .4rem}
+ .season-chart-title{margin:0}
+ .season-ledger{margin:.4rem 0 0}
+ .season-goals{border-top:1px solid var(--progress-rule);padding-top:1rem;gap:.8rem}
+ .progress-nav{gap:0 .9rem}
+}
+@media(max-width:420px){
+ .season.panel{padding:.8rem}
+ .season-latest>div:last-child{gap:0}
+ .season .season-latest button{font-size:.87rem}
+ .season-dates{grid-template-columns:1fr}
+}
+
+.progress-part{display:contents}
+.progress-sections,.goal-edit-toggle,.progress-notes{display:none}
+@media screen and (max-width:730px){
+ .progress-page .progress-sections{display:flex;flex-wrap:wrap;overflow:visible}
+ .progress-page>.progress-nav,.progress-part:not([data-current]){display:none}
+ .progress-notes{display:block}
+ .progress-notes summary{color:var(--progress-accent);font-weight:600}
+ .progress-notes article{border-top:1px solid var(--progress-rule);padding:.8rem 0 .3rem}
+ .progress-notes p{margin:0 0 .2rem;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+ .progress-notes small{display:block}
+ .goal-edit-toggle{display:inline-flex;align-self:flex-start}
+ .goal-editor:not(.expanded){display:none}
+}

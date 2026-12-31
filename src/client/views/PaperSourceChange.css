@@ -1,0 +1,35 @@
+.source-change,.source-pages>section{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;gap:.8rem}
+.source-change header,.source-actions{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.source-change header{justify-content:space-between}
+.source-change :is(h3,h4,p){margin:0}
+.source-change :is(header span,.source-pages span){color:var(--muted);font-size:.92rem}
+.source-change :is(.field,select,textarea){min-width:0;max-width:100%;width:100%}
+.source-change textarea{min-height:4.5rem}
+.source-pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.85rem}
+.source-pages>section{gap:.4rem;align-content:start;border-radius:var(--radius);border:1px solid var(--line);padding:.85rem}
+.source-pages>section+section{border-color:#91b0f2}
+.source-pages .paper-original{border:0;padding:0}
+.source-pages .paper-original header{display:none}
+.source-pages .paper-photo{--preview-height:clamp(16rem,46svh,27rem);height:calc(var(--preview-height) + 2px)}
+.source-pages .paper-photo[data-zoom="1"] canvas{max-height:var(--preview-height);object-fit:contain}
+.source-pages .paper-tools{gap:.35rem}
+.source-pages .paper-tools .btn{min-width:44px}
+.source-change fieldset{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;min-width:0;border:0;margin:0;padding:0}
+.source-change legend{font-weight:700;padding:0}
+.source-ends{display:flex;flex-wrap:wrap;gap:.4rem;max-height:14rem;overflow:auto}
+.source-ends label{border:1px solid var(--line);padding:.4rem .6rem;border-radius:.5rem}
+.source-ends label:has(input:checked){border-color:#91b0f2;background:#f0f5ff}
+.source-change fieldset label{cursor:pointer;margin:0}
+.source-change fieldset input{flex-shrink:0;min-width:18px;margin:0}
+.source-change fieldset>label{padding-inline:.6rem}
+.source-effects{display:grid;gap:.35rem;font-size:.95rem}
+.source-effects p+p{color:#844300}
+.source-actions{justify-content:flex-end}
+.source-actions .btn{white-space:normal}
+@container review (max-width:34rem){
+ .source-change,.source-pages{gap:.65rem}
+ .source-pages>section{padding:.55rem;gap:.25rem}
+ .source-pages .paper-photo{--preview-height:clamp(14rem,45svh,24rem)}
+ .source-pages .paper-tools .btn{padding-inline:.45rem}
+ .source-actions .btn{flex:1 1 auto}
+}

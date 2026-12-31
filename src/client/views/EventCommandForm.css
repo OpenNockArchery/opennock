@@ -1,0 +1,20 @@
+.event-form :is(input:not([type=checkbox],[type=radio]),select,button,summary,.check-label){min-height:44px}
+.event-form :is(input,select,textarea){min-inline-size:0;font-size:1rem}
+.event-form :is(.check-label,summary){cursor:pointer}
+.event-form .check-label{-webkit-tap-highlight-color:transparent;display:flex;align-items:center;gap:.6rem;margin:0}
+.event-form .check-label input{flex:none;width:20px;height:20px;margin:0}
+.event-form summary{line-height:1.5;padding-block:.65rem}
+.event-form :is(fieldset,.grid)>*{min-width:0}
+.event-form :is(p,legend){overflow-wrap:anywhere}
+.entry-request{width:min(100%,44rem);justify-self:start}
+.event-form.entry-request>fieldset{border:0;padding:0;margin:0;min-width:0}
+.event-form.entry-request>fieldset>legend{padding:0;font-size:1.125rem;margin-bottom:.75rem}
+.entry-request .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+.entry-request .notice{background:var(--bg,#f4f6fa);color:inherit;border:none}
+.registration-audience{display:grid;grid-template-columns:1fr auto;gap:.3rem 1rem;margin:.5rem 0 0;max-width:22rem}
+.registration-audience dd{margin:0;text-align:right;font-weight:600}
+.postpone-access{display:grid;gap:.6rem}
+.postpone-access ul{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.postpone-access li{display:grid;gap:.1rem;padding:.55rem .75rem;border-radius:8px;background:var(--bg,#f4f6fa);overflow-wrap:anywhere}
+.postpone-access li span{font-size:.9rem;color:var(--muted,#5b6675)}
+.postpone-access details[open]>ul{margin-top:.5rem}

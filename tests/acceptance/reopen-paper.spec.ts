@@ -1,0 +1,43 @@
+import {expect,test} from '@playwright/test';
+import {paperCardFixture} from './paper-card-fixture';
+import type {Round} from '../../src/domain/types';
+
+test.use({trace:'off',screenshot:'off',video:'off'});
+
+test('moving a paused card requires reopening its round and keeps the scan private',async({page,baseURL,hasTouch},info)=>{
+ const f=await paperCardFixture(page,baseURL,info,'wrong-archer');
+ const {event,correct,evidenceId,press}=f;
+ if(!correct)throw Error('Missing second archer.');
+ const current=async()=>(await f.snapshot()).rounds!.find(round=>round.id===event.id) as Round&{_version:number};
+ await f.send('/evidence/'+evidenceId+'/pause-sharing',{_version:f.evidenceVersion,reason:'wrong-archer'});
+ await f.send('/rounds/'+event.id+'/close',{expectedVersion:(await current())._version});
+ await page.goto('/');await f.enter(!!hasTouch);await f.nav('Paper & photos');
+ await f.box('Event').selectOption(event.id);
+ const sheet=page.locator('.original-sheet').filter({has:page.getByRole('heading',{name:'winter-indoor.pdf',exact:true})});
+ const action=(name:string)=>sheet.getByRole('button',{name,exact:true});
+ await press(action('Change archer'));
+ const panel=sheet.getByRole('region',{name:'Change archer',exact:true});
+ await expect(panel.getByRole('img',{name:'Original scorecard, page 1'})).toBeVisible();
+ await panel.getByRole('combobox',{name:'Correct archer'}).selectOption(correct.id);
+ await panel.getByRole('textbox',{name:'Reason for change'}).fill('The name and archer number match the second card.');
+ await press(action('Review change'));
+ await expect(panel).toContainText('Sharing stays paused.');
+ await press(panel.getByRole('checkbox',{name:'I checked the change in shooting setup.'}));
+ await expect(action('Move 3 ends')).toBeDisabled();
+ expect((await current()).status).toBe('closed');
+ await press(panel.getByRole('checkbox',{name:'Reopen the round',exact:true}));
+ await press(action('Move 3 ends'));
+ const done=sheet.getByRole('region',{name:'Corrected archer'});
+ await expect(done).toContainText('Sharing is paused.');
+ await expect(done.getByRole('button',{name:'Review corrected scores'})).toHaveCount(0);
+ await press(action('Done'));
+ expect((await current()).status).toBe('open');
+ const after=await f.snapshot();
+ expect(after.evidence.find(item=>item.id===evidenceId)).toMatchObject({entryId:correct.id,sharingPaused:true,reassigned:true});
+ expect(after.scores.filter(s=>s.evidenceId===evidenceId&&s.entryId===correct.id)).toHaveLength(3);
+ await expect(action('Change archer')).toHaveCount(0);
+ await page.reload();await expect(page.locator('.topbar')).toBeVisible();
+ await f.nav('Paper & photos');await f.box('Event').selectOption(event.id);
+ await expect(sheet).toContainText('Private scan');
+ await expect(action('Change archer')).toHaveCount(0);
+});

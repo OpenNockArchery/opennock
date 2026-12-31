@@ -1,0 +1,7 @@
+.draft-compare{gap:.6rem}
+.draft-compare p{margin:0}
+.draft-compare table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:inherit}
+.draft-compare th,.draft-compare td{padding:.35rem .4rem .35rem 0;border:0;border-top:1px solid #cbdcf3;background:none;color:inherit;font-size:inherit;text-align:left;text-transform:none;letter-spacing:0;vertical-align:top;overflow-wrap:anywhere;white-space:pre-line}
+.draft-compare tr>:first-child{width:33%}
+.draft-compare thead th,.draft-compare thead td{border-top:0}
+.draft-row .badge.unsaved{background:#fff3da;border-color:#f0d9ad;color:#81480b}

@@ -1,0 +1,31 @@
+.home-page{container-type:inline-size;max-width:1080px;margin:0 auto;display:grid;gap:1.45rem}
+.home-page h1,.home-page h2,.home-round p,.home-import{margin:0}
+.home-round{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.2rem;padding:1.6rem;background:var(--navy);color:white;border-radius:var(--radius);overflow-wrap:anywhere}
+.home-round p{color:#d9e3ff;margin-top:.3rem}
+.home-round button{color:var(--navy)}
+.home-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.home-actions section{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:.4rem 1.25rem .65rem}
+.home-actions h2,.home-actions button{display:flex;align-items:center;justify-content:flex-start;text-align:start;gap:.75rem}
+.home-actions h2{padding:.85rem .1rem;font-size:1.15rem}
+.home-actions button{font-size:1rem;width:100%;border:0;border-radius:0;border-top:1px solid #e6eaf2;min-height:54px;padding:.85rem .1rem;font-weight:500}
+.home-actions button:hover{color:var(--blue);background:#f8faff}
+.home-actions svg{flex:none;color:var(--blue)}
+.home-actions button svg:last-child{margin-left:auto;color:#7989a3}
+.home-import{color:#53657e;font-size:.95rem}
+.home-import button{display:inline-flex;align-items:center;min-height:44px;padding:0 .2rem;border:0;background:transparent;color:var(--blue);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+@media(max-width:600px){.home-page{gap:1rem}.home-actions{gap:1rem}.home-actions section{padding:.15rem 1rem .3rem}.home-round{padding:1.1rem;gap:.8rem}}
+
+.home-top{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.home-actions.home-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+@container(max-width:830px){
+ .home-actions{gap:.75rem}
+ .home-actions section{padding:.25rem .9rem .5rem}
+ .home-actions button{gap:.5rem;font-size:.96rem}
+ .home-actions button svg:first-child{display:none}
+}
+@container(max-width:615px){
+ .home-actions,.home-actions.home-pair{grid-template-columns:minmax(0,1fr)}
+ .home-actions button svg:first-child{display:block}
+ .home-actions button{font-size:1rem;min-height:48px;gap:.7rem}
+ .home-top{display:grid;grid-template-columns:minmax(0,1fr)}
+}

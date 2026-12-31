@@ -1,0 +1,21 @@
+import {z} from 'zod';
+import {CLUB_ACTIONS,CLUB_MAX_PERIODS,CLUB_MAX_REVISIONS,isClubDate,isClubKey,isClubTimestamp,validateClub,validateClubAuthority,validateClubAuthorityDefinition,validateClubDefinition,validateClubMembership,validateClubMembershipDefinition} from '../domain/clubs';
+
+const key=z.string().refine(isClubKey,'A canonical stable identity of at most 200 characters is required.');
+const name=z.string().min(1).max(200);
+const date=z.string().refine(isClubDate,'A real calendar date is required.');
+const timestamp=z.string().refine(isClubTimestamp,'A canonical UTC timestamp with milliseconds is required.');
+const issue=(messages:string[],context:z.RefinementCtx)=>{for(const message of messages)context.addIssue({code:'custom',message});};
+export const clubDefinitionSchema=z.object({name,active:z.boolean()}).strict().superRefine((value,context)=>issue(validateClubDefinition(value),context));
+export const clubMembershipPeriodSchema=z.object({id:key,joinedOn:date,leftOn:date.nullable()}).strict();
+export const clubMembershipDefinitionSchema=z.object({clubId:key,personId:key,periods:z.array(clubMembershipPeriodSchema).max(CLUB_MAX_PERIODS)}).strict().superRefine((value,context)=>issue(validateClubMembershipDefinition(value),context));
+const issuedContext={issuedSiteId:key,issuedGeneration:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)};
+export const clubAuthorityDefinitionSchema=z.object({clubId:key,userId:key,actions:z.array(z.enum(CLUB_ACTIONS)).min(1).max(CLUB_ACTIONS.length),revoked:z.boolean(),expiresAt:timestamp.nullable(),...issuedContext}).strict().superRefine((value,context)=>issue(validateClubAuthorityDefinition(value),context));
+const revisionFields={id:key,version:z.number().int().min(1).max(CLUB_MAX_REVISIONS),previousId:key.optional(),at:timestamp,actorId:key,actorName:name,reason:z.string().min(1).max(2000),commandId:z.uuid(),requestHash:z.string().regex(/^[0-9a-f]{64}$/)};
+export const clubRevisionSchema=z.object({...revisionFields,definition:clubDefinitionSchema}).strict();
+export const clubMembershipRevisionSchema=z.object({...revisionFields,definition:clubMembershipDefinitionSchema}).strict();
+export const clubAuthorityRevisionSchema=z.object({...revisionFields,definition:clubAuthorityDefinitionSchema}).strict();
+const headFields={id:key,revision:z.number().int().min(1).max(CLUB_MAX_REVISIONS)};
+export const clubSchema=z.object({...headFields,name,active:z.boolean(),history:z.array(clubRevisionSchema).min(1).max(CLUB_MAX_REVISIONS)}).strict().superRefine((value,context)=>issue(validateClub(value),context));
+export const clubMembershipSchema=z.object({...headFields,clubId:key,personId:key,periods:z.array(clubMembershipPeriodSchema).max(CLUB_MAX_PERIODS),history:z.array(clubMembershipRevisionSchema).min(1).max(CLUB_MAX_REVISIONS)}).strict().superRefine((value,context)=>issue(validateClubMembership(value),context));
+export const clubAuthoritySchema=z.object({...headFields,clubId:key,userId:key,actions:z.array(z.enum(CLUB_ACTIONS)).min(1).max(CLUB_ACTIONS.length),revoked:z.boolean(),expiresAt:timestamp.nullable(),...issuedContext,history:z.array(clubAuthorityRevisionSchema).min(1).max(CLUB_MAX_REVISIONS)}).strict().superRefine((value,context)=>issue(validateClubAuthority(value),context));

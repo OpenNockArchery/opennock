@@ -1,0 +1,93 @@
+.quick.scoring{display:flex;flex-direction:column;max-width:620px;min-width:0;gap:.85rem}
+.quick :is(div,section,form,details,label){min-width:0}
+.quick h1{letter-spacing:-.035em;font-size:clamp(1.4rem,3.8vw,1.85rem);line-height:1.25}
+.quick .quick-private{font-size:.92rem;white-space:nowrap;color:#49617e}
+.quick :is(textarea,input,select){width:100%;font-size:max(16px,1rem)}
+.quick textarea{resize:vertical;min-height:78px}
+.quick summary{color:var(--accent);font-weight:600;cursor:pointer;padding:.6rem 0}
+.quick-pair,.quick-distance,.quick-move{display:grid;gap:.7rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+.quick-distance{grid-template-columns:minmax(0,1fr) 6.5rem}
+.quick-list:empty{display:none}
+.quick-list.stack{gap:.45rem}
+.quick .quick-row{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:.6rem;border:1px solid var(--line);border-radius:10px;padding:.75rem .9rem;background:white}
+.quick-row>span:first-child{min-width:0}
+.quick-row small{display:block;color:var(--dim);font-size:.87rem}
+.quick-row>span:last-child{flex:none}
+.quick button.quick-row:hover{background:var(--tint)}
+.quick-people{display:flex;overflow:auto;gap:.5rem;padding:.1rem 0;scroll-padding-inline:1rem}
+.quick-people button{flex:none;max-width:100%;text-align:left;font-weight:600}
+.guest-label{font-size:.85rem;line-height:1.4;letter-spacing:.09em;color:var(--dim);font-weight:600}
+.quick-people button[aria-pressed=true],.quick-arrows button[aria-pressed=true]{border-color:var(--accent);background:var(--tint);color:#1c49c1}
+.quick-people button[aria-pressed=true] .guest-label{color:inherit}
+.quick-pad h1{font-size:1.4rem;max-width:100%}
+.quick-nav{display:grid;align-items:center;text-align:center;gap:.3rem;grid-template-columns:44px 1fr 44px}
+.quick-nav button{padding:0}
+.quick-arrows{margin:.8rem 0 .3rem}
+.quick-arrows>div{display:flex;gap:.35rem;flex-wrap:wrap}
+.quick-arrows>div>*{width:46px;min-height:46px;display:grid;place-items:center;border-radius:9px;font-size:1.25rem;font-weight:650;padding:0}
+.quick-arrows button{background:#eef3fd;border-color:#d7e2f6}
+.quick-arrows>div>span{color:#8191a9;border:1px dashed #c5cfdd}
+.quick-status{font-size:.91rem;color:var(--dim)}
+.quick-move{grid-template-columns:auto minmax(0,1fr);margin:.8rem 0}
+.quick .order-switch{margin-top:.5rem}
+.quick .hint{margin-top:.45rem;color:var(--dim)}
+.quick .quick-card .card-line{width:100%;border-bottom:1px solid var(--line);padding-block:.6rem}
+.quick-secret output{font-size:1.1rem;letter-spacing:.055em;color:#173eaa;background:#edf3ff;padding:.9rem;border-radius:10px;user-select:all}
+@media(max-width:600px){
+ .quick.scoring{gap:.55rem}
+ .quick .panel{padding:.9rem}
+ .quick .quick-pad{padding:.2rem .75rem .8rem}
+ .quick .quick-card .card-line{gap:.25rem}
+ .quick-move{margin:.5rem 0}
+ .quick-people button{padding:.4rem .65rem}
+ .quick-arrows{margin:.45rem 0 .25rem}
+ .quick .quick-pad .row{gap:.3rem}
+ .quick summary{padding-block:.45rem}
+}
+@media(max-height:700px) and (max-width:600px){
+ .quick.scoring{gap:.32rem}
+ .quick .quick-pad .score-key{min-height:44px}
+ .quick .quick-pad .keypad{margin-top:.35rem;gap:.3rem}
+ .quick .quick-pad .quick-move{margin:.38rem 0}
+}
+.quick .quick-picks button{flex:1 0 auto;padding:.6rem .9rem}
+.quick .quick-picks button:first-child:not(:only-child){flex-grow:.5}
+.quick :is(.quick-picks,.quick-options) button[aria-pressed=true]{border-color:#9db7f5;background:#eef4ff;color:#1745bd}
+.quick .quick-picker{border-radius:12px;background:#f5f7fb;padding:.8rem;gap:.6rem}
+.quick .quick-options{display:grid;max-height:14rem;overflow:auto;gap:.35rem}
+.quick .quick-options button{justify-content:space-between;text-align:left;width:100%}
+.quick .quick-options svg{flex:none}
+.quick .quick-setup h2{margin:0}
+.quick .quick-setup p,.quick .shooting-history p{line-height:1.45;margin:0}
+.quick .quick-setup,.quick .shooting-history{gap:.9rem}
+.quick .shooting-history h2{margin:0}
+.quick .private-entry:hover{background:var(--tint)}
+.quick .private-entry .row{gap:.3rem}
+.quick .private-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:0}
+.private-totals div{background:#eaf1ff;padding:.75rem;border-radius:12px;display:flex;flex-direction:column;justify-content:space-between}
+.private-totals dt{font-size:.88rem;color:#384d70}
+.private-totals dd{font-size:1.55rem;line-height:1.3;font-weight:650;margin:.2rem 0 0}
+.quick button.private-entry{background:none;display:grid;justify-content:stretch;grid-template-columns:minmax(0,1fr);gap:.45rem;width:100%;padding:1rem 0;text-align:left;font-weight:450;border:0;border-top:1px solid var(--line);border-radius:0}
+.quick .private-entry strong{display:flex;align-items:center;gap:.35rem}
+.quick .private-entry strong:last-child{color:var(--accent)}
+.private-average{display:flex;align-items:center;gap:.8rem;font-variant-numeric:tabular-nums}
+.private-average span{flex:1;display:block;border-radius:.5rem;height:.48rem;background:#e9edf4;overflow:hidden}
+.private-average i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+@media(max-width:400px){
+ .quick .quick-picks button{padding:.45rem .55rem;font-size:.95rem}
+ .quick .private-totals div{padding:.65rem .45rem}
+ .quick .private-totals dt{font-size:.8rem}
+}
+
+.quick-guest,.quick-finals button{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:44px}
+.quick-guest>span,.quick-finals button>span{min-width:0;overflow-wrap:anywhere}
+.quick-guest button{flex:none;min-width:44px;padding:0}
+.quick-chosen,.quick-finals{display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem}
+.quick-guest small,.quick-options small,.quick-finals small{display:block;color:var(--dim);font-weight:450}
+.quick-finals button{padding:.65rem .8rem;text-align:left;font-weight:500;border-radius:10px}
+.quick-finals button>strong{flex:none;font-size:1.2rem}
+.quick button[aria-pressed=true]:not(.score-key){background:var(--tint);border-color:#90a9eb;color:#163eae}
+.quick-picker .score-link{justify-self:start;align-self:start}
+.quick-options:empty{display:none}
+.quick .quick-secret output{font-size:1rem;overflow-wrap:anywhere}
+.quick-secret h2{margin:0}

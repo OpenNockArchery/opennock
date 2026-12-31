@@ -1,0 +1,44 @@
+.check-in{container:check-in / inline-size;min-width:0;overflow-wrap:anywhere}
+.check-in-body{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start}
+.check-in-tools{display:grid;gap:.8rem;min-width:0}
+.check-in-tools .btn{min-height:44px}
+.check-in-summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem .8rem;margin:0}
+.check-in-summary strong{font-size:1.25rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.check-in-filter{display:flex;flex-wrap:wrap;gap:.5rem}
+.check-in-filter .btn[aria-pressed=true]{color:var(--blue);border-color:#92aaf3;background:#edf2ff}
+.check-in-list{min-width:0;list-style:none;margin:0;padding:0;background:var(--white);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.check-in-list li+li{border-top:1px solid var(--line)}
+.check-in-row{width:100%;min-height:60px;border:0;border-radius:0;padding:.7rem .9rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.35rem .6rem;text-align:left}
+.check-in-row:focus-visible{outline-offset:-3px}
+.check-in-row>span:first-child{flex:1 1 9rem;min-width:0;display:grid;gap:.1rem}
+.check-in-row strong{font-weight:650}
+.check-in-row small{color:#53647b;font-size:.85rem}
+.check-in-row[aria-current=true]{background:#e9f0ff;box-shadow:inset 3px 0 var(--blue)}
+.check-in-states{display:flex;flex-wrap:wrap;gap:.3rem}
+.check-in .badge{font-size:.78rem;white-space:normal}
+.check-in .badge.ready{background:#ecf8f1;border-color:#bfe4ce;color:#246342}
+.check-in .badge.attention,.check-in .badge.unsaved{background:#fff3da;border-color:#f0d9ad;color:#81480b}
+.check-in .badge.arrived{background:#edf2ff;border-color:#ccd9f7;color:#2850bd}
+.check-in .badge.not-arrived,.check-in .badge.inactive{color:#53647b}
+.check-in-detail{min-width:0}
+.check-in-detail[hidden]{display:none}
+.check-in-detail>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}
+.check-in-detail h2{margin:0;scroll-margin-top:1rem}
+.check-in-detail h2:focus{outline:none}
+.check-in-back{display:flex;align-items:center;gap:.8rem}
+.check-in-back .btn{flex:none;min-height:44px}
+.check-in-back span{min-width:0;color:#53647b;font-size:.93rem;font-weight:600}
+.check-in-choose{color:#53647b}
+@container check-in (max-width:619px){
+ .check-in-body.open>.check-in-tools,.check-in-body.open>.check-in-list{display:none}
+ .check-in-choose{display:none}
+}
+@container check-in (min-width:620px){
+ .check-in-body{grid-template-columns:minmax(0,2fr) minmax(0,3fr);grid-template-rows:auto 1fr}
+ .check-in-tools{grid-column:1/-1}
+ .check-in-list{position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow:auto;overscroll-behavior:contain}
+ .check-in-back{display:none}
+}
+.check-in-facts{display:grid;gap:.15rem}
+.check-in-facts p{margin:0}
+.check-in-detail .panel>h3,.check-in-detail form>h3{margin:0}

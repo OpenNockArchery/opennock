@@ -1,0 +1,111 @@
+import {test as base,expect,type Page} from '@playwright/test';
+import {createFaultGateway} from './fault-gateway';
+import {withMobileOwner} from './owner-fixture';
+import {submitOnlineAuthentication} from '../auth-browser';
+import type {Bootstrap} from '../../src/domain/types';
+const origin=`http://localhost:${process.env.OPENNOCK_TEST_PORT??4179}`;
+type Gateway=Awaited<ReturnType<typeof createFaultGateway>>;
+const test=base.extend<{gateway:Gateway}>({gateway:async({},use)=>{const gateway=await createFaultGateway(origin);try{await use(gateway);}finally{await gateway.close();}},baseURL:async({gateway},use)=>use(gateway.origin)});
+async function noOverflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);}
+test('short setup creates a scoreable practice and retains work after connection loss',async({page,gateway},info)=>{
+ test.setTimeout(180000);page.setDefaultTimeout(20000);
+ await withMobileOwner(origin,async()=>{});
+ await page.goto('/');await page.getByLabel('Email',{exact:true}).fill('owner@mobile.test');await page.getByLabel('Password',{exact:true}).fill('Synthetic-mobile-test-password-83917');await submitOnlineAuthentication(page,'Sign in',false,true);
+ await expect(page.locator('.topbar')).toBeVisible();
+ // Quiet polling must not replace the connection label with Syncing.
+ await page.evaluate(()=>{(window as any).__connectionLabels=[];new MutationObserver(()=>{(window as any).__connectionLabels.push(document.querySelector('.connection')?.textContent);}).observe(document.querySelector('.connection')!,{subtree:true,childList:true,characterData:true});});
+ if(await page.getByRole('button',{name:'Toggle navigation'}).isVisible())await page.getByRole('button',{name:'Toggle navigation'}).tap();
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Clubs',exact:true}).tap();
+ const setup=page.getByRole('navigation',{name:'Administration sections',exact:true}).getByRole('button',{name:'Set up a practice',exact:true});
+ await setup.tap();
+ await expect(page.getByRole('navigation',{name:'Advanced administration sections'})).not.toBeVisible();
+ await expect(page.getByText('Optional sample club')).toHaveCount(0);
+ const guide=page.getByRole('region',{name:'Club setup guide'});
+ const clubName='Practice club '+info.project.name;const archerNames=['Synthetic Archer One '+info.project.name,'Synthetic Archer Two '+info.project.name];
+ await expect(guide.getByRole('button',{name:/Create club|Continue to archers/})).toBeVisible();
+ if(await guide.getByRole('combobox',{name:'Club',exact:true}).count())await guide.getByRole('combobox',{name:'Club',exact:true}).selectOption('');
+ await guide.getByLabel('Club name',{exact:true}).fill(clubName);
+ await expect(guide.getByRole('checkbox')).toHaveCount(0);
+ await guide.getByRole('button',{name:'Create club',exact:true}).tap();
+ await expect(guide.getByRole('heading',{name:'Who’s shooting?'})).toBeVisible();
+ await expect(guide.getByRole('heading',{name:'Invite your adults'})).toHaveCount(0);
+ if(await guide.getByRole('button',{name:'Add names'}).isVisible())await guide.getByRole('button',{name:'Add names'}).tap();
+ await guide.getByRole('button',{name:'Bulk entry'}).tap();
+ await guide.getByLabel('One archer per line').fill(archerNames.join('\n'));
+ await guide.getByRole('button',{name:'Choose bows'}).tap();
+ for(const [i,name] of archerNames.entries())await guide.getByRole('combobox',{name:'Bow for '+name,exact:true}).selectOption(i?'Compound':'Recurve');
+ await guide.getByRole('button',{name:'Review names'}).tap();
+ await expect(guide.getByRole('button',{name:'Add 2 archers and continue'})).toBeEnabled();
+ await expect(guide.getByText('I checked the names and count.')).toHaveCount(0);
+ await guide.getByRole('button',{name:'Edit names'}).tap();
+ for(const [i,name] of archerNames.entries()){
+  await expect(guide.getByLabel('Archer '+(i+1),{exact:true})).toHaveValue(name);
+  await expect(guide.getByRole('combobox',{name:'Bow for '+name,exact:true})).toHaveValue(i?'Compound':'Recurve');
+ }
+ await guide.getByRole('button',{name:'Review names'}).tap();
+ // Lose the commit response after the server accepted it, then navigate away.
+ gateway.setFault('/api/admin/import','drop-after-commit-then-hold','POST');
+ await guide.getByRole('button',{name:'Add 2 archers and continue'}).tap();
+ await expect(guide.getByRole('button',{name:'Retry saving archers'})).toBeEnabled({timeout:25000});
+ expect(gateway.requests('/api/admin/import').find(r=>r.method==='POST'&&r.dropped)?.upstreamStatus).toBe(200);gateway.setFault('/api/admin/import',null,'POST');
+ await guide.getByRole('button',{name:'Change host',exact:true}).tap();
+ await guide.getByRole('button',{name:'Continue to archers',exact:true}).tap();
+ await guide.getByRole('button',{name:'Retry saving archers'}).tap();
+ await expect(guide.getByText(archerNames.join(', '),{exact:true})).toBeVisible();
+ await expect(guide.getByText('10 ends of 3 arrows · Unranked')).toBeVisible();
+ await expect(guide.getByLabel('Practice name',{exact:true})).not.toBeVisible();
+ await expect(guide.getByRole('checkbox')).toHaveCount(0);
+ await guide.getByRole('button',{name:'Start scoring'}).tap();
+ await expect(guide.getByRole('alert')).toContainText('Enter a distance');
+ await guide.getByLabel('Distance',{exact:true}).fill('18');
+ await guide.getByText('Edit practice',{exact:true}).tap();
+ await guide.getByLabel('Practice name',{exact:true}).fill(clubName+' shoot');
+ await expect(guide.getByLabel('Target face (optional)')).toHaveValue('');
+ await guide.getByText('Edit practice',{exact:true}).tap();
+ await guide.getByRole('button',{name:'Edit archers'}).tap();
+ for(const name of archerNames)await expect(guide.getByLabel(name,{exact:true}).last()).toBeChecked();
+ await guide.getByRole('button',{name:'Continue with 2 archers'}).tap();
+ await expect(guide.getByLabel('Distance',{exact:true})).toHaveValue('18');
+ await noOverflow(page);await page.screenshot({path:info.outputPath('setup-shoot.png'),fullPage:true});
+ // Lose a managed-command response: resume must use the same identities.
+ gateway.setFault('/api/event-management/configuration','drop-after-commit-then-hold','POST');
+ await guide.getByRole('button',{name:'Start scoring',exact:true}).tap();
+ await expect.poll(()=>gateway.requests('/api/event-management/configuration').find(r=>r.method==='POST'&&r.dropped)?.upstreamStatus,{timeout:25000}).toBe(200);
+ await expect(guide.getByRole('button',{name:'Retry setup',exact:true})).toBeEnabled({timeout:25000});
+ expect(gateway.requests('/api/event-management/configuration').find(r=>r.method==='POST'&&r.dropped)?.upstreamStatus).toBe(200);gateway.setFault('/api/event-management/configuration',null,'POST');
+ expect(await page.evaluate(()=>(window as any).__connectionLabels)).not.toContain('Syncing');
+ await page.reload();await expect(page.locator('.topbar')).toBeVisible();
+ await expect(setup).toHaveAttribute('aria-pressed','true');
+ await expect(guide).toBeVisible();
+ await guide.getByRole('button',{name:'Retry setup',exact:true}).tap();
+ await expect(page.getByRole('button',{name:'Next Archer',exact:true})).toBeVisible({timeout:30000});
+ const response=await page.request.get('/api/bootstrap');expect(response.ok()).toBe(true);const data=await response.json() as Bootstrap;
+ const catalog=await (await page.request.get('/api/clubs')).json();const club=catalog.clubs.find((row:any)=>row.club.name===clubName).club;expect(club.active).toBe(true);
+ const matches=data.events.filter(e=>e.name===clubName+' shoot');expect(matches).toHaveLength(1);const event=matches[0];
+ expect(event).toBeTruthy();const entries=data.entries.filter(e=>e.eventId===event.id);expect(entries).toHaveLength(2);
+ expect(data.presets.find(p=>p.id===event.presetId)?.face).toBe('Not specified');
+ // Assignment preparation captures a separate initial declaration for each entry.
+ // A future preference must not rewrite either already prepared round record.
+ const orderRecords=data.orderRecords?.filter(record=>record.eventId===event.id)??[];
+ expect(orderRecords).toHaveLength(2);for(const record of orderRecords){expect(record.keeperId).toBe(data.user.id);expect(record.history).toHaveLength(1);expect(record.history[0].enabled).toBe(false);}
+ const grant=data.grants.find(grant=>grant.eventId===event.id&&grant.userId===data.user.id&&grant.entryIds.includes(entries[0].id))!;
+ const command={commandId:crypto.randomUUID(),siteId:data.siteId,generation:data.generation,grantId:grant.id,entryId:entries[0].id,preference:{expectedVersion:0,enabled:true}};
+ const settings=await page.request.post('/api/scoring/order-settings',{headers:{Origin:gateway.origin},data:command});expect(settings.ok()).toBe(true);const receipt=await settings.json();
+ const replay=await page.request.post('/api/scoring/order-settings',{headers:{Origin:gateway.origin},data:command});expect(replay.ok()).toBe(true);expect(await replay.json()).toEqual(receipt);
+ const afterSettings=await (await page.request.get('/api/bootstrap')).json() as Bootstrap;
+ expect(afterSettings.orderRecords?.filter(record=>record.eventId===event.id)).toEqual(orderRecords);
+ expect(afterSettings.orderPreferences?.find(preference=>preference.archerId===entries[0].archerId)).toMatchObject({keeperId:data.user.id,enabled:true,revision:1});
+ expect(data.people.filter(person=>archerNames.includes(person.name))).toHaveLength(2);
+ expect(entries.map(e=>e.name).sort()).toEqual([...archerNames].sort());
+ await expect(page.getByRole('button',{name:'Next Archer',exact:true})).toBeVisible();
+ await noOverflow(page);
+ const labels=await page.evaluate(()=>(window as any).__connectionLabels??[]);expect(labels).not.toContain('Syncing');
+ gateway.setFault('*','offline');await page.context().setOffline(true);await expect(page.locator('.connection')).toHaveText('');
+ await page.locator('.connection').tap();
+ await expect(page.getByRole('status',{name:'Delivery status'})).toContainText('Offline');
+ await page.getByRole('button',{name:'Close device status'}).tap();await expect(page.getByRole('button',{name:'Next Archer',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'10',exact:true}).tap();await expect(page.getByRole('status',{name:'Current end save status'})).toContainText('Saved on this device');
+ await expect(page.getByRole('status',{name:'Current end save status'})).toContainText('1 of 3 arrows');
+ gateway.setFault('*',null);await page.context().setOffline(false);await expect(page.getByRole('status',{name:'Current end save status'})).toContainText('Received by server');
+ const received=await (await page.request.get('/api/bootstrap')).json() as Bootstrap;const scores=received.scores.filter(score=>score.eventId===event.id);expect(scores).toHaveLength(1);expect(scores[0].marks.map(mark=>mark.symbol)).toEqual(['10']);
+});

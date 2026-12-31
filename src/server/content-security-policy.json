@@ -1,0 +1,6 @@
+[
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:", "connect-src 'self'", "worker-src 'self'",
+  "object-src 'none'", "frame-src 'none'", "base-uri 'self'",
+  "frame-ancestors 'none'", "form-action 'self'"
+]

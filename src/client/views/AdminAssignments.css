@@ -1,0 +1,16 @@
+.admin-assignments,.admin-assignments :is(fieldset,form,select,input,.field){min-width:0;max-width:100%}
+.admin-assignments>.field{max-width:36rem}
+.admin-assignments .assignment-fields{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);border:0;margin:0;padding:0}
+.admin-assignments :is(.assignment-inputs,.assignment-options){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15.5rem),1fr));gap:.8rem}
+.admin-assignments .assignment-options{gap:.15rem .7rem}
+.admin-assignments .assignment-options label{display:flex;align-items:center;gap:.65rem;min-height:44px;font-weight:500;font-size:.96rem;overflow-wrap:anywhere;cursor:pointer}
+.admin-assignments .assignment-options input{flex:0 0 20px;width:20px;height:20px;margin:0}
+.admin-assignments :is(button,select,input:not([type=checkbox])),nav[aria-label="Advanced administration sections"] button{min-height:44px}
+.admin-assignments :is(select,input){font-size:1rem}
+.admin-assignments input[type=datetime-local]{width:100%;min-inline-size:0}
+.admin-assignments .remove{color:#a22431;border-color:#d9acb0}
+.admin-assignments .assignment-fields>button,.admin-assignments form>button{justify-self:start;align-self:flex-start}
+.admin-assignments p{overflow-wrap:anywhere}
+.admin-self-scoring :is(label,button){min-height:44px}
+.admin-self-scoring label{font-weight:600;cursor:pointer}
+.admin-self-scoring input{flex:none;margin:0;width:20px;height:20px}

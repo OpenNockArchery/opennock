@@ -1,0 +1,29 @@
+.sheet-review{container:pages / inline-size;min-width:0;scroll-margin:7rem}
+.sheet-review summary{width:max-content;max-width:100%;font-weight:650;color:var(--blue)}
+.sheet-review[open] summary{margin-bottom:.5rem}
+.sheet-review form{min-width:0}
+.sheet-count{display:grid;grid-template-columns:auto 1fr auto;gap:1rem;align-items:center}
+.sheet-count>h2{font-size:1.1rem;letter-spacing:-.02em;margin:0}
+.sheet-count button,.sheet-review button{min-width:44px;min-height:44px}
+.page-tally{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem 1rem;min-width:0}
+.page-tally strong{font-size:.96rem}
+.page-tally progress{flex:1 1 70px;accent-color:#305cdf;border-radius:12px;background:#e8edf6;border:0;min-width:60px;width:auto;height:7px;overflow:hidden}
+.page-tally progress::-webkit-progress-bar{background:#e8edf6}
+.page-tally progress::-webkit-progress-value{background:#305cdf;border-radius:12px}
+.page-tally>div{display:flex;flex-wrap:wrap;gap:.35rem .9rem;width:100%;color:#536583;font-size:.91rem}
+.page-tally span[data-status=pending]{color:#8b490c}
+.page-tally b{font-variant-numeric:tabular-nums;margin-left:.15rem}
+.original-sheet .review-fields{border:0;display:flex;flex-direction:column;gap:1rem;margin:0;padding:0;min-width:0}
+.original-sheet .page-decision{min-width:0;border:1px solid var(--line);padding:.95rem;margin:0;display:flex;flex-direction:column;gap:.75rem}
+.page-decision legend{font-weight:700;padding:0 .3rem}
+.page-fields,.page-comparison,.decision-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem;min-width:0}
+.page-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr))}
+.page-fields>*{min-width:0}
+.page-jump{display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}
+.page-jump .field{flex:1 1 270px;min-width:0}
+.original-sheet form .page-jump button{align-self:end}
+.page-comparison .paper-original{align-self:start;padding:.8rem}
+@container pages (min-width:580px){
+ .page-comparison:has(>:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:780px){.sheet-count{grid-template-columns:minmax(0,1fr)}.sheet-count button{justify-self:start}}

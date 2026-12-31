@@ -1,0 +1,5 @@
+.event-empty{display:flex;flex-direction:column;align-items:flex-start;gap:1rem;max-width:38rem}
+.event-empty>svg{box-sizing:content-box;padding:.65rem;border-radius:.8rem;background:#edf2ff;color:var(--blue)}
+.event-empty h2,.event-empty p{margin:0}
+.event-empty .row{align-items:center}
+@media(max-width:425px){.event-empty .row,.event-empty .btn{width:100%}}

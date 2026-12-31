@@ -1,0 +1,30 @@
+.shared-page{display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem;align-items:start;min-width:0;overflow-wrap:anywhere}
+.shared-page .paper-original{padding:0;border:0;min-width:0}
+.shared-page .paper-photo{--area-height:clamp(16rem,55svh,34rem);height:calc(var(--area-height) + 2px);background:#f1f4f8}
+.shared-page .paper-area-map{position:relative;margin-inline:auto}
+.shared-page .area-outline,.area-check li{--area-color:#2550cd}
+.shared-page .area-outline:nth-of-type(even),.area-check li:nth-child(even){--area-color:#007166}
+.shared-page .area-outline[data-conflict=true],.area-check li[data-conflict=true]{--area-color:#ae3519}
+.shared-page .area-outline{position:absolute;pointer-events:none;box-sizing:border-box;border:2px solid var(--area-color);box-shadow:inset 0 0 0 1px #fffd}
+.shared-page .area-outline[data-conflict=true]{border-style:dashed;background:#ffb39b22}
+.shared-page .area-outline b,.area-check li b{display:grid;place-items:center;min-width:1.45rem;width:max-content;height:1.45rem;padding-inline:.18rem;color:white;background:var(--area-color);font-size:.86rem;line-height:1;border-radius:.3rem;font-variant-numeric:tabular-nums}
+.shared-page .area-outline b{position:absolute;left:-2px;top:-2px;border-radius:0 0 .3rem 0}
+.shared-page .paper-tools{margin-top:0}
+.shared-page .area-check{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem;min-width:0}
+.shared-page .area-check input{min-height:44px;max-width:100%;min-width:0}
+.shared-page .area-check p,.shared-page .area-check ol{padding:0;margin:0}
+.shared-page .area-count p,.shared-page .area-issue{color:#8a390c}
+.shared-page .area-check ol{list-style:none}
+.shared-page .area-check li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.55rem;border-block-start:1px solid var(--line);padding:.6rem 0;color:#465978}
+.shared-page .area-check li strong{color:var(--navy)}
+.shared-page .area-record{white-space:nowrap}
+@container pages (min-width:675px){
+ .shared-page{grid-template-columns:minmax(0,1.7fr) minmax(14rem,1fr);gap:1.2rem}
+}
+@container pages (max-width:320px){
+ .shared-page .area-outline b{min-width:1.15rem;height:1.15rem;font-size:.78rem}
+}
+@container pages (max-width:370px){
+ .shared-page .paper-tools{gap:.35rem}
+ .shared-page .paper-tools button{padding-inline:.45rem}
+}
