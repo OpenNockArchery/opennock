@@ -139,7 +139,7 @@
 .paper-regions li span { min-width:0; overflow-wrap:anywhere; }
 .paper-regions button { flex-shrink:0; white-space:nowrap; }
 
-.saved-work button,.saved-work summary,.late-scores button,.late-scores summary,.device-health button{min-width:44px;min-height:44px}
+.saved-work button,.saved-work summary,.late-scores button,.late-scores summary,.device-health button{min-width:44px;min-height:44px}.device-actions{margin-bottom:.75rem}
 .saved-work summary{padding-block:.75rem;cursor:pointer}
 
 .original-sheet>.row>a,.original-sheet form label:not(.field){display:inline-flex;min-height:44px;align-items:center}

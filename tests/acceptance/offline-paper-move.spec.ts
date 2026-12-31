@@ -54,7 +54,16 @@ test('an offline paper edit never follows a moved card or overwrites the next or
   expect(corrected.map(s=>s.marks)).toEqual(heads.map(s=>s.marks));
   expect(corrected.every(s=>s.entryId===correct.id)).toBe(true);
   await expect(arrow(3)).toHaveValue('7');
+  // Messages come and go while the edit is sent. The buttons must not move under someone's finger.
+  await press(page.locator('.connection'));
+  const review=button('Review saved work');
+  await review.evaluate(node=>{
+   const seen=new Set<number>();Object.assign(window,{buttonPlaces:seen});
+   const look=()=>{if(!node.isConnected)return;seen.add(Math.round(node.getBoundingClientRect().top+scrollY));requestAnimationFrame(look);};look();
+  });
   await device.setOffline(false);
+  await expect(page.getByRole('status',{name:'Delivery status'})).toHaveText('All changes synced',{timeout:30000});
+  expect(await page.evaluate(()=>[...(window as unknown as {buttonPlaces:Set<number>}).buttonPlaces])).toHaveLength(1);
   await showSaved();
   await expect(saved).toContainText('Your earlier edits stayed on this device.',{timeout:30000});
   await expect(saved.getByRole('article')).toHaveCount(0);
