@@ -27,7 +27,7 @@ function fail(message:string,status:400|403|409|503):never{throw new HTTPExcepti
 
 /** The account that set up this workspace. A restore appends source history to
  * a later generation, so an imported row can never come first. */
-const ownerId=`(SELECT actor_id FROM audit WHERE kind IN ('owner-initialized','demo-owner-enrolled') ORDER BY generation,rowid LIMIT 1)`;
+export const ownerId=`(SELECT actor_id FROM audit WHERE kind IN ('owner-initialized','demo-owner-enrolled') ORDER BY generation,rowid LIMIT 1)`;
 const passwordAccount=(user:string)=>`EXISTS(SELECT 1 FROM account WHERE userId=${user} AND providerId='credential' AND password IS NOT NULL)`;
 
 function localOnly(env:Env){

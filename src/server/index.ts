@@ -8,6 +8,7 @@ import {orderSettingsRoutes,prepareOrderRecords} from './shooting-order';
 import {paperCardRoutes} from './paper-cards';
 import {scheduledPhotoRetention} from './photo-retention';
 import {PasswordResetBusy,passwordResetRoutes,publicPasswordResetRoutes} from './password-reset';
+import {memberRoutes} from './members';
 import {passwordMailer} from './password-codes';
 import {demoConfig,demoAdmission,enrollDemoOwner} from './demo';
 import { Hono } from 'hono';
@@ -293,6 +294,7 @@ app.post('/api/operations',async c=>{
   return c.json({receipts});
 });
 passwordResetRoutes(app);
+memberRoutes(app);
 app.post('/api/admin/practice-scorers',async c=>{
   const user=c.get('user');requireAdmin(user);
   return c.json(await practiceScorers(c.env,user,await readJson(c.req.raw,131_072)));

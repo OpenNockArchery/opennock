@@ -50,7 +50,7 @@ async function signedInOwner(page:Page,origin:string,info:TestInfo){
  const club=device(page,origin,info);
  await page.goto(origin);await club.fill(owner.email,owner.password);await club.signIn();await expect(club.shell).toBeVisible();
  await club.nav('Clubs');await club.press('Invitations');
- await expect(page.getByRole('heading',{name:'Forgotten passwords'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Members',exact:true})).toBeVisible();
  return club;
 }
 async function newLink(club:Device,name:string,again=false){
