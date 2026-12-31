@@ -3,6 +3,7 @@ import {PDFDocument} from 'pdf-lib';
 import {openSection,workspace} from './progress-fixture';
 import {defaultPreset} from '../../src/domain/seed';
 import type {Entry,Event,Person,Grant,Preset} from '../../src/domain/types';
+import {reloadOffline} from '../offline-reload';
 
 test.use({trace:'off',video:'off',screenshot:'off'});
 
@@ -58,7 +59,7 @@ test('sorted scores survive offline restart without inventing a lane, entered or
   await expect(form).toHaveCount(0);
   await expect(page.getByLabel('Paper explicitly declares actual shooting order')).toHaveCount(0);
   await expect(page.getByText('Saved on device',{exact:true}).first()).toBeVisible();
-  await page.reload();await enter(true);await nav('Paper & photos');
+  await reloadOffline(page);await enter(true);await nav('Paper & photos');
   await expect(imported).toBeVisible();
   await expect(box('Shooting setup (optional)')).toHaveValue('');
   await expect(box('Imported value 1')).toHaveValue('10');

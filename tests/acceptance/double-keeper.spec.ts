@@ -5,6 +5,7 @@ import {doubleKeeperFixture} from './double-keeper-fixture';
 import {entryResult} from '../../src/domain/scoring';
 import type {Bootstrap,ScoreEnd} from '../../src/domain/types';
 import type {ScoreHistoryPage} from '../../src/domain/score-history';
+import {reloadOffline} from '../offline-reload';
 
 test.use({trace:'off',screenshot:'off',video:'off'});
 const symbols=(record:ScoreEnd)=>record.marks.map(m=>m.symbol);
@@ -35,7 +36,7 @@ test('independent keepers compare received arrows, even when totals agree',async
    const focus=()=>view.bringToFront();
    async function login(offline=false){
     await focus();
-    if(offline)await view.reload();else await view.goto('/');
+    if(offline)await reloadOffline(view);else await view.goto('/');
     await view.getByLabel('Email',{exact:true}).fill(account.email);
     await view.getByLabel('Password',{exact:true}).fill(account.password);
     if(offline)await press(button('Sign in'));else await submitOnlineAuthentication(view,'Sign in',false,hasTouch);

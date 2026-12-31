@@ -5,6 +5,7 @@ import {submitOnlineAuthentication} from '../auth-browser';
 import {owner} from '../mobile/owner-fixture';
 import type {Bootstrap} from '../../src/domain/types';
 import type {Bundle} from '../../src/server/portability';
+import {reloadOffline} from '../offline-reload';
 
 // Links and passwords are secrets. Only capture views that show neither.
 test.use({trace:'off',screenshot:'off',video:'off',actionTimeout:15_000});
@@ -121,7 +122,7 @@ async({page,context,browser,emptyOrigin:origin,viewport,hasTouch,isMobile,userAg
   await expect(replay.page.getByRole('alert')).toContainText('This link can’t be used.');await replay.context.close();
 
   // Still offline, device B only knows the old password.
-  await page.reload();await field.fill(member.email,member.password);await field.press('Sign in');
+  await reloadOffline(page);await field.fill(member.email,member.password);await field.press('Sign in');
   await expect(field.shell).toBeVisible();await field.openScoring();
   await expect(field.marks).toHaveText(['10','9','8']);
   expect((await serverScores(ownerContext.request,origin)).operations).toHaveLength(0);

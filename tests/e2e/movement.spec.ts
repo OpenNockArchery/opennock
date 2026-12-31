@@ -3,6 +3,7 @@ import {test,expect,type APIRequestContext,type Page} from '@playwright/test';
 import {assignmentAt} from '../../src/domain/assignments';
 import {defaultPreset} from '../../src/domain/seed';
 import type {Bootstrap,Entry,Event,Grant,Group,Lane,Movement,Person,Preset} from '../../src/domain/types';
+import {reloadOffline} from '../offline-reload';
 
 const origin=`http://localhost:${process.env.OPENNOCK_TEST_PORT??4173}`;
 const password='Local-test-password-18349';
@@ -87,9 +88,7 @@ test('effective group movement, individual setup and late offline records retain
   await page.getByRole('button',{name:'8',exact:true}).click();
   await expect(page.getByRole('status',{name:'Current end save status'}).filter({hasText:'Saved on this device'})).toBeVisible();
   await expect(page.getByLabel('Current end marks').getByRole('button')).toHaveText(['8']);
-  // Chromium can drop its offline setting from a page that is being reloaded, so that page must not send.
-  await page.evaluate(()=>{window.fetch=()=>Promise.reject(new TypeError('Failed to fetch'));});
-  await page.reload();await unlock(page,true);
+  await reloadOffline(page);await unlock(page,true);
   await expect(page.getByRole('combobox',{name:'Scoring group',exact:true})).toHaveValue(groupA.id);
   await expect(page.getByRole('combobox',{name:'Current end',exact:true})).toHaveValue('2');
   await expect(page.getByLabel('Current end marks').getByRole('button')).toHaveText(['8']);

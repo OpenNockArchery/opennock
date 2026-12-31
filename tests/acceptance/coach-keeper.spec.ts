@@ -4,6 +4,7 @@ import {withMobileOwner} from '../mobile/owner-fixture';
 import {openSection} from './progress-fixture';
 import {doubleKeeperFixture} from './double-keeper-fixture';
 import type {Bootstrap} from '../../src/domain/types';
+import {reloadOffline} from '../offline-reload';
 
 test.use({trace:'off',screenshot:'off',video:'off'});
 const uuid=()=>crypto.randomUUID();
@@ -38,7 +39,7 @@ for(const ends of [1,3])test('coach scoring record A sees only the current recei
   async function signIn(view:Page,account:typeof a,offline=false){
    view.setDefaultTimeout(16000);
    await view.bringToFront();
-   if(offline)await view.reload();else await view.goto('/');
+   if(offline)await reloadOffline(view);else await view.goto('/');
    await view.getByLabel('Email',{exact:true}).fill(account.email);
    await view.getByLabel('Password',{exact:true}).fill(account.password);
    if(offline)await press(button('Sign in'));else await submitOnlineAuthentication(view,'Sign in',false,hasTouch);

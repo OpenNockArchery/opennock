@@ -5,6 +5,7 @@ import {assignmentAt} from '../../src/domain/assignments';
 import {roundIdOf} from '../../src/domain/types';
 import type {Bootstrap,Entry,Event,Grant,OperationReceipt,Person,Preset,Round,ScoreOperation,User} from '../../src/domain/types';
 import type {AudienceResults} from '../../src/domain/audiences';
+import {reloadOffline} from '../offline-reload';
 
 type Versioned<T>=T&{_version:number};
 const origin=`http://localhost:${process.env.OPENNOCK_TEST_PORT??4173}`;
@@ -116,7 +117,7 @@ test('round rules, offline records, policy rulings, analysis and publication rem
  await page.getByRole('combobox',{name:'Scoring round',exact:true}).selectOption(event.id);
  await expect(page.getByLabel('Current end marks').getByRole('button')).toHaveText(['7','8','9']);
  await page.getByRole('combobox',{name:'Scoring round',exact:true}).selectOption(roundId);
- await page.reload();
+ await reloadOffline(page);
  await unlock(page,true);
  await expect(page.getByRole('combobox',{name:'Scoring round',exact:true})).toHaveValue(roundId);
  await expect(page.getByLabel('Current end marks').getByRole('button')).toHaveText(['10','10']);

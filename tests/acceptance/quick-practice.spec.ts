@@ -3,6 +3,7 @@ import {withMobileOwner} from '../mobile/owner-fixture';
 import {submitOnlineAuthentication} from '../auth-browser';
 import type {Bootstrap} from '../../src/domain/types';
 import type {PracticeLibrary,SavedPractice} from '../../src/domain/quick-practice';
+import {reloadOffline} from '../offline-reload';
 
 // This journey handles transient, private codes. Only capture specific safe views.
 test.use({trace:'off',screenshot:'off',video:'off'});
@@ -79,7 +80,7 @@ test('private practice survives offline restart and links one card to a later ac
  await press(button('Next Archer'));await expect(group.getByRole('button').nth(1)).toHaveAttribute('aria-pressed','true');
  await expect(status).toContainText('0 of 3 arrows');
  await context.setOffline(true);await score('7','7','7');await expect(status).toContainText('Saved on this device');
- await page.reload();await login(owner,true);await nav('Quick practice');
+ await reloadOffline(page);await login(owner,true);await nav('Quick practice');
  await press(page.getByRole('button',{name:/Alex.*Resume/}));
  await expect(group.getByRole('button').nth(1)).toHaveAttribute('aria-pressed','true');
  await expect(status).toContainText('3 of 3 arrows · Saved on this device');

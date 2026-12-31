@@ -4,6 +4,7 @@ import {withMobileOwner} from '../mobile/owner-fixture';
 import {submitOnlineAuthentication} from '../auth-browser';
 import type {Bootstrap} from '../../src/domain/types';
 import type {PracticeLibrary,SavedPractice} from '../../src/domain/quick-practice';
+import {reloadOffline} from '../offline-reload';
 
 test.use({trace:'off',video:'off',screenshot:'off'});
 test('a participant scores themselves with an existing archer and a same-name guest, then tracks home practice privately',async({emptyOrigin:origin,page,context},info)=>{
@@ -83,7 +84,7 @@ test('a participant scores themselves with an existing archer and a same-name gu
   await expect(page.getByText(/Your card will appear in My shooting/)).toBeVisible();
   await press(page.getByRole('group',{name:'Choose a scorecard'}).getByRole('button').nth(1));
   await expect(page.getByText('Sharing will be available after this practice syncs.')).toBeVisible();
-  await page.reload();await login(true);await nav('Quick practice');
+  await reloadOffline(page);await login(true);await nav('Quick practice');
   await press(page.getByRole('button',{name:/Jordan.*Review/}));
   await expect(page.getByText(/Your card will appear in My shooting/)).toBeVisible();
   await context.setOffline(false);

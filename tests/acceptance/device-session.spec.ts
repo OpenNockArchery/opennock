@@ -2,6 +2,7 @@ import {expect,request,type Locator} from '@playwright/test';
 import {test} from '../empty-workspace';
 import {owner,withMobileOwner} from '../mobile/owner-fixture';
 import {submitOnlineAuthentication,totp} from '../auth-browser';
+import {reloadOffline} from '../offline-reload';
 
 test.use({trace:'off',screenshot:'off',video:'off',actionTimeout:15_000});
 
@@ -110,7 +111,7 @@ test('an offline restart needs the password and a revoked session locks on recon
  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
  await activate(page.getByRole('button',{name:'Close device status'}),info.project.use.hasTouch);
  await context.setOffline(true);
- await page.reload();
+ await reloadOffline(page);
  await expect(password).toBeVisible();await expect(shell).toHaveCount(0);
  await email.fill(owner.email);await password.fill(owner.password);
  await activate(page.getByRole('button',{name:'Sign in',exact:true}),info.project.use.hasTouch);
@@ -221,7 +222,7 @@ test('a device left alone offline locks and gives back its unsent work',async({e
  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
  // Offline with no session record, as after a sign-in that lost its connection.
  await context.setOffline(true);await page.evaluate(()=>localStorage.removeItem('opennock.device.v1'));
- await page.reload();await page.clock.install();
+ await reloadOffline(page);await page.clock.install();
  const unlock=async()=>{
   await page.getByLabel('Email',{exact:true}).fill(owner.email);await password.fill(owner.password);
   await activate(page.getByRole('button',{name:'Sign in',exact:true}),touch);await expect(shell).toBeVisible();
