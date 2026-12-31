@@ -22,7 +22,7 @@ it('answers every read while other people are saving',async()=>{
  const reads:[path:string,...users:User[]][]=[
   ['session',f.admin],['bootstrap',f.admin,f.keeper,f.guest],['changes?after=0',f.admin],['events/'+eventId+'/results',f.guest],
   ['archer-export/archers',f.admin,f.guest],['archer-export',f.guest],['export',f.admin],['audit',f.admin],['health',f.admin],
-  ['admin/users',f.admin],['admin/invites',f.admin],['admin/password-resets',f.admin],['password-reset/last',f.admin],
+  ['admin/users',f.admin],['admin/invites',f.admin],['admin/password-resets',f.admin],['admin/members',f.admin],['password-reset/last',f.admin],
   ['clubs',f.admin],['clubs/'+clubId,f.admin],['clubs/'+clubId+'/history?kind=club&id='+clubId,f.admin],['clubs/'+clubId+'/relationship?kind=membership&targetId=omar',f.admin],
   ['coaching/progress?goalId=goal',f.admin],['coaching/club-roster?clubId='+clubId,f.admin],['coaching/comparison?viewId='+f.view('club','Recurve'),f.admin],['coaching/comparison?viewId='+f.view('all','Recurve'),f.admin],
   ['event-management',f.admin],['event-management/options',f.admin],[event,f.admin,f.guest],[event+'/history?kind=host&id='+eventId,f.admin],[event+'/relationship?kind=registration&targetId=omar&bow='+home.bow,f.admin],

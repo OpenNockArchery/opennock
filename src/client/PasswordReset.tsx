@@ -13,7 +13,7 @@ export function takeResetToken():string|null{
  if(token!==null)history.replaceState({},'',location.pathname+location.search);
  return token;
 }
-const when=(value:string)=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+export const when=(value:string)=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
 
 export function ResetPassword({token,onDone}:{token:string;onDone:()=>void}){
  const [password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[state,setState]=useState<'form'|'busy'|'done'|'unknown'>('form'),[error,setError]=useState('');
@@ -129,49 +129,5 @@ export function LockedWork({vault,onRecovered}:{vault:Vault;onRecovered:()=>void
    <form className="stack" onSubmit={submit}><label className="field">Old password<input type="password" autoComplete="off" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
     {error&&<p className="notice error" role="alert">{error}</p>}
     <button className="btn primary" disabled={busy}>{busy?'Opening saved work…':'Open saved work'}</button></form></>}
- </section>;
-}
-
-type Member={id:string;name:string;email:string;link:{id:string;expiresAt:string}|null;resetAt:string|null};
-export function MemberPasswords(){
- const [list,setList]=useState<{owner:boolean;members:Member[]}|null>(null),[made,setMade]=useState<{member:Member;url:string;expiresAt:string}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
- const field=useRef<HTMLInputElement>(null);
- const load=useCallback(async()=>setList(await api<{owner:boolean;members:Member[]}>('/admin/password-resets')),[]);
- useEffect(()=>{void load().catch(cause=>setError((cause as Error).message));},[load]);
- useEffect(()=>{if(made)field.current?.focus();},[made]);
- async function run(action:()=>Promise<void>){
-  setBusy(true);setError('');setMessage('');
-  try{await action();}catch(cause){setError((cause as Error).message);}
-  await load().catch(()=>{});setBusy(false);
- }
- const create=(member:Member)=>run(async()=>{
-  setMade(null);
-  const {url,expiresAt}=await post<{url:string;expiresAt:string}>('/admin/password-resets',{userId:member.id});
-  setMade({member,url,expiresAt});
- });
- const revoke=(member:Member)=>run(async()=>{
-  await post('/admin/password-resets/'+encodeURIComponent(member.link!.id)+'/revoke',{});
-  setMade(current=>current?.member.id===member.id?null:current);setMessage('Link turned off.');
- });
- async function copy(){
-  try{await navigator.clipboard.writeText(made!.url);setMessage('Link copied.');}
-  catch{field.current?.select();setMessage('Couldn’t copy. Copy the selected link instead.');}
- }
- return <section className="panel stack" aria-labelledby="member-passwords"><h2 id="member-passwords">Forgotten passwords</h2>
-  {list&&!list.owner?<p className="muted">Only the club owner can reset a member’s password.</p>:<>
-   <p className="muted">Make a link so a member can choose a new password. Check who you’re giving it to: anyone with the link can use it.</p>
-   {made&&<div className="notice stack" role="group" aria-label="New reset link"><p><strong>Link for {made.member.name}</strong></p>
-    <label className="field">Reset link<input ref={field} readOnly value={made.url} onFocus={e=>e.target.select()}/></label>
-    <p>Works once, until {when(made.expiresAt)}. You won’t see it again after you leave this page.</p>
-    <div className="row"><button className="btn primary" type="button" onClick={()=>void copy()}>Copy</button><button className="btn" type="button" onClick={()=>{setMade(null);setMessage('');}}>Done</button></div></div>}
-   {error&&<p role="alert" className="notice error">{error}</p>}{message&&<p role="status">{message}</p>}
-   {!list?!error&&<p className="muted">Loading members…</p>:!list.members.length?<p className="muted">No other members yet.</p>:
-    <ul className="member-passwords">{list.members.map(member=><li key={member.id} className="notice row spread">
-     <div><strong>{member.name}</strong><span>{member.email}</span>
-      {member.link?<small className="muted">Link open until {when(member.link.expiresAt)}</small>:member.resetAt&&<small className="muted">Password reset {when(member.resetAt)}</small>}</div>
-     <div className="row">{member.link&&<button className="btn" type="button" disabled={busy} aria-label={'Turn off link for '+member.name} onClick={()=>void revoke(member)}>Turn off link</button>}
-      <button className="btn" type="button" disabled={busy} aria-label={(member.link?'Make a new link for ':'Make reset link for ')+member.name} onClick={()=>void create(member)}>{member.link?'New link':'Make reset link'}</button></div>
-    </li>)}</ul>}
-  </>}
  </section>;
 }

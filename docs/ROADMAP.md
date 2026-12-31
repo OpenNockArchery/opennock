@@ -20,6 +20,7 @@ These parts are built and have been tested on a local computer. A few, such as s
 - Export of a site and restore into a new one.
 - Club and archer downloads, and import of a club into a new, empty one.
 - Password reset by an emailed code, or by a link from the workspace owner.
+- Changing what a member can do, and removing or restoring them.
 - Practice scoring without an event.
 - Several clubs in one workspace, event hosts, registration, visiting archers and organizer permissions.
 - Parts of the hosted service: one account across workspaces, invitations, role changes and ownership transfer.

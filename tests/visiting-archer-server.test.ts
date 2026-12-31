@@ -164,7 +164,7 @@ describe('visiting archer results',()=>{
   // Every registered read is requested here or listed in `elsewhere`. A new route fails this test until it is placed.
   const at='/api/event-management/:eventId',registration='registration-'+compound.id;
   const closed:Record<string,string[]>={
-   '/api/export':['export'],'/api/audit':['audit'],'/api/health':['health'],'/api/admin/users':['admin/users'],'/api/admin/invites':['admin/invites'],'/api/admin/password-resets':['admin/password-resets'],
+   '/api/export':['export'],'/api/audit':['audit'],'/api/health':['health'],'/api/admin/users':['admin/users'],'/api/admin/invites':['admin/invites'],'/api/admin/password-resets':['admin/password-resets'],'/api/admin/members':['admin/members'],
    '/api/events/:id/results':[results],[at]:[official],[at+'/live']:[official+'/live'],
    [at+'/overview']:[official+'/overview'],[at+'/operations/submissions']:[official+'/operations/submissions'],'/api/check-in/checkers':['check-in/checkers?eventId='+eventId],
    [at+'/relationship']:[official+'/relationship?kind=registration&bow=Compound&targetId='+f.nora.id],

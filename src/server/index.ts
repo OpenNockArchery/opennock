@@ -8,6 +8,7 @@ import {orderSettingsRoutes,prepareOrderRecords} from './shooting-order';
 import {paperCardRoutes} from './paper-cards';
 import {scheduledPhotoRetention} from './photo-retention';
 import {PasswordResetBusy,passwordResetRoutes,publicPasswordResetRoutes} from './password-reset';
+import {memberRoutes} from './members';
 import {passwordMailer} from './password-codes';
 import {demoConfig,demoAdmission,enrollDemoOwner} from './demo';
 import { Hono } from 'hono';
@@ -18,7 +19,7 @@ import { grantAllows,roundIdOf } from '../domain/types';
 import {movedMessage,movedSince,picksSchema} from '../domain/group-picks';
 import {assignmentGuard,checkIndependentKeepers,earlierAssignment,revokeAssignment,validateActiveAssignment} from './assignment-lifecycle';
 import {assertCanDisableSelfScoring,assertCanUnlinkSelfScorer,practiceScorers,validateScoringAccess} from './self-scoring';
-import {authorizeEventAction} from './event-access';
+import {authorizeEventAction,sessionExpiry} from './event-access';
 import type {AuthorizationGuard} from './db';
 import {findRound,roundsForEvent} from '../domain/rounds';
 import { validatePreset } from '../domain/scoring';
@@ -239,6 +240,14 @@ app.all('/api/auth/*',async c=>{
   }
   return authenticationResponse(c.env,request);
 });
+/** Removing the admin who sent an invitation can cancel it after the new login is made.
+ * Take that login away again, so the email can be invited later. Never touches a member. */
+async function undoEnrollment(db:D1Database,userId:string,invitationId:string){
+  const unused='NOT EXISTS(SELECT 1 FROM members WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM invites WHERE id=?)';
+  const results=await db.batch([...['"session"','account','twoFactor'].map(table=>db.prepare(`DELETE FROM ${table} WHERE userId=? AND ${unused}`).bind(userId,userId,invitationId)),
+    db.prepare(`DELETE FROM "user" WHERE id=? AND ${unused} RETURNING id`).bind(userId,userId,invitationId)]);
+  return results.at(-1)!.results.length===1;
+}
 app.post('/api/invites/accept',async c=>{
   if(hostedConfig(c.env))fail('Hosted invitations require shared-account enrollment.',503);
   const input=await readJson(c.req.raw,16_384), data=check(credentials,{...input,email:'invite@invalid.example'}),token=String(input.token??''),demo=await demoConfig(c.env);
@@ -252,7 +261,10 @@ app.post('/api/invites/accept',async c=>{
   const invitation=await c.env.DB.prepare('SELECT * FROM invites WHERE token_hash=? AND claimed_by IS NULL AND expires_at>?').bind(fingerprint,now()).first<{id:string;email:string;name:string;roles:string;claim_id:string|null}>();
   if(!invitation)fail('Invitation is invalid or expired.');
   const reserved=await c.env.DB.prepare('UPDATE invites SET claim_id=? WHERE id=? AND claimed_by IS NULL AND claim_id IS NULL').bind(claim,invitation.id).run();
-  if(!reserved.meta.changes)fail('Invitation enrollment is already in progress.',409);
+  if(!reserved.meta.changes){
+    if(!await c.env.DB.prepare('SELECT id FROM invites WHERE id=?').bind(invitation.id).first())fail('This invitation was cancelled.');
+    fail('Invitation enrollment is already in progress.',409);
+  }
   try{
     const response=await auth(c.env,c.req.raw,true).api.signUpEmail({body:{name:data.name??invitation.name,email:invitation.email,password:data.password},headers:c.req.raw.headers,asResponse:true});
     const result=await response.clone().json() as {user?:{id:string}};if(!response.ok || !result.user)fail('Enrollment failed. An existing account must be recovered by the owner.');
@@ -261,7 +273,11 @@ app.post('/api/invites/accept',async c=>{
       c.env.DB.prepare('INSERT INTO members(user_id,roles) SELECT ?,roles FROM invites WHERE id=? AND claim_id=? AND claimed_by IS NULL').bind(userId,invitation.id,claim),
       c.env.DB.prepare('UPDATE invites SET claimed_by=?,claim_id=NULL WHERE id=? AND claim_id=?').bind(userId,invitation.id,claim),
     ]);
-    const user=await userFromId(c.env.DB,userId);if(!user)fail('Enrollment requires owner recovery.',503);
+    const user=await userFromId(c.env.DB,userId);
+    if(!user){
+      if(await undoEnrollment(c.env.DB,userId,invitation.id))fail('This invitation was cancelled.');
+      fail('Enrollment requires owner recovery.',503);
+    }
     const state=await site(c.env.DB);await commit(c.env.DB,state,user,[{collection:'identities',id:user.id,before:null,body:user}],{kind:'invitation-accepted',after:{userId:user.id}});
     const headers=new Headers({'Content-Type':'application/json'});for(const cookie of response.headers.getSetCookie())headers.append('Set-Cookie',cookie);
     return new Response(JSON.stringify({user}),{headers});
@@ -293,6 +309,7 @@ app.post('/api/operations',async c=>{
   return c.json({receipts});
 });
 passwordResetRoutes(app);
+memberRoutes(app);
 app.post('/api/admin/practice-scorers',async c=>{
   const user=c.get('user');requireAdmin(user);
   return c.json(await practiceScorers(c.env,user,await readJson(c.req.raw,131_072)));
@@ -318,14 +335,20 @@ app.post('/api/admin/hosted/invitations/:id/revoke',async c=>{
   const input=check(z.object({commandId:z.uuid()}).strict(),await readJson(c.req.raw,16_384));
   return c.json({invitation:await revokeHostedInvitation(c.env,c.get('user'),{...input,invitationId:c.req.param('id')})});
 });
+// Checked inside the write, because removing an admin also cancels the invitations they made.
+const activeAdmin=`EXISTS(SELECT 1 FROM members m JOIN "session" s ON s.userId=m.user_id WHERE m.user_id=? AND m.active=1
+  AND EXISTS(SELECT 1 FROM json_each(m.roles) WHERE value='admin') AND s.id=? AND ${sessionExpiry})`;
+const sessionOf=(user:User)=>(user as User&{sessionId?:string}).sessionId??'';
 app.get('/api/admin/invites',async c=>{requireAdmin(c.get('user'));const rows=await c.env.DB.prepare('SELECT id,name,email,expires_at AS expiresAt,claim_id IS NOT NULL AS enrolling FROM invites WHERE claimed_by IS NULL AND (claim_id IS NOT NULL OR expires_at>?) ORDER BY expires_at LIMIT 50').bind(now()).all();return c.json({invitations:rows.results});});
-app.post('/api/admin/invites/:id/revoke',async c=>{requireAdmin(c.get('user'));const result=await c.env.DB.prepare('DELETE FROM invites WHERE id=? AND claimed_by IS NULL AND claim_id IS NULL').bind(c.req.param('id')).run();if(!result.meta.changes)fail('The invitation is already used, revoked or being accepted.',409);return c.json({ok:true});});
+app.post('/api/admin/invites/:id/revoke',async c=>{requireAdmin(c.get('user'));const result=await c.env.DB.prepare(`DELETE FROM invites WHERE id=? AND claimed_by IS NULL AND claim_id IS NULL AND ${activeAdmin}`).bind(c.req.param('id'),c.get('user').id,sessionOf(c.get('user'))).run();if(!result.meta.changes)fail('The invitation is already used, revoked or being accepted.',409);return c.json({ok:true});});
 app.post('/api/admin/invites',async c=>{
   if(hostedConfig(c.env))fail('Hosted invitations require shared-account enrollment.',503);
   const user=c.get('user');requireAdmin(user);const input=check(inviteInput,await readJson(c.req.raw,16_384));await demoAdmission(c.env);
   const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
-  try{await c.env.DB.prepare('INSERT INTO invites(id,token_hash,email,name,roles,expires_at,created_by) VALUES(?,?,?,?,?,?,?)').bind(id(),await hash(token),input.email,input.name,JSON.stringify([...new Set(input.roles)]),new Date(Date.now()+7*86400000).toISOString(),user.id).run();}
+  let made:D1Result;
+  try{made=await c.env.DB.prepare(`INSERT INTO invites(id,token_hash,email,name,roles,expires_at,created_by) SELECT ?,?,?,?,?,?,? WHERE ${activeAdmin}`).bind(id(),await hash(token),input.email,input.name,JSON.stringify([...new Set(input.roles)]),new Date(Date.now()+7*86400000).toISOString(),user.id,user.id,sessionOf(user)).run();}
   catch(error){if(c.env.DEMO_MODE!==undefined){await demoAdmission(c.env);}throw error;}
+  if(!made.meta.changes)fail('An administrator is required.',403);
   return c.json({token,url:`${c.env.APP_ORIGIN||new URL(c.req.url).origin}/#invite=${token}`});
 });
 app.post('/api/admin/seed',async c=>{

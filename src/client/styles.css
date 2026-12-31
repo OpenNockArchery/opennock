@@ -158,8 +158,14 @@
 .card-copy-controls{align-items:flex-end}
 .card-copy-controls .icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
 .card-extract summary{min-height:44px;line-height:44px}
-.member-passwords{list-style:none;margin:0;padding:0;display:grid;gap:.75rem}
-.member-passwords>li>div:first-child{display:grid;gap:.2rem;min-width:0;overflow-wrap:anywhere}
+.member-list{list-style:none;margin:0;padding:0;display:grid;gap:.75rem}
+.member-list>li{display:grid;gap:.9rem;min-width:0}
+.member-about{display:grid;gap:.2rem;min-width:0;overflow-wrap:anywhere}
+.member-list form,.member-list [role=group]{display:grid;gap:.9rem;min-width:0;padding-top:.9rem;border-top:1px solid var(--line)}
+.member-list :is(h3,p),.member-list fieldset{margin:0}
+.member-list h3:focus,.member-result:focus{outline:none}
+.member-list fieldset{display:grid;gap:.25rem}
+.member-list fieldset label{display:flex;align-items:center;gap:.6rem;min-height:44px}
 .login-form{--accent:#2855d0}
 .login-form h2:focus{outline:none}
 .login-form .score-link{border:0;background:transparent;color:var(--accent);font-weight:600;min-height:44px;padding:.25rem 0;text-align:left}

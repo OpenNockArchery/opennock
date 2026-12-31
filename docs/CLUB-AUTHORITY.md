@@ -26,6 +26,12 @@ Migration 0010 adds lookup/uniqueness indexes and private `club_authority_activa
 
 Mutation admission and the atomic commit recheck the real session, current roles, site/generation/revision, delegated authority and target account. Local invited password accounts require active membership; hosted target accounts additionally require verified email. No local test falsifies email verification. Exact retries use the original journal record and receipt watermark, with current access rechecked; unrelated changes cannot convert a retry into a new revision. Restores validate each historical actor/club/person reference when it originally appeared, plus immutable history prefixes and unique logical relationships.
 
+## Changing or removing a member in local mode
+
+An administrator can change what another member can do, remove them, and restore them later. Only the workspace owner can make an existing member an administrator, or change or remove one. Nobody can change the owner or themselves. Inviting follows a different rule: any administrator can invite someone as an administrator. Club authority, including `manage-access`, doesn't allow any of this.
+
+A role change leaves club and event authority alone, because it is given separately. Removing a member makes that authority unusable without revoking it, so restoring the member brings it back unless it has expired or was revoked meanwhile. This differs from hosted workspaces, described above. See the [API contract](API.md#members).
+
 ## Forgotten local passwords
 
 Only the workspace owner can make a password link: the account that set up the workspace, while it is still an active administrator. The administrator role, a coach role and club authority (including `manage-access`) are not enough, because a password link gives full control of the account. The owner can reset other administrators but not their own account. If that account is missing or no longer an active administrator, nobody can make a link. When the site can send email, any member can reset their own password with an emailed code instead. See the [API contract](API.md#forgotten-passwords).
