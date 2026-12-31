@@ -4,6 +4,7 @@ import type {Bootstrap,Entry,Event,Grant,Group,OperationReceipt,Person,Preset,Sc
 import type {ScoreHistoryPage} from '../../src/domain/score-history';
 import {submitOnlineAuthentication} from '../auth-browser';
 import {withMobileOwner} from '../mobile/owner-fixture';
+import {reloadOffline} from '../offline-reload';
 
 test.use({trace:'off',screenshot:'off',video:'off'});
 const uuid=()=>crypto.randomUUID();
@@ -101,11 +102,7 @@ test('reconnect an offline group, keep both edits and resolve just the disputed 
   async function login(view:Page,account:typeof scorer,offline=false){
    view.setDefaultTimeout(16000);
    await view.bringToFront();
-   if(offline){
-    // Chromium on Linux tells the closing page it is online again, and the app then sends its waiting scores.
-    await view.evaluate(()=>{window.fetch=()=>Promise.reject(new TypeError('Offline'));});
-    await view.reload();
-   }else await view.goto('/');
+   if(offline)await reloadOffline(view);else await view.goto('/');
    await view.getByLabel('Email',{exact:true}).fill(account.email);
    await view.getByLabel('Password',{exact:true}).fill(account.password);
    if(offline)await press(button('Sign in',view));else await submitOnlineAuthentication(view,'Sign in',false,hasTouch);

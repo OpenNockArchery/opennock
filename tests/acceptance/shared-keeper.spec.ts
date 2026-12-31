@@ -6,6 +6,7 @@ import {entryResult} from '../../src/domain/scoring';
 import {signOutHeader} from '../../src/domain/logout';
 import type {Bootstrap,ScoreEnd} from '../../src/domain/types';
 import type {ScoreHistoryPage} from '../../src/domain/score-history';
+import {reloadOffline} from '../offline-reload';
 
 test.use({trace:'off',screenshot:'off',video:'off'});
 type Keeper=Awaited<ReturnType<typeof doubleKeeperFixture>>['a'];
@@ -123,7 +124,7 @@ test('two keepers finish independently on one device after an offline handoff',a
    await device.awaiting();
    await device.deviceStatus(3);
    await device.signOut(true);
-   await page.reload();
+   await reloadOffline(page);
 
    // Reopen the originating account while still offline. Only A's two
    // arrows should reappear, even though B finished the same end.

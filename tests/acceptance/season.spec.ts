@@ -3,6 +3,7 @@ import {openSection,workspace} from './progress-fixture';
 import {defaultPreset} from '../../src/domain/seed';
 import {assignmentAt} from '../../src/domain/assignments';
 import type {Entry,Event,Grant,Group,Person,Preset,Round,ScoreOperation} from '../../src/domain/types';
+import {reloadOffline} from '../offline-reload';
 
 // Six independent input totals from the season design. Make actual received
 // records in the local Worker. Every navigation and filter is exercised by UI.
@@ -102,7 +103,7 @@ test('season trend, evidence, drill-down, dates, correction and protected device
  await expect(overview).toContainText('Keep the same anchor');
  await press(page.locator('.connection'));await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
  await press(button('Close device status'));
- await context.setOffline(true);await page.reload();await enter(true);await nav('Coaching');await box('Archer').selectOption(person.id);
+ await context.setOffline(true);await reloadOffline(page);await enter(true);await nav('Coaching');await box('Archer').selectOption(person.id);
  await expect(page.getByLabel('Season starts',{exact:true})).toHaveValue('2026-11-07');await expect(chart).toContainText('of 3');
  await expect(overview.locator('.season-best')).toContainText('161 / 300');
  await nav('Score');await press(button('View full scorecard'));

@@ -4,6 +4,7 @@ import type {ComparisonViewResult} from '../../src/domain/cohorts';
 import {defaultPreset} from '../../src/domain/seed';
 import {assignmentAt} from '../../src/domain/assignments';
 import type {Entry,Event,Grant,Person,Preset,Round,ScoreOperation} from '../../src/domain/types';
+import {reloadOffline} from '../offline-reload';
 
 test('private comparisons from actual rounds, team trends, incomplete records, drill-down and offline restart',async({page,baseURL,context},info)=>{
  const {boot,uuid,create,send,snapshot,enter,nav,box,review,press,button,capture}=await workspace(page,baseURL,info);
@@ -172,7 +173,7 @@ test('private comparisons from actual rounds, team trends, incomplete records, d
  await expect(result.getByRole('article',{name:'Round details'})).toContainText('Autumn cup');
  await press(page.locator('.connection'));await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
  await press(button('Close device status'));
- await context.setOffline(true);await page.reload();await enter(true);await nav('Coaching');await box('Archer').selectOption(people[0].id);
+ await context.setOffline(true);await reloadOffline(page);await enter(true);await nav('Coaching');await box('Archer').selectOption(people[0].id);
  await openSection(page,'Compare');await expect(row('Mean round total')).toHaveText(['246.00','241.50','-4.50 points']);await openSection(page,'Team tracker');
  await expect(counts).toHaveText(['4','2','5','1']);await expect(cup.locator('[data-label=Recovery]')).toContainText('Unavailable');
 });

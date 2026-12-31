@@ -3,6 +3,7 @@ import {test,expect,type APIRequestContext,type Page} from '@playwright/test';
 import {defaultPreset} from '../../src/domain/seed';
 import {assignmentAt} from '../../src/domain/assignments';
 import type {Bootstrap,Entry,Event,Grant,Person,Preset,ScoreOperation,Note} from '../../src/domain/types';
+import {reloadOffline} from '../offline-reload';
 const origin=`http://localhost:${process.env.OPENNOCK_TEST_PORT??4173}`,password='Local-test-password-18349';
 async function json<T>(client:APIRequestContext,path:string,body?:unknown):Promise<T>{
  const response=body===undefined?await client.get('/api'+path):path==='/login'?await postFixtureLogin(client,{headers:{Origin:origin},data:body}):await client.post('/api'+path,{headers:{Origin:origin},data:body});
@@ -105,7 +106,7 @@ test('private live round worksheet, explicit diagnostics and round notes retain 
   await expect(received).not.toContainText(/Offline|Sync delayed/);
   await page.clock.fastForward(12000);
   await expect(received).toContainText('Offline');
-  await page.reload();await unlock(page,email,true);await open();
+  await reloadOffline(page);await unlock(page,email,true);await open();
   await expect(value('Second half minus first half')).toHaveText('-1.33');await expect(page.getByRole('textbox',{name:'Round note',exact:true})).toBeDisabled();await context.setOffline(false);
   const retry=page.waitForRequest(request=>request.url().endsWith('/api/notes')&&request.method()==='POST');await page.getByRole('button',{name:'Retry round note receipt',exact:true}).click();expect((await retry).postDataJSON()).toEqual(command);
   await expect(page.getByText('Private round note saved.',{exact:true})).toBeVisible();expect((await snapshot()).notes.filter(note=>note.id===command!.id)).toHaveLength(1);

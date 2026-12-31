@@ -1,6 +1,7 @@
 import {submitOnlineAuthentication} from '../auth-browser';
 import {test,expect} from '@playwright/test';
 import type {Bootstrap} from '../../src/domain/types';
+import {reloadOffline} from '../offline-reload';
 
 test('owner enrollment, explicit sample setup, actual scoring, offline restart and delivery',async({page,context},testInfo)=>{
   const password='Local-test-password-18349';let email='owner@local-club.test';
@@ -111,7 +112,7 @@ test('owner enrollment, explicit sample setup, actual scoring, offline restart a
   await expect(page.getByRole('button',{name:'Out of order declared',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Undo',exact:true}).click();
   await expect(page.getByRole('button',{name:'Out of order for this end',exact:true})).toBeVisible();
-  await page.reload();
+  await reloadOffline(page);
   await page.getByLabel('Email',{exact:true}).fill(email);
   await page.getByLabel('Password',{exact:true}).fill(password);
   await page.getByRole('button',{name:'Sign in',exact:true}).click();

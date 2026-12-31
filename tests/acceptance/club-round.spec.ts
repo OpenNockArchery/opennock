@@ -2,6 +2,7 @@ import {test,expect,type Page,type Locator} from '@playwright/test';
 import {submitOnlineAuthentication} from '../auth-browser';
 import {withMobileOwner} from '../mobile/owner-fixture';
 import type {Bootstrap} from '../../src/domain/types';
+import {reloadOffline} from '../offline-reload';
 
 // A paper tally, independent of the application scoring and sorting functions.
 // Four distinct series include a miss, a zero-point end, X, ties and duplicates.
@@ -139,11 +140,7 @@ test('club setup to published ten-end scorecards with offline restart and recove
       await expect(heading).toHaveText(name);
       const card=cards[which],symbols=card.ends[end-1].split(' ');
       await expect(marks).toHaveCount(0);
-      if(end===3&&index===0){
-        // A reload can send a request before the browser applies offline mode again.
-        await context.route('**/api/**',route=>route.abort('internetdisconnected'));
-        await context.setOffline(true);
-      }
+      if(end===3&&index===0)await context.setOffline(true);
       if(end===1&&index===0){
         await press(key('1'));await expect(marks).toHaveText(['1']);
         await press(button('Next end'));
@@ -168,7 +165,7 @@ test('club setup to published ten-end scorecards with offline restart and recove
           if(await picker.isVisible())await picker.selectOption(entries.find(e=>e.name===name)!.id);
           else await press(page.locator('.archer-option').filter({hasText:name}));
           await expect(marks).toHaveText([symbols[0]]);
-          await page.reload();await login(true);
+          await reloadOffline(page);await login(true);
           await expect(heading).toHaveText(name);await expect(current).toHaveValue('3');
           await expect(marks).toHaveText([symbols[0]]);await expect(saved).toContainText('Saved on this device');
           await capture('02-offline');
@@ -181,7 +178,7 @@ test('club setup to published ten-end scorecards with offline restart and recove
         // The browser is offline, while the independent request client can still
         // verify that no score from this end has reached the local server yet.
         expect((await rows()).filter(s=>s.end===3)).toHaveLength(0);
-        await context.unroute('**/api/**');await context.setOffline(false);
+        await context.setOffline(false);
         await expect(saved).toContainText('Received by server',{timeout:30000});
         await press(page.locator('.connection'));
         await expect(page.getByRole('status',{name:'Delivery status'})).toContainText('All changes synced',{timeout:30000});
