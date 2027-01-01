@@ -17,7 +17,7 @@ const maxScoredRounds=4;
 async function access(env:Env,state:Site,user:User,eventId:string){
  for(const action of actions)try{return await authorizeEventAction(env.DB,state,user,eventId,action);}
  catch(cause){if(!(cause instanceof HTTPException)||cause.status!==403)throw cause;}
- throw new HTTPException(403,{message:'Current permission is required for this event action.'});
+ throw new HTTPException(403,{message:'You don’t have permission to do this for this event.'});
 }
 async function scoring(env:Env,ctx:EventAccessContext,rounds:Round[]):Promise<NonNullable<EventOverview['scoring']>>{
  const active=rounds.filter(round=>round.status!=='draft'&&!round.publication)

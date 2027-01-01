@@ -17,9 +17,9 @@ describe('private invitation fragment',()=>{
 });
 
 describe('hosted invitation response validation',()=>{
- it('exposes only the declared fields and bounds role, scope and date values',()=>{expect(checkedInvitation({...invitation,token:'never return',privateField:'not portable'})).toEqual(invitation);for(const change of [{roles:[]},{roles:['owner']},{roles:['coach','coach']},{generation:0},{generation:1.5},{workspaceId:''},{siteId:''},{createdAt:'invalid'},{expiresAt:'2020-01-01T00:00:00.000Z'},{email:'not-an-email'},{status:'sent'}])expect(()=>checkedInvitation({...invitation,...change})).toThrow(/could not be verified/);});
+ it('exposes only the declared fields and bounds role, scope and date values',()=>{expect(checkedInvitation({...invitation,token:'never return',privateField:'not portable'})).toEqual(invitation);for(const change of [{roles:[]},{roles:['owner']},{roles:['coach','coach']},{generation:0},{generation:1.5},{workspaceId:''},{siteId:''},{createdAt:'invalid'},{expiresAt:'2020-01-01T00:00:00.000Z'},{email:'not-an-email'},{status:'sent'}])expect(()=>checkedInvitation({...invitation,...change})).toThrow(/didn’t make sense/);});
  it('accepts a matching created receipt and returned issuer with exact fixed link',()=>{expect(checkedInvitationCreation({invitation:{...invitation,roles:['coach','scorer']},issuer,url},request,scope,origin)).toEqual({invitation:{...invitation,roles:['coach','scorer']},url});});
- it('rejects another command, workspace generation, addressee or role set',()=>{for(const change of [{id:'other'},{workspaceId:'beta'},{siteId:'site-beta'},{generation:4},{email:'other@example.test'},{name:'Changed name'},{roles:['admin']}])expect(()=>checkedInvitationCreation({invitation:{...invitation,...change},issuer,url},request,scope,origin)).toThrow(/could not be verified/);});
+ it('rejects another command, workspace generation, addressee or role set',()=>{for(const change of [{id:'other'},{workspaceId:'beta'},{siteId:'site-beta'},{generation:4},{email:'other@example.test'},{name:'Changed name'},{roles:['admin']}])expect(()=>checkedInvitationCreation({invitation:{...invitation,...change},issuer,url},request,scope,origin)).toThrow(/didn’t make sense/);});
  it.each([
   'https://other.test/account/invitation#workspace=alpha&token='+token,
   issuer+'/account/invitation?token='+token+'#workspace=alpha&token='+token,

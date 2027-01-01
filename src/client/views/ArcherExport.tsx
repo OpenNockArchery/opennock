@@ -56,7 +56,7 @@ export function ArcherExport({vault}:{vault:Vault}){
   <button type="button" className="score-link" aria-expanded={open} disabled={!!progress} onClick={()=>{setOpen(!open);setError('');setSaved('');}}><Download size={18}/>Download my scores</button>
   {open&&<section className="panel stack" aria-label="Download my scores">
    <h2>Download my scores</h2>
-   <p>Save a private copy of your scores, results, practice, goals, notes and any scorecards shared with you. A coach’s private notes aren’t included. It’s a ZIP file with spreadsheets you can open anywhere.</p>
+   <p>Get a ZIP of spreadsheets with your scores, results, practice, goals, notes and any scorecards shared with you. A coach’s private notes aren’t included.</p>
    {archers&&archers.length>1&&<Field label="Whose scores"><select value={person} disabled={!!progress} onChange={event=>{setPerson(event.target.value);setSaved('');setError('');}}>
     {archers.map(row=><option key={row.person??''} value={row.person??''}>{row.person===null?row.name+' (me)':names.get(row.person)??row.name}</option>)}
    </select></Field>}

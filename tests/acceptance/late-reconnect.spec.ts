@@ -39,7 +39,7 @@ test('a revoked session locks on reconnect and only the original keeper can send
    }
    async function delivery(pending:number){
     await press(view.locator('.connection'));
-    await expect(view.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+    await expect(view.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
     await expect(view.getByRole('status',{name:'Delivery status'})).toContainText(pending?pending+' unsynced changes':'All changes synced',{timeout:35_000});
     await press(button('Close device status'));
    }
@@ -110,7 +110,7 @@ test('a revoked session locks on reconnect and only the original keeper can send
    await context.setOffline(false);
    await denied;
    await device.locked();
-   await expect(reopened.getByText('Some scores are saved on this device. Sign back in to sync them.',{exact:true})).toBeVisible();
+   await expect(reopened.getByText('Some scores are saved on this device. Sign back in to send them.',{exact:true})).toBeVisible();
    expect((await reopened.request.get('/api/bootstrap')).status()).toBe(401);
    expect(await records()).toEqual(before);
 

@@ -458,7 +458,7 @@ describe('portable teams, effective membership and private comparisons',()=>{
     expect(f.comparison.status).toBe('ready');expect(f.comparison.included.map(row=>row.roundId),JSON.stringify({active:f.comparison.active,excluded:f.comparison.excluded})).toEqual([f.refs[2].roundId,f.refs[0].roundId]);
     expect(f.comparison.included.map(row=>row.membershipId)).toEqual([f.memberships[2].id,f.memberships[0].id]);
     expect(f.comparison.comparison.practice.meanScore).toBe(18);expect(f.comparison.comparison.competition.meanScore).toBe(20);
-    expect(f.comparison.excluded).toEqual(expect.arrayContaining([expect.objectContaining({roundId:f.refs[1].roundId,reason:'The archer was not a declared cohort member on this activity date.'})]));
+    expect(f.comparison.excluded).toEqual(expect.arrayContaining([expect.objectContaining({roundId:f.refs[1].roundId,reason:'The archer wasn’t in this team that day.'})]));
     expect(f.comparison.roster.some(row=>row.membership==='unknown')).toBe(true);
     expect((await restoreBundle(target.env,target.user,f.bundle)).ok).toBe(true);
     const again=await exportBundle(target.env,target.user);

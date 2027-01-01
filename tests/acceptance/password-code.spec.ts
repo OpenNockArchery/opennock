@@ -31,7 +31,7 @@ test('a member who forgot their password gets a code by email and keeps the scor
  await expect(open.or(keypad)).toBeVisible({timeout:18_000});if(await open.isVisible())await press(/^(Open|Resume) scoring$/);
  await expect(keypad).toBeVisible();await press('Entered order');
  const connection=page.locator('.connection');await (touch?connection.tap():connection.click());
- await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');await press('Close device status');
+ await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');await press('Close device status');
  await context.setOffline(true);
  for(const mark of ['9','8','7']){const key=keypad.getByRole('button',{name:mark,exact:true});await (touch?key.tap():key.click());}
  await expect(page.getByRole('status',{name:'Current end save status'})).toContainText('Saved on this device');
@@ -78,7 +78,7 @@ test('the reply never says whether an address has an account, and the local mail
  expect(seen[0]).toBe(seen[1]);
  await expect.poll(()=>mailbox.messages().map(m=>m.to)).toEqual([member.email]);
  const inbox=await context.newPage();await inbox.goto(mailbox.url);
- const email=inbox.frameLocator('iframe');await expect(email.getByText('It works once and expires in 10 minutes.')).toBeVisible();
+ const email=inbox.frameLocator('iframe');await expect(email.getByText('It expires in 10 minutes.')).toBeVisible();
  expect(await email.locator('body').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
  await inbox.screenshot({path:info.outputPath('email.png'),scale:'css'});
 });

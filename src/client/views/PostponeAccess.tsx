@@ -46,7 +46,7 @@ export function PostponeAccess({found,failed,loading,retry,offer,checked,onChang
   {!!extend.length&&<><p>These assignments end before {day} is over:</p><Rows rows={extend} timezone={timezone}/>
    {offer?<><label className="check-label"><input type="checkbox" checked={checked} onChange={change=>onChange(change.target.checked)}/> Extend all of these tasks to the end of {shortDate(nextDay(found.date))}</label>
     <p className="hint">The extra day lets phones that reconnect late send their scores.</p>
-    <p className="hint">This starts off so nobody gets extra time by accident. If you leave it off, their access still ends at the times above.</p></>:
+    <p className="hint">If you leave this off, their access still ends at the times above.</p></>:
     <p className="notice">You can extend up to {EXTEND_MAX} here. Extend these in Preparation.</p>}</>}
   {!!others.length&&<><p>{extend.length?'These also need attention:':'These assignments need attention before '+day+':'}</p><Rows rows={others} timezone={timezone}/></>}
  </div>;

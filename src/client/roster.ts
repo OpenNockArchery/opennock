@@ -48,7 +48,7 @@ function inspectXlsx(bytes:Uint8Array){
   let position=offset,total=0;
   for(let i=0;i<count;i++){
     if(position+46>bytes.length||view.getUint32(position,true)!==0x02014b50)throw Error('The XLSX ZIP directory is invalid.');
-    if(view.getUint16(position+8,true)&1)throw Error('Password-protected workbooks are not supported.');
+    if(view.getUint16(position+8,true)&1)throw Error('This file has a password. Remove it and try again.');
     total+=view.getUint32(position+24,true);
     if(total>ROSTER_LIMITS.expandedBytes)throw Error('The expanded workbook exceeds 20 MB.');
     position+=46+view.getUint16(position+28,true)+view.getUint16(position+30,true)+view.getUint16(position+32,true);
@@ -68,7 +68,7 @@ function inspectXlsx(bytes:Uint8Array){
     parser.on('openTag',(name,getAttrs,decode)=>{
       const tag=name.split(':').at(-1)!;
       if(tag==='worksheet'&&++worksheetCount>ROSTER_LIMITS.sheets||tag==='sheet'&&++sheetDeclarations>ROSTER_LIMITS.sheets)throw Error('Use a workbook with at most 20 worksheets.');
-      if(tag==='f')throw Error('Formula cells are not imported. Copy and paste values into a clean workbook first.');
+      if(tag==='f')throw Error('This file has formulas. Replace them with their values first.');
       if(tag!=='row'&&tag!=='c')return;
       if(tag==='row'&&++rowTags>ROSTER_LIMITS.rows+1)throw Error('A worksheet exceeds 1,000 data rows.');
       const refs=Object.entries(getAttrs()).filter(([key])=>key.split(':').at(-1)==='r');
@@ -99,14 +99,14 @@ function boundedSheets(sheets:RosterSheet[]):RosterWorkbook {
   return {sheets};
 }
 export async function parseRosterFile(name:string,bytes:Uint8Array):Promise<RosterWorkbook> {
-  if(!bytes.length||bytes.length>ROSTER_LIMITS.fileBytes)throw Error('Choose a nonempty CSV or XLSX file smaller than 5 MB.');
+  if(!bytes.length||bytes.length>ROSTER_LIMITS.fileBytes)throw Error('Choose a CSV or Excel file under 5 MB that isn’t empty.');
   if(/\.xlsx$/i.test(name)){
     const safeWorkbook=inspectXlsx(bytes);
     const sheets=await readXlsxFile<{kind:'numeric';raw:string}>(safeWorkbook,{trim:false,parseNumber:raw=>({kind:'numeric',raw})});
     return boundedSheets(sheets.map(sheet=>({name:sheet.sheet,cells:ownNames(sheet.data as unknown as RosterCell[][])})));
   }
   if(!/\.csv$/i.test(name))throw Error('Choose a CSV or XLSX file.');
-  let content:string;try{content=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{throw Error('Save the CSV with UTF-8 encoding before importing.');}
+  let content:string;try{content=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{throw Error('Save this file as “CSV UTF-8”, then try again.');}
   const parsed=Papa.parse<string[]>(content,{delimiter:',',dynamicTyping:false,skipEmptyLines:false,preview:ROSTER_LIMITS.rows+2});
   if(parsed.errors.length)throw Error(`CSV could not be read: ${parsed.errors[0].message}`);
   if(parsed.meta.truncated)throw Error('Import at most 1,000 data rows per worksheet.');
@@ -115,7 +115,7 @@ export async function parseRosterFile(name:string,bytes:Uint8Array):Promise<Rost
 }
 export function rosterHeaders(sheet:RosterSheet):string[]{
   const cells=sheet.cells[0]??[],headers=cells.map(cell=>cellText(cell).trim());
-  if(!headers.length||cells.some(cell=>typeof cell!=='string')||headers.some(h=>!h||h.length>100)||new Set(headers).size!==headers.length)throw Error('The first row must contain unique, nonempty text column names (at most 100 characters).');
+  if(!headers.length||cells.some(cell=>typeof cell!=='string')||headers.some(h=>!h||h.length>100)||new Set(headers).size!==headers.length)throw Error('Give every column in the first row a different text name, up to 100 characters.');
   return headers;
 }
 export function suggestRosterMapping(headers:string[]):RosterMapping {
@@ -124,14 +124,14 @@ export function suggestRosterMapping(headers:string[]):RosterMapping {
 }
 export function mapRosterRows(sheet:RosterSheet,mapping:RosterMapping):RosterInputRow[]{
   const headers=rosterHeaders(sheet),idColumn=headers.indexOf(mapping.externalId),nameColumn=headers.indexOf(mapping.name),bowColumn=headers.indexOf(mapping.bowTypes);
-  if(idColumn<0||nameColumn<0)throw Error('Map a stable ID column and a name column.');
+  if(idColumn<0||nameColumn<0)throw Error('Choose an ID column and a name column.');
   if(idColumn===nameColumn)throw Error('ID and name must use different columns.');
   return sheet.cells.slice(1).map((cells,index)=>{
     const identifier=cells[idColumn],issues:string[]=[];
-    if(identifier!=null&&typeof identifier!=='string')issues.push('ID is a numeric, date or boolean cell. Its original leading zeros are unknown; change it to explicit text in the source file and reload.');
+    if(identifier!=null&&typeof identifier!=='string')issues.push('This ID isn’t saved as text, so it may be missing zeros. Format it as text in your file and choose it again.');
     const row:RosterInputRow={row:index+2,externalId:cellText(identifier),name:cellText(cells[nameColumn]),fields:Object.fromEntries(headers.map((header,i)=>[header,cellText(cells[i])])),issues};
     if(bowColumn>=0)row.bowTypes=cellText(cells[bowColumn]).split(/[,;]+/).map(v=>v.trim()).filter(Boolean);
-    if(cells.length>headers.length&&cells.slice(headers.length).some(v=>cellText(v)))issues.push('This row contains values beyond the header columns.');
+    if(cells.length>headers.length&&cells.slice(headers.length).some(v=>cellText(v)))issues.push('This row has values in a column with no name.');
     return row;
   });
 }

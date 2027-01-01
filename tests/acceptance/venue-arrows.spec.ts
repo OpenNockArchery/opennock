@@ -112,7 +112,7 @@ test('an organizer shows the latest arrows on the venue screen and takes them of
   const sharing=page.getByRole('form',{name:'Event audience settings',exact:true}),same=sharing.getByRole('checkbox',{name:'Show latest arrows on the venue display',exact:true});
   await expect(same).toBeChecked();await press(same);await expect(same).not.toBeChecked();
   await press(sharing.getByRole('button',{name:'Save audience settings',exact:true}));
-  await expect(page.getByText('Event change received.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Change saved.',{exact:true})).toBeVisible();
   expect(await venue()).not.toMatch(/lastArrows|symbols/);
   await board.bringToFront();
   await expect(arrows).toHaveCount(0,{timeout:15000});await expect(label).toHaveCount(0);

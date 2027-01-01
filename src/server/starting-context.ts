@@ -25,7 +25,7 @@ export async function prepareStartingContexts(db:D1Database,state:Site,actor:Use
     const laneId=group?group.laneId:entry.laneId,lane=laneId?(await get<Lane>(db,state.generation,'lanes',laneId))?.body:undefined;
     const current=assignmentAt({laneVisits:visits},{eventId:entry.eventId,entryId:entry.id,end:1});
     if(current.status==='ambiguous')throw new HTTPException(409,{message:'Starting assignment history is ambiguous. Use an explicit reviewed assignment.'});
-    if(visits.some(v=>v.entryId===entry.id&&roundIdOf(v)===entry.eventId&&v.firstEnd>1))throw new HTTPException(409,{message:'This round has effective assignment history. Use Groups & lanes to change its setup.'});
+    if(visits.some(v=>v.entryId===entry.id&&roundIdOf(v)===entry.eventId&&v.firstEnd>1))throw new HTTPException(409,{message:'Archers are already assigned in this round. Use Groups & lanes to change the setup.'});
     const previous=current.status==='resolved'?current.visit:undefined;
     const visit:LaneVisit={id:id(),eventId:entry.eventId,roundId:entry.eventId,entryId:entry.id,groupId:entry.groupId,laneId,
       firstEnd:1,lastEnd:null,distance:entry.distance,unit:entry.unit??preset.body.unit,face:entry.face??lane?.face??preset.body.face,

@@ -23,8 +23,8 @@ export function pendingWorkItem(state:LocalState,queued:QueuedOperation){
  * access or erase a vault. Fresh authorized bootstrap is needed to resume. */
 export function hostedSignInFailure(search:string):{message:string;recoveryOnly:boolean}|null{
  const values=new URLSearchParams(search),error=values.get('error');if(!error)return null;
- if(['workspace_access_denied','workspace_membership_changed','workspace_session_revoked','unable_to_create_session'].includes(error))return {message:'Hosted sign-in did not renew access to this workspace. Your saved device work is unchanged. Unlock the original device to review it, or ask the workspace owner to review your access.',recoveryOnly:true};
- return {message:'Hosted sign-in could not be completed. Your saved device work is unchanged. Retry sign-in or unlock your prepared device.',recoveryOnly:false};
+ if(['workspace_access_denied','workspace_membership_changed','workspace_session_revoked','unable_to_create_session'].includes(error))return {message:'Signing in didn’t restore your access to this club. Your saved work is still on this device. Ask the club owner to check your access.',recoveryOnly:true};
+ return {message:'Sign-in didn’t finish. Your saved work is still on this device. Try again.',recoveryOnly:false};
 }
 
 /** A conflict receipt pins the *server's* revision, which can be ahead of the

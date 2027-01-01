@@ -304,7 +304,7 @@ async function readBootstrap(db:D1Database,state:Site,user:User,scopeScores:bool
       AND a.collection IN (${names.map(()=>'?').join(',')})
     WHERE s.id=1 AND s.generation=? ORDER BY a.collection,a.id`).bind(...names,state.generation).all<SnapshotRow>();
   const current=rows.results[0];let revision=current?.revision;
-  if(!current)throw new ReadChanged('The site generation changed during this request. Refresh before continuing.');
+  if(!current)throw new ReadChanged('The club’s data was replaced. Refresh to continue.');
   const values=Object.fromEntries(bootstrapCollections.map(name=>[name,[]])) as Record<string,unknown[]>;
   function include(row:SnapshotRow){
     if(!row.collection||!row.body)return;
@@ -349,7 +349,7 @@ async function readBootstrap(db:D1Database,state:Site,user:User,scopeScores:bool
   }
   if(legacyRead){
     const final=arrows?null:await site(db);
-    if(final?final.generation!==current.generation||final.revision!==revision:!await stillCurrent(db,data,entriesScoredBy(user,data)))throw new ReadChanged('Round history changed during this snapshot. Refresh before continuing.');
+    if(final?final.generation!==current.generation||final.revision!==revision:!await stillCurrent(db,data,entriesScoredBy(user,data)))throw new ReadChanged('Something changed while loading. Refresh to continue.');
   }
   return data;
 }
@@ -440,7 +440,7 @@ export function filterBootstrap(data: Bootstrap, user: User,rosters?:RosterPermi
   const profileFieldValues=(data.profileFieldValues??[]).filter(v=>admin||(canCoach(user,data.people.find(p=>p.id===v.personId),data)&&insideClub(data.people.find(p=>p.id===v.personId),v.fieldId,v.fieldVersion))||(data.people.some(p=>p.id===v.personId&&p.guardianIds.includes(user.id))&&(data.fieldDefinitions??[]).some(f=>f.id===v.fieldId&&f.version===v.fieldVersion&&f.editors.includes('guardian'))));
   const visibleAssignmentFields=(data.classificationAssignments??[]).filter(a=>entryIds.has(a.entryId)).flatMap(capturedValues);
   const fieldDefinitions=(data.fieldDefinitions??[]).filter(f=>admin||profileFieldValues.some(v=>v.fieldId===f.id&&v.fieldVersion===f.version)||visibleAssignmentFields.some(v=>v.fieldId===f.id&&v.fieldVersion===f.version||v.sourceFieldId===f.id&&v.sourceFieldVersion===f.version)||f.placement!=='entry'&&(f.editors.includes('coach')&&hasRole(user,'coach')&&people.some(p=>canCoach(user,p,data))&&(f.scope!=='club'||!!rosters?.has(f.clubId!))||f.editors.includes('guardian')&&people.some(p=>p.guardianIds.includes(user.id))&&(f.scope!=='club'||!!guardedClubs?.has(f.clubId!))));
-  const coachingRestrictions=independentScopes(user,data,entries).filter(scope=>!comparisonAvailable(data,scope)).map(scope=>({entryId:scope.entry.id,eventId:scope.entry.eventId,roundId:scope.roundId,reason:'Round totals will appear when both scorers finish and sync.'}));
+  const coachingRestrictions=independentScopes(user,data,entries).filter(scope=>!comparisonAvailable(data,scope)).map(scope=>({entryId:scope.entry.id,eventId:scope.entry.eventId,roundId:scope.roundId,reason:'Round totals appear when both scorers finish and send their scores.'}));
   const goals=data.goals.filter(goal=>canReadCoachingScope(user,data,{archerId:goal.archerId}));
   const scores=projectedScores(data,user,entryIds);
   const retiredScores=data.retiredScores?.filter(score=>

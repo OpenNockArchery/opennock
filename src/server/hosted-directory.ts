@@ -8,10 +8,10 @@ import {HOSTED_PROVIDER_ID,HostedEnrollmentError,hostedActorSchema,workspaceRequ
 export interface DirectoryContext {db:D1Database;issuer:string;local:boolean;maxOwnedWorkspaces:number}
 const slotSchema=z.object({id:z.string().min(1).max(200),origin:z.string().max(300),siteId:z.string().min(1).max(200),generation:z.number().int().positive()}).strict();
 export type WorkspaceSlot=z.infer<typeof slotSchema>;
-const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Workspace enrollment is temporarily unavailable. Retry the original request.');
-const conflict=()=>new HostedEnrollmentError(409,'command-conflict','This enrollment request changed. Review its original result before starting another.');
+const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Workspace setup isn’t available right now. Try again shortly.');
+const conflict=()=>new HostedEnrollmentError(409,'command-conflict','This workspace setup changed. Refresh your workspaces before you start another.');
 const invalid=()=>new HostedEnrollmentError(400,'invalid-request','The workspace request is invalid.');
-const capacity=()=>new HostedEnrollmentError(503,'capacity','A workspace cannot be allocated right now. Retry the original request later.');
+const capacity=()=>new HostedEnrollmentError(503,'capacity','We can’t set up a workspace right now. Try again later.');
 function trustedOrigin(value:string,local:boolean){
   try{
     const url=new URL(value);
@@ -23,7 +23,7 @@ function context(ctx:DirectoryContext){
 }
 function identity(ctx:DirectoryContext,input:HostedActor){
   context(ctx);const actor=hostedActorSchema.safeParse(input);
-  if(!actor.success||actor.data.issuer!==ctx.issuer)throw new HostedEnrollmentError(403,'identity-required','A verified hosted account is required.');
+  if(!actor.success||actor.data.issuer!==ctx.issuer)throw new HostedEnrollmentError(403,'identity-required','Confirm your email address, then sign in again.');
   return actor.data;
 }
 async function batch(ctx:DirectoryContext,statements:D1PreparedStatement[]){
@@ -85,7 +85,7 @@ export async function listWorkspaceReservations(ctx:DirectoryContext,inputActor:
 export async function listWorkspaceReservationsForRevocation(ctx:DirectoryContext,input:Pick<HostedActor,'issuer'|'subject'>):Promise<DirectoryReservation[]>{
   context(ctx);
   const parsed=hostedActorSchema.pick({issuer:true,subject:true}).safeParse({issuer:input.issuer,subject:input.subject});
-  if(!parsed.success||parsed.data.issuer!==ctx.issuer)throw new HostedEnrollmentError(403,'identity-required','An authenticated hosted account is required.');
+  if(!parsed.success||parsed.data.issuer!==ctx.issuer)throw new HostedEnrollmentError(403,'identity-required','Sign in again.');
   const actor=parsed.data;
   try{
     const query=selectReservation.replace(' AND e.command_id=?','')+' ORDER BY e.created_at,e.id LIMIT 1001';

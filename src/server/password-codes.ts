@@ -4,7 +4,7 @@ import {greeting,plainEmail,type Email} from './emails';
 export const CODE_MINUTES=10,CODE_ATTEMPTS=5,CODES_A_DAY=10;
 // Every code that cannot be used gets this same reply. It does not say whether
 // the email has an account or why the code stopped working.
-export const unusableCode='That code didn’t work. Check the newest email, or ask for a new code. If you already chose a new password, sign in with it.';
+export const unusableCode='That code didn’t work. Use the one in the newest email, or ask for a new code.';
 
 export type PasswordEmail=Email;
 export type PasswordMailer=(message:PasswordEmail)=>Promise<void>;
@@ -29,8 +29,8 @@ export function passwordEmail(to:string,name:string,code:string,origin:string):P
  return plainEmail(to,'Your Open Nock password code',{
   before:[greeting(name),`Enter this code at ${new URL(origin).host} to choose a new password:`],
   key:{text:code,html:`<p style="margin:0 0 16px;padding:14px;background:#eef3fd;border-radius:8px;text-align:center;font-size:30px;font-weight:700;letter-spacing:6px">${code}</p>`},
-  after:`It works once and expires in ${CODE_MINUTES} minutes.`,
-  ignore:'If you didn’t ask for this, you can ignore this email. Your password won’t change. Never share this code with anyone, including your club.'});
+  after:`It expires in ${CODE_MINUTES} minutes.`,
+  ignore:'If you didn’t ask for this, ignore this email and your password won’t change. Don’t share this code with anyone.'});
 }
 
 function newCode(){

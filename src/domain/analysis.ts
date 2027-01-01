@@ -19,18 +19,18 @@ export function validateAnalysisMetrics(metrics:AnalysisMetrics,preset?:Pick<Pre
   if(!metrics||typeof metrics!=='object')return ['Explicit metric definitions are required.'];
   const issues:string[]=[],m=metrics;
   const integer=(value:unknown,min:number,max:number)=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max;
-  if(!integer(m.earlierPosition,1,MAX_ARROWS_PER_END)||!integer(m.laterPosition,1,MAX_ARROWS_PER_END)||m.laterPosition<=m.earlierPosition||!integer(m.precision,0,6)||![m.lowShotThreshold,m.recoveryTrigger,m.recoveryTarget].every(value=>typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<=1e6)||typeof m.recoveryAcrossEnds!=='boolean')issues.push('Use supported positions, finite thresholds, an explicit recovery boundary, and display precision.');
+  if(!integer(m.earlierPosition,1,MAX_ARROWS_PER_END)||!integer(m.laterPosition,1,MAX_ARROWS_PER_END)||m.laterPosition<=m.earlierPosition||!integer(m.precision,0,6)||![m.lowShotThreshold,m.recoveryTrigger,m.recoveryTarget].every(value=>typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<=1e6)||typeof m.recoveryAcrossEnds!=='boolean')issues.push('Check the arrow positions, thresholds and decimal places.');
   const maximum=preset?.ends??1000;
   if(m.algorithmVersion==='1'){
-    if(!integer(m.openingEnds,1,maximum)||!integer(m.closingEnds,1,maximum))issues.push('Opening and closing ranges must fit the planned round.');
+    if(!integer(m.openingEnds,1,maximum)||!integer(m.closingEnds,1,maximum))issues.push('Opening and closing ranges must fit the round.');
   }else if(m.algorithmVersion==='2'){
-    if(!['total','mean-end'].includes(m.halfComparison))issues.push('Choose total points or explicitly normalized mean points per end for the half comparison.');
+    if(!['total','mean-end'].includes(m.halfComparison))issues.push('Choose how to compare halves: totals or average points per end.');
     const valid=(range:AnalysisRange|null|undefined)=>!!range&&integer(range.from,1,maximum)&&integer(range.to,1,maximum)&&range.from<=range.to;
-    if(!m.ranges||!valid(m.ranges.opening)||!valid(m.ranges.closing))issues.push('Opening and closing ranges must be nonempty, ordered, and within the planned round.');
+    if(!m.ranges||!valid(m.ranges.opening)||!valid(m.ranges.closing))issues.push('Opening and closing ranges must fit the round.');
     if(m.ranges){
       const {firstHalf:first,secondHalf:second}=m.ranges;
       if(first===null&&second===null){if(preset&&preset.ends!==1)issues.push('Only a one-end format can omit both half ranges.');}
-      else if(!valid(first)||!valid(second)||first!.to>=second!.from)issues.push('Both half ranges must be nonempty, in chronological order, within the planned round, and must not overlap.');
+      else if(!valid(first)||!valid(second)||first!.to>=second!.from)issues.push('Halves must fit the round, in order, without overlapping.');
     }
   }else issues.push('This metric algorithm version is unsupported.');
   return issues;
@@ -77,7 +77,7 @@ function analyzeContext(result: EntryResult, preset: Preset, ref: {eventId: stri
     const review = end.score?.contextReview ?? end.partner?.contextReview;
     const differs = !!end.partner && end.partner.laneVisitId !== end.score?.laneVisitId;
     const status = review || differs ? 'review' : setup ? 'known' : 'unknown';
-    const reason = review ? review.reason : differs ? 'Independent records captured different assignment or setup visits.' : status === 'unknown' ? captured?.status === 'unknown' ? captured.reason : planned?.status !== 'resolved' ? planned?.reason ?? 'Historical setup is unknown.' : 'Historical equipment or setup was not captured.' : null;
+    const reason = review ? review.reason : differs ? 'The two records have different lanes or setups.' : status === 'unknown' ? captured?.status === 'unknown' ? captured.reason : planned?.status !== 'resolved' ? planned?.reason ?? 'The setup is unknown.' : 'Equipment or setup wasn’t recorded.' : null;
     const segment: SetupSegment = {from: end.end, to: end.end, visitId: visit?.id ?? end.score?.laneVisitId ?? null, setup: setup ?? null, status, reason, recordedEnds: end.score ? 1 : 0, total: end.total, knownArrows: end.score ? validateMarks(end.score.marks, preset).knownCount : 0};
     const previous = segments.at(-1);
     if (previous && previous.to === segment.from - 1 && JSON.stringify([previous.visitId, previous.setup, previous.status, previous.reason]) === JSON.stringify([segment.visitId, segment.setup, segment.status, segment.reason])) {
@@ -86,7 +86,7 @@ function analyzeContext(result: EntryResult, preset: Preset, ref: {eventId: stri
   }
   const keys = new Set(segments.flatMap(segment => segment.setup ? [comparableSetupKey(segment.setup, preset)] : []));
   const status = segments.some(segment => segment.status === 'review') ? 'review' : segments.some(segment => segment.status === 'unknown') ? 'unknown' : keys.size > 1 ? 'mixed' : 'known';
-  return {status, comparable: status === 'known', reason: status === 'review' ? 'Captured setup needs review before comparisons.' : status === 'unknown' ? 'Historical setup is unknown; current defaults cannot establish comparability.' : status === 'mixed' ? 'Setup changed during this round; compare individual segments.' : null, segments};
+  return {status, comparable: status === 'known', reason: status === 'review' ? 'Check the recorded setup before comparing.' : status === 'unknown' ? 'This round’s setup is unknown, so it can’t be compared.' : status === 'mixed' ? 'The setup changed during this round, so it can’t be compared as a whole.' : null, segments};
 }
 
 export function analyzeRound(scores: readonly ScoreEnd[], preset: Preset, options: AnalysisOptions = {}): RoundAnalysis {
@@ -99,7 +99,7 @@ export function analyzeRound(scores: readonly ScoreEnd[], preset: Preset, option
     // No private score values or source details enter a restricted analysis,
     // even if a caller accidentally supplies an unfiltered server snapshot.
     const empty=analyzeRound([],preset,{...options,restricted:false});
-    const reason='Coaching progress is withheld until both current independent records are complete and received.';
+    const reason='Progress appears when both scores are complete and received.';
     return {...empty,restricted:true,eligible:false,scopeKey:JSON.stringify({restricted:true,presetId:preset.id,presetVersion:preset.version}),context:{status:'review',comparable:false,reason,segments:[]},halves:{...empty.halves,difference:null,reason}};
   }
   const candidates = scores.filter(score => (!options.entryId || score.entryId === options.entryId) && (!options.eventId || score.eventId === options.eventId));
@@ -133,7 +133,7 @@ export function analyzeRound(scores: readonly ScoreEnd[], preset: Preset, option
   const halfComparison=metrics?.algorithmVersion==='2'?metrics.halfComparison:'total';
   const halfSegments=context.segments.filter(segment=>[first,second].some(selected=>selected&&segment.from<=selected.to&&segment.to>=selected.from));
   const halfComparable=version==='1'?context.comparable:options.laneVisits===undefined||halfSegments.every(segment=>segment.status==='known')&&new Set(halfSegments.flatMap(segment=>segment.setup?[comparableSetupKey(segment.setup,preset)]:[])).size===1;
-  const halfReason=!first||!second?'A one-end format has no two nonoverlapping half ranges.':!halfComparable?(version==='1'?context.reason:'The selected half ranges contain unknown, unresolved, or different shooting conditions.'):halfComparison==='total'&&first.expectedEnds!==second.expectedEnds?'Unequal half ranges need an explicit normalization; raw totals are not directly compared.':!first.complete||!second.complete?'Both named half ranges must be complete.':null;
+  const halfReason=!first||!second?'A one-end round has no halves.':!halfComparable?(version==='1'?context.reason:'The setup changed or is unknown in these halves.'):halfComparison==='total'&&first.expectedEnds!==second.expectedEnds?'The halves have different lengths, so totals can’t be compared.':!first.complete||!second.complete?'Both halves must be complete.':null;
   const halfDifference=halfReason===null&&first&&second?(halfComparison==='mean-end'?second.total/second.expectedEnds-first.total/first.expectedEnds:second.total-first.total):null;
   const opening = explicitRanges?range(explicitRanges.opening.from,explicitRanges.opening.to):range(1, preset.openingEnds), closing = explicitRanges?range(explicitRanges.closing.from,explicitRanges.closing.to):range(preset.ends - preset.closingEnds + 1, preset.ends);
   const completeTotals = result.ends.filter(end => end.complete&&eligibleEnd(end)).map(end => end.total), endMean = mean(completeTotals);
@@ -141,9 +141,9 @@ export function analyzeRound(scores: readonly ScoreEnd[], preset: Preset, option
   const ordered = new Map<number, ScoreEnd>();
   for (const end of result.ends) {
     const segment = context.segments.find(segment => segment.from <= end.end && segment.to >= end.end);
-    if (segment && segment.status !== 'known') { excludedEnds.push({end: end.end, reason: segment.reason ?? 'Historical setup is unresolved.'}); continue; }
+    if (segment && segment.status !== 'known') { excludedEnds.push({end: end.end, reason: segment.reason ?? 'The setup is unknown.'}); continue; }
     if (end.comparison.status === 'invalid' || end.comparison.status === 'disputed' || end.comparison.orderAgrees === false) {
-      excludedEnds.push({ end: end.end, reason: end.comparison.orderAgrees === false ? 'Conflicting actual shooting-order claims.' : 'Record validation or comparison is unresolved.' }); continue;
+      excludedEnds.push({ end: end.end, reason: end.comparison.orderAgrees === false ? 'The two records show different shooting orders.' : 'These scores need review.' }); continue;
     }
     const source = [end.score, end.partner].find(score => score && (version==='1'||!!score.receivedAt) && hasShootingOrder(score) && !score.conflict && validateMarks(score.marks, preset).valid);
     if (!source) { excludedEnds.push({ end: end.end, reason: end.score?.outOfOrder ? 'Out of order for this end.' : end.score ? 'Shooting order not recorded.' : 'End not received.' }); continue; }
@@ -231,7 +231,7 @@ export function aggregateRounds(rounds: readonly RoundAnalysis[], options: { inc
   const position = eligible.flatMap(round => round.pairedPosition.difference === null ? [] : [round.pairedPosition.difference]);
   const total = eligible.reduce((sum, round) => sum + round.total, 0), arrows = eligible.reduce((sum, round) => sum + round.knownArrows, 0);
   const successes = eligible.reduce((sum, round) => sum + round.recovery.successes, 0), opportunities = eligible.reduce((sum, round) => sum + round.recovery.opportunities, 0);
-  return { comparable, reason: comparable ? conflicting.size ? 'Conflicting copies of a canonical result were excluded.' : all.some(round=>round.restricted) ? 'Restricted coaching records are excluded from completed benchmarks.' : null : 'Select one comparable format, setup and metric definition.', conflictingDuplicates: conflicting.size, rounds: eligible.length, archers: new Set(eligible.map(round => round.archerId).filter(id => id !== null)).size, activeRounds: all.filter(round => !round.restricted&&!round.complete).length, excludedRounds: all.length - eligible.length, duplicateRounds: rounds.length - all.length,
+  return { comparable, reason: comparable ? conflicting.size ? 'Rounds with conflicting copies were left out.' : all.some(round=>round.restricted) ? 'Rounds you can’t see yet are left out.' : null : 'Choose rounds with the same format, setup and settings.', conflictingDuplicates: conflicting.size, rounds: eligible.length, archers: new Set(eligible.map(round => round.archerId).filter(id => id !== null)).size, activeRounds: all.filter(round => !round.restricted&&!round.complete).length, excludedRounds: all.length - eligible.length, duplicateRounds: rounds.length - all.length,
     total, arrows, arrowMean: arrows ? total / arrows : null, meanScore: mean(eligible.map(round => round.total)), meanTopRingCount: mean(eligible.map(round => round.topRingCount)), meanXCount: mean(eligible.map(round => round.xCount)), meanMissCount: mean(eligible.map(round => round.missCount)), meanLowShotCount: mean(eligible.map(round => round.lowShotCount)),
     meanHalfDifference: mean(half), halfDifferenceRounds: half.length, meanPositionDifference: mean(position), positionDifferenceRounds: position.length, pairedEnds: eligible.reduce((sum, round) => sum + round.pairedPosition.pairs, 0), recovery: { successes, opportunities, rate: opportunities ? successes / opportunities : null } };
 }
@@ -241,7 +241,7 @@ export function compareRoundSets(practiceRounds: readonly RoundAnalysis[], compe
   const scopes = new Set([...practiceRounds, ...competitionRounds].filter(round => !round.restricted && round.context.comparable && round.complete && (round.eligible || options.includeProvisional && round.status === 'awaiting')).map(round => round.scopeKey));
   const comparable = scopes.size <= 1;
   const delta = (p: number | null, c: number | null) => comparable && p !== null && c !== null ? c - p : null;
-  return { practice, competition, comparable, reason: comparable ? null : 'Select rounds with comparable format, setup and metric definitions.', difference: { arrowMean: delta(practice.arrowMean, competition.arrowMean), meanScore: delta(practice.meanScore, competition.meanScore), meanTopRingCount: delta(practice.meanTopRingCount, competition.meanTopRingCount), meanXCount: delta(practice.meanXCount, competition.meanXCount), meanMissCount: delta(practice.meanMissCount, competition.meanMissCount), meanLowShotCount: delta(practice.meanLowShotCount, competition.meanLowShotCount), meanHalfDifference: delta(practice.meanHalfDifference, competition.meanHalfDifference), meanPositionDifference: delta(practice.meanPositionDifference, competition.meanPositionDifference), recoveryPercentagePoints: delta(practice.recovery.rate === null ? null : practice.recovery.rate * 100, competition.recovery.rate === null ? null : competition.recovery.rate * 100) } };
+  return { practice, competition, comparable, reason: comparable ? null : 'Choose rounds with the same format, setup and settings.', difference: { arrowMean: delta(practice.arrowMean, competition.arrowMean), meanScore: delta(practice.meanScore, competition.meanScore), meanTopRingCount: delta(practice.meanTopRingCount, competition.meanTopRingCount), meanXCount: delta(practice.meanXCount, competition.meanXCount), meanMissCount: delta(practice.meanMissCount, competition.meanMissCount), meanLowShotCount: delta(practice.meanLowShotCount, competition.meanLowShotCount), meanHalfDifference: delta(practice.meanHalfDifference, competition.meanHalfDifference), meanPositionDifference: delta(practice.meanPositionDifference, competition.meanPositionDifference), recoveryPercentagePoints: delta(practice.recovery.rate === null ? null : practice.recovery.rate * 100, competition.recovery.rate === null ? null : competition.recovery.rate * 100) } };
 }
 
 export function analyzeTeam(rounds: readonly RoundAnalysis[], archerIds: readonly string[] = []) {

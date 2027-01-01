@@ -4,7 +4,7 @@ const scoreUnitsPerMinute=600;
 const windowMs=60_000;
 export class ScoreAdmissionBusy extends HTTPException {
   constructor(readonly reason:'score-operations'|'score-admission-unavailable',readonly retryAfterSeconds:number){
-    super(reason==='score-operations'?429:503,{message:'Scoring delivery is busy. Saved device work is retained and will retry shortly.'});
+    super(reason==='score-operations'?429:503,{message:'The server is busy. Scores saved on this device will be sent again shortly.'});
   }
 }
 export function scorePressureMeasurement(value:string|null){

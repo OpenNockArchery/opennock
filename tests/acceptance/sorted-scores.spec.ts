@@ -30,9 +30,9 @@ test('sorted scores survive offline restart without inventing a lane, entered or
  await page.goto('/');await enter();await nav('Paper & photos');
  await box('Event').selectOption(event.id);
  await box('Paper event').selectOption(event.id);
- await box('Paper keeper assignment').selectOption(grant.id);
- await box('Paper entry').selectOption(entry.id);
- await box('Original paper evidence').selectOption(evidence.id);
+ await box('Paper scorer').selectOption(grant.id);
+ await box('Paper archer').selectOption(entry.id);
+ await box('Original scorecard').selectOption(evidence.id);
  const form=page.locator('.sorted-scores');
  await press(form.locator('summary').first());
  const input=form.getByRole('textbox');
@@ -57,7 +57,7 @@ test('sorted scores survive offline restart without inventing a lane, entered or
   await press(button('Import end 1'));
   await expect(imported).toBeVisible();
   await expect(form).toHaveCount(0);
-  await expect(page.getByLabel('Paper explicitly declares actual shooting order')).toHaveCount(0);
+  await expect(page.getByLabel('Card says arrows are in shooting order')).toHaveCount(0);
   await expect(page.getByText('Saved on device',{exact:true}).first()).toBeVisible();
   await reloadOffline(page);await enter(true);await nav('Paper & photos');
   await expect(imported).toBeVisible();

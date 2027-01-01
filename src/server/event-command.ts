@@ -9,7 +9,7 @@ export interface EventCommandReceipt<Input=unknown,Result=unknown>{siteId:string
 export interface EventCommandOptions<Result>{changes:Change[];audit?:AuditInput;guards?:Guard[];result:Result;extra?:(marker:string)=>D1PreparedStatement[];laneVisitSets?:readonly LaneVisitSetGuard[]}
 const envelope=z.object({commandId:z.uuid(),eventId:z.string().refine(isClubKey),expectedGeneration:z.number().int().positive().safe(),kind:z.string().regex(/^[a-z][a-z0-9-]{0,79}$/),input:z.unknown()}).strict();
 const fail=(message:string,status:400|403|409|413|503=409):never=>{throw new HTTPException(status,{message});};
-const unavailable=()=>fail('The event change could not be confirmed. Retry the same command.',503);
+const unavailable=()=>fail('We couldn’t confirm this change was saved. Try again.',503);
 function canonical(value:unknown):string{
  try{return JSON.stringify(value,(_key,item)=>{
   if(typeof item==='number'&&!Number.isFinite(item)||typeof item==='bigint'||typeof item==='function'||typeof item==='symbol')throw Error('Not JSON');
@@ -76,7 +76,7 @@ export async function commitEventCommand<Input,Result>(env:Env,ctx:EventAccessCo
  let receipt:EventCommandReceipt<Input,Result>|null;try{receipt=await stored<Input,Result>(env,ctx,value);}catch(error){if(error instanceof HTTPException)throw error;return unavailable();}
  if(receipt){
   const current=await site(env.DB);
-  if(current.site_id!==ctx.state.site_id||current.generation!==ctx.state.generation||current.revision!==receipt.revision)fail('The event changed after this command. Retry the same command with current access.',503);
+  if(current.site_id!==ctx.state.site_id||current.generation!==ctx.state.generation||current.revision!==receipt.revision)fail('The event changed. Try again.',503);
   try{await authorizeEventAction(env.DB,current,ctx.user,value.eventId,ctx.required);}catch(error){if(error instanceof HTTPException&&error.status===409)return unavailable();throw error;}return receipt;
  }
  if(failed||committed)return unavailable();

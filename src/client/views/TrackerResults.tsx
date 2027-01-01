@@ -74,7 +74,7 @@ function Archers({data,definition:d,result:r,onOpenArcher,onOpenRound,selectedAr
     </tr>;
    })}</tbody>
   </table>
-  <p className="tracker-muted">Practice and competition show mean scores{maximum?' out of '+maximum:''}. Gap is competition minus practice. Change compares the last two practices on distinct dates. Goals use their own dates and eligibility.</p>
+  <p className="tracker-muted">Scores are averages{maximum?' out of '+maximum:''}. Practice change compares the last two practice dates.</p>
  </>;
 }
 
@@ -102,7 +102,7 @@ function ActiveRounds({data,result:r,onOpenRound,freshness}:Props){
     <button onClick={()=>onOpenRound(row,end,'end-detail')}>Open end detail</button>
    </article>;
   })}
-  {!!r.active.length&&<p className="tracker-muted">In-progress rounds stay outside completed benchmarks.</p>}
+  {!!r.active.length&&<p className="tracker-muted">Rounds in progress don’t count in the averages.</p>}
  </section>;
 }
 
@@ -167,11 +167,11 @@ function RoundLog({data,definition:d,result:r,onOpenRound,onOpenArcher,display,d
     <p>{setupDescription(data,d.setup)} · {active.provisional?'Provisional':'Complete'} · {active.analysis.knownArrows} arrows</p>
     <dl>{columns.map(([key,label])=><div key={key}><dt>{label}</dt><dd>{measure(active,key)}</dd></div>)}</dl>
     {active.analysis.excludedEnds.map(end=><p key={end.end}>End {end.end} · {end.reason}</p>)}
-    <details><summary>Record provenance</summary>
-     <p>Activity declaration {active.activityDeclarationId}</p>
-     {active.membershipId&&<p>Membership record {active.membershipId}{active.membershipRevision&&<> · revision {active.membershipRevision} · period {active.membershipPeriodId}</>}</p>}
+    <details><summary>Record details</summary>
+     <p>Activity record {active.activityDeclarationId}</p>
+     {active.membershipId&&<p>Membership record {active.membershipId}{active.membershipRevision&&<> · version {active.membershipRevision} · period {active.membershipPeriodId}</>}</p>}
      <p>Scoring record {active.id}</p>
-     {active.scoreRefs.map(ref=><p key={ref.id}>Score {ref.id} · revision {ref.revision}</p>)}
+     {active.scoreRefs.map(ref=><p key={ref.id}>Score {ref.id} · version {ref.revision}</p>)}
     </details>
    </article>
   </>}
@@ -195,13 +195,13 @@ export function TrackerResults(props:Props){
   </dl>
   <p className="tracker-muted">{props.population} · {setupDescription(data,d.setup)} · {d.from} – {d.to}
    {d.doubleOnly?' · Verified double records':''}{d.includeProvisional?' · Provisional included':''}{d.selection.kind==='explicit'?' · Selected rounds only':''}</p>
-  {d.population.kind==='club'&&!r.population&&<p>No permitted club members overlap these dates. Try another date range or group.</p>}
+  {d.population.kind==='club'&&!r.population&&<p>No club members to show for these dates. Try other dates or another group.</p>}
   {d.display.tab==='archers'?<Archers {...props}/>:<>
    <ComparisonWorksheet data={data} definition={d} result={r} population={props.population}/>
    <RoundLog {...props} focused={focused} setFocused={setFocused}/>
   </>}
   <ActiveRounds {...props}/>
-  <details><summary>Excluded records and membership coverage ({r.excluded.length})</summary>
+  <details><summary>Left out of this comparison ({r.excluded.length})</summary>
    {r.roster.filter(row=>row.reason).map(row=><p key={row.archerId}>{row.name} · {row.reason}</p>)}
    {r.excluded.map((row,i)=><p key={row.id+i}>{data.people.find(p=>p.id===row.archerId)?.name??'Record'} · {data.events.find(e=>e.id===row.eventId)?.name??'Selected record'} · {data.rounds?.find(round=>round.eventId===row.eventId&&round.id===row.roundId)?.name} · {row.reason}</p>)}
   </details>

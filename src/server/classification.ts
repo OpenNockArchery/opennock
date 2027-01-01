@@ -29,7 +29,7 @@ function admin(user:User){if(!hasRole(user,'admin'))fail('Administrator access i
 async function snapshot(env:Env,user:User){const state=await site(env.DB),data=await rawBootstrap(env.DB,state,user);return {state:{...state,revision:data.revision},data};}
 function assertPrivateReview(data:Bootstrap,user:User,round:Round){
   if(data.grants.some(g=>g.eventId===round.eventId&&roundIdOf(g)===round.id&&scoringParticipant(g,user)&&findRound(data,g)?.policyDeclarations.some(d=>d.policy==='double')))
-    fail('Classification impact includes private rankings. Finish or revoke your independent keeper assignment before reviewing this round.',403);
+    fail('You’re scoring this round, so you can’t review its divisions. Finish or revoke your scoring assignment first.',403);
 }
 const canonical=<T>(value:T):T=>JSON.parse(JSON.stringify(value));
 
@@ -65,7 +65,7 @@ export async function saveProfileField(env:Env,user:User,input:unknown){
   const asAdmin=field.editors.includes('admin')&&hasRole(user,'admin');
   const asCoach=field.editors.includes('coach')&&hasRole(user,'coach')&&(person.coachIds.includes(user.id)||data.cohorts.some(c=>c.coachIds.includes(user.id)&&c.archerIds.includes(person.id)));
   const asGuardian=field.editors.includes('guardian')&&person.guardianIds.includes(user.id);
-  if(!asAdmin&&!asCoach&&!asGuardian)fail('This field does not permit you to edit this profile.',403);
+  if(!asAdmin&&!asCoach&&!asGuardian)fail('You can’t edit this field for this archer.',403);
   if(field.placement==='entry')fail('This field belongs to event entries, not profiles.');
   // Administrators hold every club action and a guardian acts for the archer.
   // A coach relationship alone says nothing about this club.
@@ -82,10 +82,10 @@ export async function setClassificationPolicy(env:Env,user:User,input:unknown){
   admin(user);const value=parse(z.object({eventId:key,roundId:key,scheme:ref,expectedRevision:z.number().int().nonnegative()}).strict(),input),{state,data}=await snapshot(env,user);
   if(value.expectedRevision!==state.revision)fail('The site changed. Refresh before applying the scheme.',409);
   const context=await loadRound(env.DB,state,value);if(!context)fail('Round not found.',404);
-  if(['closed','published'].includes(context.event.body.status))fail('This event is locked. Use an authorized classification review for an existing pinned scheme.',409);
+  if(['closed','published'].includes(context.event.body.status))fail('This event is locked. You can only correct entries in its current divisions.',409);
   const scheme=(data.classificationSchemes??[]).find(s=>s.id===value.scheme.id&&s.version===value.scheme.version&&s.eventId===value.eventId);
   if(!scheme)fail('Choose a scheme version belonging to this event.');
-  if(context.round.sealedAt||context.round.publication||data.scores.some(s=>roundIdOf(s)===value.roundId)||data.grants.some(g=>roundIdOf(g)===value.roundId&&(grantAllows(g,'score')||grantAllows(g,'correct')))||(data.classificationAssignments??[]).some(a=>a.roundId===value.roundId))fail('Prepared classification rules are pinned. Use a new round for another scheme; review captured values to correct a division.',409);
+  if(context.round.sealedAt||context.round.publication||data.scores.some(s=>roundIdOf(s)===value.roundId)||data.grants.some(g=>roundIdOf(g)===value.roundId&&(grantAllows(g,'score')||grantAllows(g,'correct')))||(data.classificationAssignments??[]).some(a=>a.roundId===value.roundId))fail('This round’s divisions are already set. Create a new round to use different ones.',409);
   const round:Round={...context.round,classificationPolicy:value.scheme};
   if(!await commit(env.DB,state,user,[{collection:'rounds',id:round.id,before:context.stored,body:round}],{kind:'round-classification-pinned',before:context.round,after:round},roundGuards(context),undefined,state.revision))fail('The round changed. Refresh before applying.',409);
   return {round};
@@ -109,11 +109,11 @@ function captureValues(data:Bootstrap,entry:Entry,scheme:ClassificationScheme,ov
   return scheme.bindings.map(binding=>{
     const field=(data.fieldDefinitions??[]).find(f=>f.id===binding.fieldId&&f.version===binding.fieldVersion);if(!field)fail('A pinned field definition is unavailable.',409);
     const manual=Object.hasOwn(overrides,binding.id);
-    if(manual&&field.placement==='profile')fail(`Update ${field.name} on the profile, then review the captured classification again.`);
-    if(manual&&!field.editors.includes('admin'))fail(`The editing rules for ${field.name} do not permit an administrator entry override.`,403);
+    if(manual&&field.placement==='profile')fail(`Update ${field.name} on the profile, then review the division again.`);
+    if(manual&&!field.editors.includes('admin'))fail(`Administrators can’t enter ${field.name} here.`,403);
     if(manual&&field.scope==='club'&&overrides[binding.id]!==null&&!clubs.get(field.clubId!)?.member){
       const club=clubs.get(field.clubId!);
-      if(!club)fail(`${field.name} belongs to a club that is not active on this site. It cannot take new values.`,409);
+      if(!club)fail(`${field.name} belongs to a club that isn’t active, so it can’t take new values.`,409);
       fail(`Only current members of ${club.name} can have a value for ${field.name}.`,403);
     }
     if(manual){const errors=validateFieldValue(field,overrides[binding.id],scheme.referenceDate);if(errors.length)fail(errors.join(' '));return {bindingId:binding.id,fieldId:field.id,fieldVersion:field.version,value:overrides[binding.id],source:'entry',capturedAt:at};}
@@ -133,15 +133,15 @@ async function preparePreview(env:Env,user:User,value:z.infer<typeof previewInpu
   admin(user);const {state,data}=await snapshot(env,user),context=await loadRound(env.DB,state,value);if(!context)fail('Round not found.',404);
   assertPrivateReview(data,user,context.round);
   const policy=context.round.classificationPolicy,scheme=policy&&(data.classificationSchemes??[]).find(s=>s.id===policy.id&&s.version===policy.version&&s.eventId===value.eventId);
-  if(!scheme)fail('Choose this round’s event division scheme before classifying entries.',409);
+  if(!scheme)fail('Choose divisions for this round first.',409);
   const entry=data.entries.find(e=>e.id===value.entryId&&e.eventId===value.eventId),preset=roundPreset(data,context.round);if(!entry||!preset)fail('Entry or round rules not found.',404);
   const current=latestClassification(data.classificationAssignments??[],value);if(current.status==='ambiguous')fail('Classification history is ambiguous. Preserve it for official recovery.',409);
   const previous=current.status==='resolved'?current.assignment:undefined,clubs=await archerClubs(env,state,data,scheme,entry.archerId),at=now(),values=captureValues(data,entry,scheme,value.values,at,clubs,previous);
   const physical=capturedEntryProjection(entry,data.scores,data.laneVisits,value.roundId,{classificationOverlay:true});
   const hasScores=data.scores.some(s=>s.entryId===entry.id&&roundIdOf(s)===value.roundId);
-  if(hasScores&&physical.contextStatus!=='known')fail('Review the original shooting setup before changing classification for these scores.',409);
+  if(hasScores&&physical.contextStatus!=='known')fail('Review the shooting setup for these scores first.',409);
   const prepared=assignmentAt(data,{...value,end:1});
-  if(!hasScores&&prepared.status==='ambiguous')fail('Starting shooting setup needs review before classification.',409);
+  if(!hasScores&&prepared.status==='ambiguous')fail('Review the starting setup first.',409);
   const actual=hasScores?physical.entry:prepared.status==='resolved'&&prepared.setup?{...entry,...prepared.setup}:entry;
   const setup={bow:actual.bow,distance:actual.distance,unit:actual.unit??preset.unit,face:actual.face??preset.face};
   const candidate=evaluateClassification(scheme,data.fieldDefinitions??[],values,setup);
@@ -163,7 +163,7 @@ export async function assignClassification(env:Env,user:User,input:unknown){
   const replay=async()=>{const prior=await get<ClassificationAssignment>(env.DB,state.generation,'classificationAssignments',value.id);if(!prior)return null;if(prior.body.actorId!==user.id)fail('This classification command belongs to another actor.',403);if(prior.body.requestHash!==fingerprint)fail('This command ID identifies different classification content.',409);const current=await snapshot(env,user);if(current.state.generation!==state.generation)fail('The site generation changed. Refresh before retrying.',409);const round=findRound(current.data,prior.body);if(!round)fail('The classification round is unavailable.',409);assertPrivateReview(current.data,user,round);return {assignment:prior.body};};
   const prior=await replay();if(prior)return prior;
   const prepared=await preparePreview(env,user,parse(previewInput,{eventId:value.eventId,roundId:value.roundId,entryId:value.entryId,values:value.values}));
-  if(prepared.revision!==value.expectedRevision||prepared.previousId!==value.expectedPreviousId||prepared.previewHash!==value.previewHash)fail('The reviewed classification or rankings changed. Preview the impact again.',409);
+  if(prepared.revision!==value.expectedRevision||prepared.previousId!==value.expectedPreviousId||prepared.previewHash!==value.previewHash)fail('The division or rankings changed. Preview them again.',409);
   const {context}=prepared,assignment:ClassificationAssignment=canonical({...prepared.assignment,id:value.id,reason:value.reason,requestHash:fingerprint,impact:prepared.impact});
   if(new TextEncoder().encode(JSON.stringify(assignment)).byteLength>900_000)fail('This classification history exceeds the local review size limit. No changes were made.');
   parse(classificationAssignmentSchema,assignment);
@@ -173,7 +173,7 @@ export async function assignClassification(env:Env,user:User,input:unknown){
   const beforeEntry=await get<Entry>(env.DB,prepared.state.generation,'entries',value.entryId);
   if(prepared.previousId&&beforeEntry?.body.checkIn)changes.push({collection:'entries',id:beforeEntry.id,before:beforeEntry,body:{...beforeEntry.body,checkIn:{...beforeEntry.body.checkIn,ready:false,needsReview:true}}});
   let saved:boolean;try{saved=await commit(env.DB,prepared.state,user,changes,{kind:prepared.previousId?'classification-corrected':'classification-captured',entryId:value.entryId,after:assignment,reason:value.reason},roundGuards(context),undefined,prepared.revision);}catch(error){const raced=await replay();if(raced)return raced;throw error;}
-  if(!saved){const raced=await replay();if(raced)return raced;fail('A concurrent change occurred. Review classification and rankings again.',409);}
+  if(!saved){const raced=await replay();if(raced)return raced;fail('The division or rankings changed. Preview them again.',409);}
   return {assignment};
 }
 export function classificationRoutes(app:Hono<AppEnv>){

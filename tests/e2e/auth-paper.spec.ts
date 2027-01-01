@@ -57,7 +57,7 @@ test('invited account enrolls an authenticator and signs in with TOTP and one-us
     await page.getByLabel('Authenticator code',{exact:true}).fill(totp(enrollment.totpURI));
     await submitOnlineAuthentication(page,'Verify',true);
     await page.getByRole('button',{name:'Account security',exact:true}).click();
-    await expect(page.getByText('Your online sign-in requires your authenticator or a saved recovery code.',{exact:false})).toBeVisible();
+    await expect(page.getByText('To sign in online, you need a code from your authenticator or a recovery code.',{exact:false})).toBeVisible();
     expect((await json<{user:User&{twoFactorEnabled:boolean}}>(page.request,'/auth/get-session')).user.twoFactorEnabled).toBe(true);
     let releaseLogout!:()=>void;
     const logoutGate=new Promise<void>(resolve=>{releaseLogout=resolve;});
@@ -136,7 +136,7 @@ test('original paper is counted, bound, privately retained and transcribed with 
   await expect(page.locator('.topbar')).toBeVisible();
     await page.getByRole('button',{name:'Paper & photos',exact:true}).click();
     await page.getByRole('combobox',{name:'Event',exact:true}).selectOption(event.id);
-    await page.getByRole('combobox',{name:'Entry (optional for shared pages)',exact:true}).selectOption(entry.id);
+    await page.getByRole('combobox',{name:'Archer (optional for shared pages)',exact:true}).selectOption(entry.id);
     await page.getByRole('combobox',{name:'Record copy',exact:true}).selectOption('A');
     const document=await PDFDocument.create(),font=await document.embedFont(StandardFonts.Helvetica);
     document.addPage().drawText('Synthetic original card: keeper Original Paper Keeper; end 1: 9, 8, 10; total 27.',{x:30,y:700,size:12,font});
@@ -151,11 +151,11 @@ test('original paper is counted, bound, privately retained and transcribed with 
     await expect(card).toBeVisible();
     await card.getByText('Page review',{exact:true}).click();
     await card.getByRole('combobox',{name:'Page 1 status',exact:true}).selectOption('bound');
-    await card.getByRole('combobox',{name:'Page 1 entry',exact:true}).selectOption(entry.id);
+    await card.getByRole('combobox',{name:'Page 1 archer',exact:true}).selectOption(entry.id);
     await card.getByRole('combobox',{name:'Page 2 status',exact:true}).selectOption('excluded');
     await card.getByLabel('Page 2 review note',{exact:true}).fill('Blank reverse page reviewed.');
-    await card.getByRole('button',{name:'Save evidence review',exact:true}).click();
-    await expect(card.getByText('Evidence review saved.',{exact:true})).toBeVisible();
+    await card.getByRole('button',{name:'Save page review',exact:true}).click();
+    await expect(card.getByText('Page review saved.',{exact:true})).toBeVisible();
     // A scoped reader cannot download a batch merely because its first page is assigned.
     // Excluding a page is not proof that the original PDF contains no unrelated private content.
     expect((await page.request.get('/api/evidence/'+evidence.id+'/file')).status()).toBe(404);
@@ -164,9 +164,9 @@ test('original paper is counted, bound, privately retained and transcribed with 
     expect([401,403,404]).toContain((await anonymous.get('/api/evidence/'+evidence.id+'/file')).status());
     const capture=page.locator('section').filter({has:page.getByRole('heading',{name:'Transcribe a paper record',exact:true})});
     await capture.getByRole('combobox',{name:'Paper event',exact:true}).selectOption(event.id);
-    await capture.getByRole('combobox',{name:'Paper keeper assignment',exact:true}).selectOption(grant.id);
-    await capture.getByRole('combobox',{name:'Paper entry',exact:true}).selectOption(entry.id);
-    await capture.getByRole('combobox',{name:'Original paper evidence',exact:true}).selectOption(evidence.id);
+    await capture.getByRole('combobox',{name:'Paper scorer',exact:true}).selectOption(grant.id);
+    await capture.getByRole('combobox',{name:'Paper archer',exact:true}).selectOption(entry.id);
+    await capture.getByRole('combobox',{name:'Original scorecard',exact:true}).selectOption(evidence.id);
     await expect(capture.getByRole('combobox',{name:'Source page',exact:true}).getByRole('option')).toHaveText(['1']);
     const setup=capture.getByRole('combobox',{name:'Shooting setup (optional)',exact:true});
     await expect(setup).toHaveValue('');
@@ -183,7 +183,7 @@ test('original paper is counted, bound, privately retained and transcribed with 
     }
     await capture.getByLabel('Written end total (optional)',{exact:true}).fill('27');
     // The checked value follows the durable local commit rather than the initial pointer event.
-    const orderDeclaration=capture.getByLabel('Paper explicitly declares actual shooting order',{exact:true});
+    const orderDeclaration=capture.getByLabel('Card says arrows are in shooting order',{exact:true});
     await orderDeclaration.click();
     await expect(orderDeclaration).toBeChecked();
     await expect.poll(async()=>{

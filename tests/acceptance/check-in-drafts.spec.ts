@@ -76,7 +76,7 @@ test('An unfinished check-in survives a reload and signing out, and is compared 
   await press(button('Save arrival'));await expect(card.getByText('Arrival saved.',{exact:true})).toBeVisible();
   expect(await savedArrival('Avery Cole')).toMatchObject({notes:'Late bus',_version:2});
   await press(button('Load current equipment check'));await expect(equipmentNotes).toHaveValue('Checked elsewhere');
-  await press(button('Keep my starting lane'));await press(button('Save starting lane'));await expect(card.getByText('Starting lane received.',{exact:true})).toBeVisible();
+  await press(button('Keep my starting lane'));await press(button('Save starting lane'));await expect(card.getByText('Starting lane saved.',{exact:true})).toBeVisible();
   expect(await savedEntry('Avery Cole')).toMatchObject({laneId:lane.id,checkIn:{notes:'Checked elsewhere',arrowsBrought:8}});
   await expect.poll(()=>stored(page)).toBe(0);await expect(card.locator('header')).not.toContainText('Not saved');
  });
@@ -118,9 +118,9 @@ test('An unfinished check-in survives a reload and signing out, and is compared 
  });
  await test.step('setting the lane doesn’t interrupt an unsaved equipment check for the same archer',async()=>{
   await equipmentNotes.fill('New string');await startingLane.selectOption(lane.id);await press(button('Save starting lane'));
-  await expect(card.getByText('Starting lane received.',{exact:true})).toBeVisible();await expect.poll(async()=>(await savedEntry('Finley Hart')).laneId).toBe(lane.id);
+  await expect(card.getByText('Starting lane saved.',{exact:true})).toBeVisible();await expect.poll(async()=>(await savedEntry('Finley Hart')).laneId).toBe(lane.id);
   await expect(compare('equipment check')).toHaveCount(0);await expect(equipmentNotes).toHaveValue('New string');await expect(equipmentNotes).toBeEnabled();
-  await press(button('Save equipment check'));await expect(card.getByText('Entry equipment check received.',{exact:true})).toBeVisible();
+  await press(button('Save equipment check'));await expect(card.getByText('Equipment check saved.',{exact:true})).toBeVisible();
   expect(await savedEntry('Finley Hart')).toMatchObject({laneId:lane.id,checkIn:{notes:'New string'}});await expect.poll(()=>stored(page)).toBe(0);
  });
  await test.step('a new division has to be reviewed even when the saved answers look the same',async()=>{
@@ -128,7 +128,7 @@ test('An unfinished check-in survives a reload and signing out, and is compared 
   await elsewhere('/admin/entries',{item:{...await savedEntry('Finley Hart'),division:'Masters'},reason:'Wrong division.'});await reload();await open('Finley Hart');
   await expect(compare('equipment check')).toContainText('This entry is now Recurve · Masters and needs another equipment check.');await expect(compare('equipment check').getByRole('row',{name:'Ready'})).toHaveText(/No\s*Yes/);
   await expect(button('Save equipment check')).toBeDisabled();expect((await savedEntry('Finley Hart')).checkIn).toMatchObject({ready:false,needsReview:true});await shot('check-in-division-changed');
-  await press(button('Keep my equipment check'));await press(button('Save equipment check'));await expect(card.getByText('Entry equipment check received.',{exact:true})).toBeVisible();
+  await press(button('Keep my equipment check'));await press(button('Save equipment check'));await expect(card.getByText('Equipment check saved.',{exact:true})).toBeVisible();
   expect((await savedEntry('Finley Hart')).checkIn).toMatchObject({ready:true,needsReview:false});await expect.poll(()=>stored(page)).toBe(0);
  });
 });

@@ -36,7 +36,7 @@ const preparationDraft=(kind:PreparationDraft['kind'],id:string,expectedVersion:
 
 /** Create all identities and exact commands once, before the first request. */
 export function buildShootSetupPlan(input:ShootSetupInput,data:Bootstrap):ShootSetupPlan {
- assert(data.user.roles.includes('admin'),'Club practice setup requires a workspace administrator.');
+ assert(data.user.roles.includes('admin'),'Only an administrator can set up a club practice.');
  const {club,organizerName}=input;
  let host:ConfigurationDraft['host'];
  if(club===null){
@@ -57,25 +57,25 @@ export function buildShootSetupPlan(input:ShootSetupInput,data:Bootstrap):ShootS
  assert(['single','double'].includes(input.recordPolicy),'Choose a recording policy.');
  assert(input.participants.length>=1&&input.participants.length<=100,'Choose 1 to 100 archers.');
  assert(input.scorers.length<=3,'Choose up to three scorers.');
- assert(new Set(input.scorers.map(s=>s.id)).size===input.scorers.length&&input.scorers.every(s=>isClubKey(s.id)&&text(s.name)),'Choose distinct named scoring accounts.');
+ assert(new Set(input.scorers.map(s=>s.id)).size===input.scorers.length&&input.scorers.every(s=>isClubKey(s.id)&&text(s.name)),'Choose each scorer only once.');
  assert(new Set(input.participants.map(p=>p.personId+'\u0000'+p.bow)).size===input.participants.length,'Choose each archer and bow only once.');
- if(input.recordPolicy==='double')assert(input.secondScorerId&&input.scorers.some(s=>s.id===input.secondScorerId)&&input.participants.every(p=>p.scorerId!==input.secondScorerId),'Double recording requires a distinct second scoring account for every archer.');
+ if(input.recordPolicy==='double')assert(input.secondScorerId&&input.scorers.some(s=>s.id===input.secondScorerId)&&input.participants.every(p=>p.scorerId!==input.secondScorerId),'Choose a second scorer who isn’t already scoring any of these archers.');
  else assert(!input.secondScorerId,'A second scoring account requires double recording.');
  let selfScoring=false;
  for(const participant of input.participants){
   const person=data.people.find(p=>p.id===participant.personId);
-  assert(person&&person.name===participant.name&&text(participant.bow),'Refresh and choose an existing archer with a named bow.');
+  assert(person&&person.name===participant.name&&text(participant.bow),'Refresh, then choose the archer and bow again.');
   const link=input.links?.get(participant.personId);
   assert(!input.links||link?.personId===participant.personId,'Refresh and check who is scoring.');
   for(const account of [participant.scorerId,...(input.secondScorerId?[input.secondScorerId]:[])]){
    assert(isClubKey(account)&&account!==link?.blockedScorerId,'Choose another scorer for '+person.name+'.');
    if(account===link?.selfScorerId)selfScoring=true;
-   else assert(input.scorers.some(s=>s.id===account),'Assign every archer to a chosen scoring account.');
+   else assert(input.scorers.some(s=>s.id===account),'Choose a scorer for every archer.');
   }
  }
  assert(!selfScoring||input.allowSelfScoring,'Allow self-scoring or choose another scorer.');
  const expiry=new Date(Date.parse(input.date+'T23:59:59.000Z')+2*86_400_000).toISOString();
- assert(Date.parse(expiry)>Date.now(),'Choose a shoot date that allows future scoring access.');
+ assert(Date.parse(expiry)>Date.now(),'Choose today or a later date.');
  const eventId=uuid(),proposed:Preset={...defaultPreset,id:uuid(),name:input.distance+' '+input.unit+' · '+input.ends+' × '+input.arrowsPerEnd+' · '+input.recordPolicy+' · practice rules',version:1,ends:input.ends,arrowsPerEnd:input.arrowsPerEnd,distance:input.distance,unit:input.unit,face,recordPolicy:input.recordPolicy,marks:defaultPreset.marks.map(mark=>({...mark})),openingEnds:Math.min(2,input.ends),closingEnds:Math.min(2,input.ends)};
  // Reuse a pinned guided format across practices. An event name is not a
  // scoring rule. Never edit an earlier format or match on its label alone.
@@ -136,37 +136,37 @@ export function buildShootSetupPlan(input:ShootSetupInput,data:Bootstrap):ShootS
 
 function bootstrapPreset(input:unknown,plan:ShootSetupPlan,preset:Preset):'absent'|'exact' {
  const data=input as Partial<Bootstrap>;
- assert(data?.siteId===plan.siteId&&data.generation===plan.generation&&Array.isArray(data.presets),'The current rules could not be verified. Keep the setup draft.');
+ assert(data?.siteId===plan.siteId&&data.generation===plan.generation&&Array.isArray(data.presets),'Couldn’t check the scoring format. Retry setup.');
  const candidates=data.presets.filter(row=>row.id===preset.id);
- assert(candidates.every(row=>{const {_version,...body}=row as Preset&{_version?:number};return body.version===preset.version&&canonicalEventValue(body)===canonicalEventValue(preset);}), 'The preset identity now contains different rules. Review the retained setup draft.');
+ assert(candidates.every(row=>{const {_version,...body}=row as Preset&{_version?:number};return body.version===preset.version&&canonicalEventValue(body)===canonicalEventValue(preset);}), 'This practice’s scoring format changed. Start another practice.');
  return candidates.length?'exact':'absent';
 }
 function bootstrapPerson(input:unknown,plan:ShootSetupPlan,step:Extract<ShootSetupStep,{kind:'person'}>):'missing'|'exact' {
  const data=input as Partial<Bootstrap>;
- assert(data?.siteId===plan.siteId&&data.generation===plan.generation&&Array.isArray(data.people),'The current archer profile could not be verified. Keep the setup draft.');
+ assert(data?.siteId===plan.siteId&&data.generation===plan.generation&&Array.isArray(data.people),'Couldn’t check the archer’s profile. Retry setup.');
  const current=data.people.find(row=>row.id===step.before.id) as (Person&{_version?:number})|undefined;
- assert(current&&current.name===step.before.name,'The selected archer identity changed. Review the retained setup draft.');
+ assert(current&&current.name===step.before.name,'An archer’s name or profile changed. Start another practice.');
  const desired=step.body.item.bowTypes;
  if(desired.every(bow=>current.bowTypes.includes(bow)))return 'exact';
- assert(current._version===step.before._version&&canonicalEventValue(current)===canonicalEventValue(step.before),'The archer profile changed before its selected bow could be added. Review the retained setup draft.');
+ assert(current._version===step.before._version&&canonicalEventValue(current)===canonicalEventValue(step.before),'An archer’s profile changed while their bow was being added. Start another practice.');
  return 'missing';
 }
 function currentActivityState(input:unknown,plan:ShootSetupPlan,step:PracticeActivityStep):{revision:number;committed:boolean} {
  const data=input as Partial<Bootstrap>;
- assert(data?.siteId===plan.siteId&&data.generation===plan.generation&&data.user?.id===plan.actorId&&data.user.roles.includes('admin')&&Number.isSafeInteger(data.revision)&&data.revision!>=0&&Array.isArray(data.rounds)&&Array.isArray(data.activityDeclarations),'The current practice activity scope could not be verified. Keep the setup draft.');
+ assert(data?.siteId===plan.siteId&&data.generation===plan.generation&&data.user?.id===plan.actorId&&data.user.roles.includes('admin')&&Number.isSafeInteger(data.revision)&&data.revision!>=0&&Array.isArray(data.rounds)&&Array.isArray(data.activityDeclarations),'Couldn’t check this practice. Retry setup.');
  const savedRound=plan.steps.find(item=>item.kind==='preparation'&&item.body.kind==='round-save');
  assert(savedRound?.kind==='preparation'&&savedRound.body.kind==='round-save','The planned practice round is unavailable. Keep the setup draft.');
  const round=data.rounds.find(item=>item.id===step.body.roundId&&item.eventId===plan.eventId) as (NonNullable<Bootstrap['rounds']>[number]&{_version?:number})|undefined;
- assert(round&&round.status==='draft'&&round._version===savedRound.body.input.expectedVersion+1&&round.presetId===('presetId'in savedRound.body.input?savedRound.body.input.presetId:undefined)&&round.presetVersion===('presetVersion'in savedRound.body.input?savedRound.body.input.presetVersion:undefined),'The practice round changed before its activity could be declared. Keep the setup draft.');
- assert(!data.coachingRestrictions?.some(item=>item.eventId===plan.eventId&&item.roundId===step.body.roundId),'Independent scoring limits activity changes for this round. Keep the setup draft.');
+ assert(round&&round.status==='draft'&&round._version===savedRound.body.input.expectedVersion+1&&round.presetId===('presetId'in savedRound.body.input?savedRound.body.input.presetId:undefined)&&round.presetVersion===('presetVersion'in savedRound.body.input?savedRound.body.input.presetVersion:undefined),'The practice round changed during setup. Check it in Events.');
+ assert(!data.coachingRestrictions?.some(item=>item.eventId===plan.eventId&&item.roundId===step.body.roundId),'Setup can’t finish until both scorers have finished this round.');
  const current=latestActivity(data.activityDeclarations,{eventId:plan.eventId,roundId:step.body.roundId});
- assert(current.status==='missing'||current.status==='resolved'&&current.declaration.id===step.body.id,'The practice round has another activity declaration. Review the retained setup draft.');
+ assert(current.status==='missing'||current.status==='resolved'&&current.declaration.id===step.body.id,'The practice round already has another activity type. Check it in Events.');
  if(current.status==='resolved')assert(current.declaration.actorId===plan.actorId&&current.declaration.environment==='practice'&&current.declaration.occurredOn===step.body.occurredOn&&current.declaration.reason===step.body.reason&&current.declaration.sequence===1&&current.declaration.previousId===undefined,'The retained activity ID contains different content. Review the setup draft.');
  return {revision:data.revision!,committed:current.status==='resolved'};
 }
 function checkedActivityReceipt(input:unknown,plan:ShootSetupPlan,command:PracticeActivityCommand):void {
  const value=input as {declaration?:Partial<ActivityDeclaration>}|undefined,declaration=value?.declaration;
- assert(!!declaration&&declaration.id===command.id&&declaration.eventId===plan.eventId&&declaration.roundId===command.roundId&&declaration.environment===command.environment&&declaration.occurredOn===command.occurredOn&&declaration.reason===command.reason&&declaration.actorId===plan.actorId&&declaration.sequence===1&&declaration.previousId===undefined&&typeof declaration.at==='string'&&Number.isFinite(Date.parse(declaration.at))&&typeof declaration.requestHash==='string'&&/^[a-f0-9]{64}$/.test(declaration.requestHash),'The activity declaration response could not be verified. Keep the exact setup command.');
+ assert(!!declaration&&declaration.id===command.id&&declaration.eventId===plan.eventId&&declaration.roundId===command.roundId&&declaration.environment===command.environment&&declaration.occurredOn===command.occurredOn&&declaration.reason===command.reason&&declaration.actorId===plan.actorId&&declaration.sequence===1&&declaration.previousId===undefined&&typeof declaration.at==='string'&&Number.isFinite(Date.parse(declaration.at))&&typeof declaration.requestHash==='string'&&/^[a-f0-9]{64}$/.test(declaration.requestHash),'Couldn’t confirm this practice was set up. Retry setup.');
 }
 function update(plan:ShootSetupPlan,index:number,patch:Partial<ShootSetupStep>):ShootSetupPlan {return {...plan,steps:plan.steps.map((step,i)=>i===index?{...step,...patch} as ShootSetupStep:step),complete:false};}
 /** Save before every mutation; a missing response leaves the exact command retryable. */
@@ -184,7 +184,7 @@ export async function runShootSetupPlan(original:ShootSetupPlan,io:ShootSetupTra
   const host=configuration&&'host' in configuration.body?configuration.body.host:undefined;
   const validHost=plan.club===null?host?.kind==='independent'&&text(host.name):
    host?.kind==='club'&&host.clubId===plan.club.id&&host.clubVersion===plan.club.revision&&host.name===plan.club.name&&options.clubs.some(club=>canonicalEventValue(club)===canonicalEventValue(plan.club));
-  assert(options.canCreate&&validHost,'The selected club or event permission changed. Keep the setup draft.');
+  assert(options.canCreate&&validHost,'This club or your access changed, so setup can’t continue.');
   const users=await io.read('/admin/users') as {users?:{id:string;name:string;roles:string[]}[]};
   assert(Array.isArray(users?.users)&&plan.scorers.every(s=>users.users!.some(u=>u.id===s.id&&u.name===s.name&&Array.isArray(u.roles)&&u.roles.some(role=>role==='scorer'||role==='admin'))),'A chosen scoring account is no longer eligible. Keep the setup draft.');
  }
@@ -197,7 +197,7 @@ export async function runShootSetupPlan(original:ShootSetupPlan,io:ShootSetupTra
     try{if(bootstrapPerson(await io.read('/bootstrap'),plan,current)==='exact'){plan=update(plan,index,{done:true});await io.save(plan);continue;}}catch{/* Keep the original send failure. */}
     throw error;
    }
-   assert(bootstrapPerson(await io.read('/bootstrap'),plan,current)==='exact','The selected bow has no verified current profile. Keep the setup draft.');
+   assert(bootstrapPerson(await io.read('/bootstrap'),plan,current)==='exact','Couldn’t confirm the archer’s bow was saved. Retry setup.');
   }else if(current.kind==='preset'){
    const preset=current.body.item;
    if(bootstrapPreset(await io.read('/bootstrap'),plan,preset)==='exact'){plan=update(plan,index,{done:true});await io.save(plan);continue;}
@@ -206,13 +206,13 @@ export async function runShootSetupPlan(original:ShootSetupPlan,io:ShootSetupTra
     try{if(bootstrapPreset(await io.read('/bootstrap'),plan,preset)==='exact'){plan=update(plan,index,{done:true});await io.save(plan);continue;}}catch{/* Retain the original send failure and exact draft. */}
     throw error;
    }
-   assert(bootstrapPreset(await io.read('/bootstrap'),plan,preset)==='exact','The preset write has no verified current rules. Keep the setup draft.');
+   assert(bootstrapPreset(await io.read('/bootstrap'),plan,preset)==='exact','Couldn’t confirm the scoring format was saved. Retry setup.');
   }else if(current.kind==='activity'){
    let activity=current;
    if(!activity.attempted){
     const state=currentActivityState(await io.read('/bootstrap'),plan,activity);
     if(activity.body.expectedRevision===null){activity={...activity,body:{...activity.body,expectedRevision:state.revision}};plan=update(plan,index,activity);await io.save(plan);}
-   }else assert(Number.isSafeInteger(activity.body.expectedRevision)&&activity.body.expectedRevision!>=0,'The retained activity command has no verified revision. Keep the setup draft.');
+   }else assert(Number.isSafeInteger(activity.body.expectedRevision)&&activity.body.expectedRevision!>=0,'Couldn’t check this practice’s saved setup. Retry setup.');
    const command=activity.body as PracticeActivityCommand;
    plan=update(plan,index,{attempted:true});await io.save(plan);
    let response:unknown;
@@ -222,7 +222,7 @@ export async function runShootSetupPlan(original:ShootSetupPlan,io:ShootSetupTra
      if(!state.committed&&state.revision>command.expectedRevision){
       const next:PracticeActivityStep={...activity,body:{...command,id:uuid(),expectedRevision:state.revision},attempted:false};
       plan=update(plan,index,next);await io.save(plan);
-      throw new Error('Another change advanced the site. A fresh practice declaration was saved; retry setup to finish.');
+      throw new Error('Something else changed during setup. Retry setup to finish.');
      }
     }
     throw error;

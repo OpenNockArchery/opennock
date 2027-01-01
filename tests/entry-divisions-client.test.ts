@@ -40,14 +40,14 @@ describe('missing division editor',()=>{
   }
   const receipt={siteId:'site',generation:2,revision:12,eventId,commandId:value.commandId,kind:'correct-division',submitted:buildCorrectionCommand(value,rows,scope as never,eventId),result:{entries:[{entryId:'a',division:'Open',version:5}]}};
   expect(checkedDivisionReceipt(receipt,scope as never,receipt.submitted).kind).toBe('correct-division');
-  expect(()=>checkedDivisionReceipt({...receipt,kind:'add-division'},scope as never,receipt.submitted)).toThrow('could not be verified');
+  expect(()=>checkedDivisionReceipt({...receipt,kind:'add-division'},scope as never,receipt.submitted)).toThrow('Couldn’t confirm this');
  });
  it('accepts only a list for this workspace, event and entry',()=>{
   const view={siteId:'site',generation:2,revision:9,eventId,entries:[row('a')],more:false,divisions:['Open'],added:[added('b')],moreAdded:false};
   expect(checkedMissingDivisions(view,scope as never,eventId)).toEqual(view);
   for(const patch of [{siteId:'other'},{generation:3},{eventId:'other'},{entries:[row('a'),row('a')]},{added:[added('b'),added('b')]},{added:[{...added('b'),email:'x'}]},{entries:[{...row('a'),email:'x'}]}])
-   expect(()=>checkedMissingDivisions({...view,...patch},scope as never,eventId)).toThrow('could not be verified');
-  for(const id of ['a','b'])expect(()=>checkedMissingDivisions(view,scope as never,eventId,id)).toThrow('could not be verified');
+   expect(()=>checkedMissingDivisions({...view,...patch},scope as never,eventId)).toThrow('Couldn’t confirm this');
+  for(const id of ['a','b'])expect(()=>checkedMissingDivisions(view,scope as never,eventId,id)).toThrow('Couldn’t confirm this');
   expect(checkedMissingDivisions({...view,entries:[]},scope as never,eventId,'b').added).toHaveLength(1);
  });
  it('accepts only the receipt for the exact change',()=>{
@@ -55,6 +55,6 @@ describe('missing division editor',()=>{
   const receipt={siteId:'site',generation:2,revision:12,eventId,commandId:command.commandId,kind:'add-division',submitted:command,result:{entries:[{entryId:'a',division:'Open',version:4}]}};
   expect(checkedDivisionReceipt(receipt,scope as never,command).result.entries).toHaveLength(1);
   for(const patch of [{siteId:'other'},{commandId:crypto.randomUUID()},{submitted:{...command,input:{...command.input,reason:'Other'}}},{result:{entries:[{entryId:'a',division:'Barebow',version:4}]}},{result:{entries:[]}},{result:{entries:[{entryId:'a',division:'Open',version:5}]}}])
-   expect(()=>checkedDivisionReceipt({...receipt,...patch},scope as never,command)).toThrow('could not be verified');
+   expect(()=>checkedDivisionReceipt({...receipt,...patch},scope as never,command)).toThrow('Couldn’t confirm this');
  });
 });

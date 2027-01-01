@@ -62,7 +62,7 @@ export function ClubExport(props:Transfer){
  }
  return <section className="panel stack club-transfer" aria-label="Export club data">
   <h2>Export club data</h2>
-  <p>Download a ZIP with spreadsheets of your archers, events, scores and results, plus every scan and photo. People can keep scoring while it’s made.</p>
+  <p>Get spreadsheets of your archers, events, scores and results, plus every scan and photo.</p>
   {!job.progress&&<button className="btn primary" disabled={busy} onClick={start}>Download ZIP</button>}
   <JobStatus job={job} onCancel={()=>job.cancel('Export cancelled. No file was saved.')}/>
  </section>;
@@ -110,7 +110,7 @@ export function ClubImport(props:Transfer&Pick<ViewProps,'refresh'>&{target:View
  }
  return <section className="panel stack club-transfer" aria-label="Import a club">
   <h2>Import a club</h2>
-  <p>Start this new club from an Open Nock export. Choose the ZIP you downloaded from your other club.</p>
+  <p>Choose the ZIP you exported from your other club.</p>
   <Field label="Club export"><input ref={input} type="file" accept=".zip,.json,application/zip,application/json" disabled={busy} onChange={event=>{const file=event.target.files?.[0];if(file)choose(file);}}/></Field>
   {preview&&<>
    <div className="import-summary">

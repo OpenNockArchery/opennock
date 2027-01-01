@@ -71,12 +71,12 @@ export function scoringAssignmentError(candidate:Grant,existing:readonly Grant[]
    !prior.entryIds.some(id=>entries.has(id)))continue;
   const current=assignmentActive(prior,now);
   if(prior.slot===candidate.slot){
-   if(current&&prior.keeperId!==candidate.keeperId)return 'This record already has a keeper.';
+   if(current&&prior.keeperId!==candidate.keeperId)return 'This record already has a scorekeeper.';
    continue;
   }
   if((current||scope==='retained')&&(prior.keeperId===candidate.keeperId||
    (prior.mode!=='paper'&&candidate.mode!=='paper'&&prior.userId===candidate.userId)))
-   return 'Each record needs a different keeper.';
+   return 'Each record needs a different scorekeeper.';
   if(current&&assignmentActive(candidate,now)&&oppositeRolesConflict(candidate,prior))
    return 'A keeper cannot enter the other record.';
  }

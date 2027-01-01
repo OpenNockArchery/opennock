@@ -28,6 +28,6 @@ describe('audience status wording',()=>{
   expect(audienceErrorMessage({status:401,message:'private details'})).toContain('unavailable');
   expect(audienceErrorMessage({status:403,message:'private details'})).toContain('access');
   expect(audienceErrorMessage({status:404,message:'private details'})).toContain('unavailable');
-  expect(audienceInformationMessage()).toBe('Scores are not available for this view yet. Results appear when the organizer shares them.');
+  expect(audienceInformationMessage()).toBe('Results appear here when the organizer shares them.');
  });
 });

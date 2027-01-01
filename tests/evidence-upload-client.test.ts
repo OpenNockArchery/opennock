@@ -131,7 +131,7 @@ describe('encrypted evidence upload delivery',()=>{
   if(change==='siteId')f.vault.state.bootstrap.siteId='different-site';
   else if(change==='generation')f.vault.state.bootstrap.generation++;
   else f.vault.state.bootstrap.user={...f.vault.state.bootstrap.user,id:'different-user'};
-  const send=vi.fn();await expect(deliverEvidenceUpload(f.vault,new AbortController().signal,send as unknown as typeof api)).rejects.toThrow('earlier workspace');
+  const send=vi.fn();await expect(deliverEvidenceUpload(f.vault,new AbortController().signal,send as unknown as typeof api)).rejects.toThrow('club or account changed');
   expect(send).not.toHaveBeenCalled();expect(f.vault.readDraft<PendingEvidenceUpload>(f.key)).toMatchObject({command:f.command,status:'blocked'});expect(await f.vault.readDraftAttachment(f.key)).toEqual(f.bytes);
  });
 

@@ -31,7 +31,7 @@ const authorityCurrent=z.object({...currentFields,...clubAuthorityDefinitionSche
  const {id,revision,historyCount,...definition}=value;
  if(historyCount!==revision||!clubAuthorityDefinitionSchema.safeParse(definition).success)ctx.addIssue({code:'custom',message:'Invalid authority head.'});
 });
-const invalid=()=>new Error('The club response could not be verified. The original draft and command are retained.');
+const invalid=()=>new Error('Couldn’t confirm this. Your changes are kept on this device. Try again.');
 function parse<T>(schema:z.ZodType<T>,input:unknown):T {const result=schema.safeParse(input);if(!result.success)throw invalid();return result.data;}
 function boundScope<T extends ClubScope>(value:T,scope:ClubScope):T {if(value.siteId!==scope.siteId||value.generation!==scope.generation)throw invalid();return value;}
 const canonical=(value:unknown):string=>JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
@@ -58,7 +58,7 @@ export function clubRequest(kind:ClubKind,draft:ClubDraft,scope:ClubScope):ClubC
   const {issuedSiteId,issuedGeneration,...command}=parsed;definition=command;
  }
  const newPerson=draft.newPerson?parse(person,{...draft.newPerson,name:draft.newPerson.name.trim(),bowTypes:draft.newPerson.bowTypes.map(value=>value.trim()).filter(Boolean)}):undefined;
- if(newPerson&&!newPerson.bowTypes.length)throw new Error('Choose the unclaimed archer’s bow capability.');
+ if(newPerson&&!newPerson.bowTypes.length)throw new Error('Choose a bow for this archer.');
  const body={commandId:draft.commandId,id:draft.id,expectedGeneration:scope.generation,expectedVersion:draft.expectedVersion,definition,reason:draft.reason.trim(),...(newPerson?{newPerson}:{})};
  parse(z.object({commandId:z.uuid(),id:key,expectedGeneration:integer.min(1),expectedVersion:integer.max(199),definition:z.unknown(),reason:z.string().min(1).max(2000),newPerson:person.optional()}).strict(),body);
  if(body.newPerson&&(kind!=='membership'||body.expectedVersion!==0||(definition as ClubMembershipDefinition).personId!==body.newPerson.id))throw invalid();return body;
@@ -80,7 +80,7 @@ export function checkedClubHistory(input:unknown,scope:ClubScope,kind:ClubKind,c
 }
 /** Paged reads must share a snapshot; never mix an older permission page into a newer one. */
 export function mergeClubPage(previous:ClubDetail,next:ClubDetail,kind:'members'|'access'|'people'|'accounts'):ClubDetail {
- if(previous.siteId!==next.siteId||previous.generation!==next.generation||previous.club.id!==next.club.id||previous.revision!==next.revision)throw new Error('Club data changed while loading. Refresh the club before loading more; your drafts are retained.');
+ if(previous.siteId!==next.siteId||previous.generation!==next.generation||previous.club.id!==next.club.id||previous.revision!==next.revision)throw new Error('This club changed while loading. Refresh, then load more.');
  const field=kind==='members'?'memberships':kind==='access'?'authorities':kind;
  const combine=<T extends {id:string}>(a:T[],b:T[])=>{const rows=new Map(a.map(row=>[row.id,row]));for(const row of b){if(rows.has(row.id)&&canonical(rows.get(row.id))!==canonical(row))throw invalid();rows.set(row.id,row);}return [...rows.values()];};
  const rows=combine(previous[field] as {id:string}[],next[field] as {id:string}[]);
@@ -95,18 +95,18 @@ export function checkedClubRelationship(input:unknown,scope:ClubScope,clubId:str
  * The user's intended definition and reason remain unchanged for renewed review. */
 export async function reviewClubDraft(controller:CoachingDraft<ClubDraft>,kind:ClubKind,scope:ClubScope,read:(path:string)=>Promise<unknown>):Promise<ClubCurrent|MembershipCurrent|AuthorityCurrent|null>{
  const original=controller.snapshot().value;
- if(original.submitted&&!original.rejection)throw new Error('The original outcome is uncertain. Retry the exact saved command to confirm its receipt before reviewing a new command.');
+ if(original.submitted&&!original.rejection)throw new Error('We can’t tell if your last change was saved. Retry it to check.');
  const rejectedCreate=original.expectedVersion===0&&!!original.submitted&&!!original.rejection;
  let current:ClubCurrent|MembershipCurrent|AuthorityCurrent|null;
  if(kind==='club'&&rejectedCreate){
   const catalog=checkedClubList(await read('/clubs'),scope);
-  if(!catalog.canCreate)throw new Error('Current permission does not allow club creation. The original draft is retained.');
-  if(catalog.clubs.some(row=>row.club.id===original.id))throw new Error('This club already exists. The original command is retained; confirm its receipt before editing the existing club.');
+  if(!catalog.canCreate)throw new Error('You can’t create clubs now. Your draft is saved.');
+  if(catalog.clubs.some(row=>row.club.id===original.id))throw new Error('This club already exists. Refresh to check what was saved.');
   current=null;
  }else if(kind==='membership'&&rejectedCreate&&original.newPerson){
   const definition=original.definition as ClubMembershipDefinition,detail=checkedClubDetail(await read('/clubs/'+encodeURIComponent(definition.clubId)),scope,definition.clubId);
-  if(!detail.canCreatePerson||!detail.actions.includes('roster'))throw new Error('Current permission does not allow creating an unclaimed club member. The original draft is retained.');
-  if(detail.memberships.some(row=>row.id===original.id||row.personId===definition.personId)||detail.people.some(row=>row.id===original.newPerson!.id))throw new Error('This person or membership already exists. The original command is retained; confirm its receipt before editing the existing person.');
+  if(!detail.canCreatePerson||!detail.actions.includes('roster'))throw new Error('You can’t add archers to this club now. Your draft is saved.');
+  if(detail.memberships.some(row=>row.id===original.id||row.personId===definition.personId)||detail.people.some(row=>row.id===original.newPerson!.id))throw new Error('This archer already exists. Refresh to check what was saved.');
   // A permitted page is not evidence of universal absence. Retain both original
   // IDs: the authoritative create still rejects any off-page ID collision.
   current=null;
@@ -116,9 +116,9 @@ export async function reviewClubDraft(controller:CoachingDraft<ClubDraft>,kind:C
   const targetId='personId'in definition?definition.personId:definition.userId;
   current=checkedClubRelationship(await read(`/clubs/${encodeURIComponent(definition.clubId)}/relationship?kind=${kind}&targetId=${encodeURIComponent(targetId)}`),scope,definition.clubId,kind,targetId).record;
  }
- if(controller.snapshot().value!==original)throw new Error('The draft changed during review. Review the current revision again.');
+ if(controller.snapshot().value!==original)throw new Error('This changed while it was being checked. Try again.');
  if((current?.revision??0)<original.expectedVersion)throw invalid();
- if(current&&original.newPerson)throw new Error('This person already has a club relationship. The original command is retained; confirm its receipt before editing the existing person.');
+ if(current&&original.newPerson)throw new Error('This archer already has a membership here. Refresh to check it.');
  await controller.persist({...original,id:current?.id??original.id,expectedVersion:current?.revision??0,submitted:undefined,rejection:undefined,commandId:crypto.randomUUID()});
  return current;
 }

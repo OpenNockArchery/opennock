@@ -22,22 +22,22 @@ function fail(message:string,status:400|403|404|409=400):never{throw new HTTPExc
 function parse<T>(schema:z.ZodType<T>,input:unknown):T{const result=schema.safeParse(input);if(!result.success)fail('Some coaching fields have an invalid format.');return result.data;}
 export async function coachingSnapshot(env:Env,user:User){
  const member=await env.DB.prepare('SELECT user_id FROM members WHERE user_id=? AND active=1 AND roles=?').bind(user.id,JSON.stringify(user.roles)).first();
- if(!member)fail('Your current membership no longer permits this coaching request.',403);
+ if(!member)fail('You no longer have access to do this.',403);
  const sessionId=(user as User&{sessionId?:string}).sessionId;
  if(sessionId&&!await env.DB.prepare('SELECT id FROM "session" WHERE id=? AND userId=?').bind(sessionId,user.id).first())fail('Sign in again before continuing.',403);
  const state=await site(env.DB),data=await rawBootstrap(env.DB,state,user);return {state:{...state,revision:data.revision},data};
 }
 function permitted(user:User,data:Bootstrap,archerId:string,scope:Parameters<typeof canReadCoachingScope>[2]={archerId}){
  const person=data.people.find(p=>p.id===archerId);if(!person)fail('Archer not found.',404);
- if(!canManageProgress(user,person,data))fail('Access to this archer’s private progress is required.',403);
- if(!canReadCoachingScope(user,data,scope))fail('Private coaching is withheld while your independent scoring assignment has incomplete records.',403);
+ if(!canManageProgress(user,person,data))fail('You don’t have access to this archer’s progress.',403);
+ if(!canReadCoachingScope(user,data,scope))fail('You can’t use coaching here until both scores are in.',403);
 }
 function bounded(value:unknown){if(new TextEncoder().encode(JSON.stringify(value)).byteLength>900_000)fail('This history exceeds the local review size limit. No changes were made.');}
 const canonical=<T>(value:T):T=>JSON.parse(JSON.stringify(value));
-function sameGeneration(current:number,original:number){if(current!==original)fail('The site was restored. Reload before retrying this coaching command.',409);}
+function sameGeneration(current:number,original:number){if(current!==original)fail('The club was restored. Reload and try again.',409);}
 function activityPermitted(user:User,data:Bootstrap,scope:{eventId:string;roundId:string}){
- if(!hasRole(user,'admin'))fail('Administrator access is required to declare a round’s activity.',403);
- if(data.entries.filter(e=>e.eventId===scope.eventId).some(e=>!canReadCoachingScope(user,data,{archerId:e.archerId,eventId:e.eventId,roundId:scope.roundId,entryId:e.id})))fail('Finish or revoke independent scoring before changing this round’s progress eligibility.',403);
+ if(!hasRole(user,'admin'))fail('Only an administrator can set a round’s activity.',403);
+ if(data.entries.filter(e=>e.eventId===scope.eventId).some(e=>!canReadCoachingScope(user,data,{archerId:e.archerId,eventId:e.eventId,roundId:scope.roundId,entryId:e.id})))fail('Finish or revoke your scoring assignment before changing this round’s activity.',403);
 }
 const noteInput=z.object({id:key.optional(),commandId:key,expectedVersion:revision.default(0),entryId:key,eventId:key,roundId:key.optional(),end:z.number().int().positive().nullable(),text:z.string().trim().min(1).max(10000),kind:z.enum(['observation','reflection','trigger']).default('observation'),reason:z.string().trim().max(2000).default(''),
  // Only sent where the form offers the choice. An older device leaves it out, which means private.
@@ -63,9 +63,9 @@ export async function saveNote(env:Env,user:User,input:unknown){
  const commandId=value.commandId,noteId=value.id??commandId,fingerprint=await hash(JSON.stringify({...value,id:noteId,commandId})),before=await get<Note>(env.DB,state.generation,'notes',noteId);
  const replay=async()=>{const current=await coachingSnapshot(env,user);sameGeneration(current.state.generation,state.generation);permitted(user,current.data,entry.archerId,scope);const prior=await get<Note>(env.DB,current.state.generation,'notes',noteId);const found=prior?.body.history?.find(h=>h.id===commandId);if(!found)return null;if(found.actorId!==user.id)fail('This note command belongs to another author.',403);if(found.requestHash!==fingerprint)fail('This note command identifies different content.',409);return {note:{...prior!.body,_version:prior!.version}};};
  if(before?.body.history?.some(h=>h.id===commandId))return (await replay())!;
- if(before&&(before.body.authorId!==user.id||before.body.entryId!==entry.id||before.body.eventId!==entry.eventId||roundIdOf(before.body)!==context.round.id||before.body.end!==value.end||(before.body.kind??'observation')!==value.kind))fail('Only the author can revise a note, and its original context and kind cannot change.',403);
- if((before?.version??0)!==value.expectedVersion)fail('This note changed. Your draft is retained; review the latest version before saving.',409);
- if(before&&!value.reason)fail('Explain why this observation is being amended.');
+ if(before&&(before.body.authorId!==user.id||before.body.entryId!==entry.id||before.body.eventId!==entry.eventId||roundIdOf(before.body)!==context.round.id||before.body.end!==value.end||(before.body.kind??'observation')!==value.kind))fail('Only the author can edit a note, and its kind can’t change.',403);
+ if((before?.version??0)!==value.expectedVersion)fail('This note changed. Your text is kept. Review the latest version before saving.',409);
+ if(before&&!value.reason)fail('Say why you’re changing this note.');
  // Recorded once, so nobody has to guess later from today’s roles. An older note without it stays without it.
  const side=before?before.body.side:canCoach(user,data.people.find(p=>p.id===entry.archerId),data)?'coach' as const:'archer' as const;
  // Text written for one audience is never saved for another. Only a coach is offered the sharing choice, so sending it says who wrote this.
@@ -83,7 +83,7 @@ export async function saveNote(env:Env,user:User,input:unknown){
  const history:NoteRevision[]=[...priorHistory,{id:commandId,version:(before?.version??0)+1,text:value.text,at,actorId:user.id,actorName:user.name,reason:value.reason||'Initial observation',requestHash:fingerprint,context:captured,...sharing}];
  const note:Note=canonical({id:noteId,entryId:entry.id,eventId:entry.eventId,roundId:context.round.id,end:value.end,kind:value.kind,authorId:user.id,authorName:before?.body.authorName??user.name,text:value.text,createdAt:before?.body.createdAt??at,updatedAt:at,revision:(before?.version??0)+1,history,...(side?{side}:{}),...sharing});bounded(note);parse(noteSchema,note);
  let saved:boolean;try{saved=await commit(env.DB,state,user,[...pinRound(context),{collection:'notes',id:noteId,before,body:note}],{kind:before?'coach-note-amended':'coach-note',entryId:entry.id,before:before?.body,after:note,reason:value.reason||undefined},roundGuards(context),undefined,state.revision);}catch(error){const raced=await replay();if(raced)return raced;throw error;}
- if(!saved){const raced=await replay();if(raced)return raced;fail('The note, records or permissions changed. Review before saving; your draft is retained.',409);}
+ if(!saved){const raced=await replay();if(raced)return raced;fail('Something changed before this saved. Your text is kept. Review it and try again.',409);}
  return {note:{...note,_version:(before?.version??0)+1}};
 }
 
@@ -96,11 +96,11 @@ export async function saveGoal(env:Env,user:User,input:unknown){
  const commandId=providedCommandId,goalId=providedId??commandId,fingerprint=await hash(JSON.stringify({goalId,commandId,expectedVersion,archerId,reason:why,definition})),before=await get<Goal>(env.DB,state.generation,'goals',goalId);
  const replay=async()=>{const current=await coachingSnapshot(env,user);sameGeneration(current.state.generation,state.generation);permitted(user,current.data,archerId);const prior=await get<Goal>(env.DB,current.state.generation,'goals',goalId),found=prior?.body.history?.find(h=>h.id===commandId);if(!found)return null;if(found.actorId!==user.id)fail('This goal command belongs to another author.',403);if(found.requestHash!==fingerprint)fail('This goal command identifies different content.',409);return {goal:{...prior!.body,_version:prior!.version}};};
  if(before?.body.history?.some(h=>h.id===commandId))return (await replay())!;
- if(before&&(before.body.authorId!==user.id||before.body.archerId!==archerId))fail('Only the author can revise this goal for its original archer.',403);
+ if(before&&(before.body.authorId!==user.id||before.body.archerId!==archerId))fail('Only the author can edit this goal.',403);
  if((before?.version??0)!==expectedVersion)fail('This goal changed. Review the latest version before saving.',409);
- if(before&&!before.body.history?.length)fail('This historical goal has no captured requirements. Preserve it and create a new defined goal.',409);
+ if(before&&!before.body.history?.length)fail('This older goal has no requirements. Create a new goal instead.',409);
  if(before&&!why)fail('Explain the goal revision.');
- if(before&&(before.body.type!==definition.type||before.body.activitySource!==definition.activitySource||before.body.unit!==definition.unit))fail('The kind and evidence unit of an existing goal cannot change. Create a separate goal.');
+ if(before&&(before.body.type!==definition.type||before.body.activitySource!==definition.activitySource||before.body.unit!==definition.unit))fail('You can’t change a goal’s kind or unit. Create a new goal instead.');
  if((before?.body.history?.length??0)>=200)fail('This goal has reached the local revision limit. Its history is retained.');
  const at=now(),history:GoalRevision[]=[...(before?.body.history??[]),{id:commandId,version:(before?.version??0)+1,at,actorId:user.id,actorName:user.name,reason:why||'Initial goal',requestHash:fingerprint,definition}];
  const goal:Goal=canonical({...definition,id:goalId,archerId,authorId:user.id,authorName:before?.body.authorName??user.name,createdAt:before?.body.createdAt??at,updatedAt:at,revision:(before?.version??0)+1,history});bounded(goal);parse(goalSchema,goal);
@@ -110,16 +110,16 @@ export async function saveGoal(env:Env,user:User,input:unknown){
 }
 
 export async function declareActivity(env:Env,user:User,input:unknown):Promise<{declaration:ActivityDeclaration}>{
- if(!hasRole(user,'admin'))fail('Administrator access is required to declare a round’s activity.',403);
+ if(!hasRole(user,'admin'))fail('Only an administrator can set a round’s activity.',403);
  const value=parse(z.object({id:key,eventId:key,roundId:key,environment:z.enum(['practice','competition','unknown']),occurredOn:z.iso.date(),reason,expectedPreviousId:key.nullable(),expectedRevision:revision}).strict(),input),{state,data}=await coachingSnapshot(env,user),fingerprint=await hash(JSON.stringify(value));
  const context=await loadRound(env.DB,state,value);if(!context)fail('Round not found.',404);
  activityPermitted(user,data,value);
  const replay=async()=>{const current=await coachingSnapshot(env,user);sameGeneration(current.state.generation,state.generation);activityPermitted(user,current.data,value);const prior=await get<ActivityDeclaration>(env.DB,current.state.generation,'activityDeclarations',value.id);if(!prior)return null;if(prior.body.actorId!==user.id||prior.body.requestHash!==fingerprint)fail('This activity command already identifies different content.',409);return {declaration:prior.body};};
  const prior=await get<ActivityDeclaration>(env.DB,state.generation,'activityDeclarations',value.id);if(prior)return (await replay())!;
  // An unrelated save elsewhere moves the revision. Only a change to this record needs another look, and the checks below find that.
- if(state.revision<value.expectedRevision)fail('The site changed. Review activity classification before retrying.',409);
+ if(state.revision<value.expectedRevision)fail('Something changed. Review the activity before trying again.',409);
  const latest=latestActivity(data.activityDeclarations??[],value);if(latest.status==='ambiguous')fail('Activity history requires review.',409);
- const previous=latest.status==='resolved'?latest.declaration:undefined;if((previous?.id??null)!==value.expectedPreviousId)fail('The activity declaration changed. Refresh before retrying.',409);
+ const previous=latest.status==='resolved'?latest.declaration:undefined;if((previous?.id??null)!==value.expectedPreviousId)fail('This activity changed. Refresh and try again.',409);
  const declaration:ActivityDeclaration=canonical({id:value.id,eventId:value.eventId,roundId:value.roundId,environment:value.environment,occurredOn:value.occurredOn,sequence:(previous?.sequence??0)+1,...(previous?{previousId:previous.id}:{}),actorId:user.id,at:now(),reason:value.reason,requestHash:fingerprint});parse(activityDeclarationSchema,declaration);
  let saved:boolean;try{saved=await commit(env.DB,state,user,[...pinRound(context),{collection:'activityDeclarations',id:declaration.id,before:null,body:declaration}],{kind:'round-activity-declared',before:previous,after:declaration,reason:value.reason},roundGuards(context),undefined,state.revision);}catch(error){const raced=await replay();if(raced)return raced;throw error;}
  if(!saved){const raced=await replay();if(raced)return raced;fail('Round activity or permissions changed. Refresh before retrying.',409);}
@@ -131,13 +131,13 @@ export async function saveGoalEvidence(env:Env,user:User,input:unknown):Promise<
  const fingerprint=await hash(JSON.stringify(value));
  const replay=async()=>{const current=await coachingSnapshot(env,user);sameGeneration(current.state.generation,state.generation);permitted(user,current.data,goal.archerId);const prior=await get<GoalEvidence>(env.DB,current.state.generation,'goalEvidence',value.id);if(!prior)return null;if(prior.body.actorId!==user.id||prior.body.requestHash!==fingerprint)fail('This evidence command already identifies different content.',409);return {evidence:prior.body};};
  const prior=await get<GoalEvidence>(env.DB,state.generation,'goalEvidence',value.id);if(prior)return (await replay())!;
- if(goal.type==='score'||!goal.history?.length||goal.revision!==value.goalVersion)fail('Choose the current revision of an activity or process goal.',409);
+ if(goal.type==='score'||!goal.history?.length||goal.revision!==value.goalVersion)fail('This goal changed. Review it before adding evidence.',409);
  if(goal.unit!==value.unit)fail('The evidence unit must match this goal.');
- if(state.revision<value.expectedRevision)fail('The goal or evidence changed. Refresh before recording this attestation.',409);
+ if(state.revision<value.expectedRevision)fail('The goal or evidence changed. Refresh before saving.',409);
  const rootId=value.rootId??value.id,chain=(data.goalEvidence??[]).filter(e=>e.rootId===rootId),resolved=latestGoalEvidence(chain);if(resolved.excluded.length)fail('This evidence history needs review.',409);
- const previous=resolved.resolved[0];if((previous?.id)!==value.previousId)fail('The evidence changed. Review its latest revision.',409);
+ const previous=resolved.resolved[0];if((previous?.id)!==value.previousId)fail('The evidence changed. Review the latest version.',409);
  if(!previous&&(rootId!==value.id||value.status==='retracted'))fail('Start a new evidence record before amending or retracting it.');
- if(previous&&(previous.actorId!==user.id||previous.goalId!==goal.id||previous.archerId!==goal.archerId))fail('Only the original author can amend this evidence for its original goal.',403);
+ if(previous&&(previous.actorId!==user.id||previous.goalId!==goal.id||previous.archerId!==goal.archerId))fail('Only the person who added this evidence can change it.',403);
  const evidence:GoalEvidence=canonical({id:value.id,rootId,goalId:goal.id,goalVersion:value.goalVersion,archerId:goal.archerId,sequence:(previous?.sequence??0)+1,...(previous?{previousId:previous.id}:{}),kind:goal.type,quantity:value.quantity,unit:value.unit,occurredOn:value.occurredOn,text:value.text,status:value.status,actorId:user.id,actorName:user.name,at:now(),reason:value.reason,requestHash:fingerprint});parse(goalEvidenceSchema,evidence);
  let saved:boolean;try{saved=await commit(env.DB,state,user,[{collection:'goalEvidence',id:evidence.id,before:null,body:evidence}],{kind:previous?'goal-evidence-amended':'goal-evidence-recorded',before:previous,after:evidence,reason:value.reason},[],undefined,state.revision);}catch(error){const raced=await replay();if(raced)return raced;throw error;}
  if(!saved){const raced=await replay();if(raced)return raced;fail('The goal, evidence or permissions changed. Refresh before retrying.',409);}

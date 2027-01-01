@@ -107,7 +107,7 @@ export function workflowRoutes(app:Hono<AppEnv>){
     const context=await loadRound(c.env.DB,state,before.body);if(!context)deny('Round not found.',404);const event=context.event;
     const preset=roundPreset(data,context.round);if(!preset)deny('Pinned rules are unavailable.',409);
     if(before.body.end>preset.ends)deny('The score is outside this round’s pinned rules.',409);
-    if(!validateMarks(input.marks,preset).valid)deny('The corrected marks do not satisfy the pinned rules.');
+    if(!validateMarks(input.marks,preset).valid)deny('These arrows don’t fit this round.');
     const commandId=input.operationId??id(),fingerprint=await hash(JSON.stringify({...input,operationId:commandId}));
     const project=({paperCheck:_check,visibleCheck:_visible,canCheckPaper:_permission,...row}:ScoreEnd)=>{
       if(!row.paperCardOrder)return row;
@@ -118,12 +118,12 @@ export function workflowRoutes(app:Hono<AppEnv>){
     const commandReceipt=()=>c.env.DB.prepare('SELECT payload_hash,receipt,actor_id FROM operations WHERE generation=? AND id=?').bind(state.generation,commandId).first<{payload_hash:string;receipt:string;actor_id:string}>();
     const replay=async(prior:{payload_hash:string;receipt:string;actor_id:string})=>{if(prior.actor_id!==user.id)deny('This correction belongs to another actor.',403);if(prior.payload_hash!==fingerprint)deny('This correction ID already identifies different content.',409);const current=await get<ScoreEnd>(c.env.DB,state.generation,'scores',input.scoreId);return c.json({score:project(current?.body??before.body),receipt:JSON.parse(prior.receipt)});};
     const prior=await commandReceipt();if(prior)return replay(prior);
-    if(before.body.revision!==input.expectedRevision)deny('The record changed. Review the current marks before applying a correction.',409);
+    if(before.body.revision!==input.expectedRevision)deny('This score changed. Check the current arrows before correcting it.',409);
     if((before.body.conflict?before.version:undefined)!==input.conflictVersion)deny('Another edit arrived. Review both versions before saving.',409);
     if(before.body.sortedImport&&(input.orderKnown||input.outOfOrder))deny('Sorted scores have no recorded shooting order.',400);
-    if(before.body.contextReview&&input.laneVisitId===undefined)deny('Review the retained shooting context and explicitly choose the actual visit or historical context unknown.',409);
+    if(before.body.contextReview&&input.laneVisitId===undefined)deny('Choose where the archer shot this end, or choose unknown.',409);
     const reviewedVisit=input.laneVisitId?await get<LaneVisit>(c.env.DB,state.generation,'laneVisits',input.laneVisitId):null;
-    if(input.laneVisitId&&(!reviewedVisit||reviewedVisit.body.eventId!==before.body.eventId||roundIdOf(reviewedVisit.body)!==roundIdOf(before.body)||reviewedVisit.body.entryId!==before.body.entryId||reviewedVisit.body.firstEnd>before.body.end||(reviewedVisit.body.lastEnd!==null&&reviewedVisit.body.lastEnd<before.body.end)))deny('The reviewed shooting context does not cover this entry, round and end.');
+    if(input.laneVisitId&&(!reviewedVisit||reviewedVisit.body.eventId!==before.body.eventId||roundIdOf(reviewedVisit.body)!==roundIdOf(before.body)||reviewedVisit.body.entryId!==before.body.entryId||reviewedVisit.body.firstEnd>before.body.end||(reviewedVisit.body.lastEnd!==null&&reviewedVisit.body.lastEnd<before.body.end)))deny('That lane doesn’t cover this archer’s end. Choose another.');
     const at=now(),score:ScoreEnd={...before.body,paperCheck:undefined,marks:input.marks,orderKnown:input.orderKnown,outOfOrder:input.outOfOrder,conflict:false,revision:before.body.revision+1,lastOperationId:commandId,actorId:user.id,clientAt:at,receivedAt:at};
     let evidenceGuard:{collection:string;id:string;version:number}|undefined;
     if(score.paperCardOrder&&!cardOrderMatches(score,score.paperCardOrder))delete score.paperCardOrder;
@@ -140,9 +140,9 @@ export function workflowRoutes(app:Hono<AppEnv>){
     }
     if(input.writtenTotalAction==='accept-calculated'){
       if(score.source==='paper'){
-        if(!score.evidenceId||!score.evidencePage||!Number.isFinite(score.writtenTotal))deny('A paper total ruling requires the original written total and bound scorecard page.');
+        if(!score.evidenceId||!score.evidencePage||!Number.isFinite(score.writtenTotal))deny('This needs the written total and its scorecard page.');
         const evidence=await get<Evidence>(c.env.DB,state.generation,'evidence',score.evidenceId),page=evidence?.body.pages.find(item=>item.page===score.evidencePage);
-        if(!evidence||evidence.body.kind!=='scorecard'||evidence.body.eventId!==score.eventId||roundIdOf(evidence.body)!==roundIdOf(score)||evidence.body.slot!==score.slot||page?.status!=='bound'||page.entryId!==score.entryId)deny('A paper total ruling requires the current scorecard page to remain bound to this round, entry and record slot.');
+        if(!evidence||evidence.body.kind!=='scorecard'||evidence.body.eventId!==score.eventId||roundIdOf(evidence.body)!==roundIdOf(score)||evidence.body.slot!==score.slot||page?.status!=='bound'||page.entryId!==score.entryId)deny('This scorecard page is no longer linked to this score. Check the card first.');
         evidenceGuard={collection:'evidence',id:evidence.id,version:evidence.version};
       }
       const ruling=makeWrittenTotalRuling(score,preset,{id:commandId,actorId:user.id,at,reason:input.reason});
@@ -158,7 +158,7 @@ export function workflowRoutes(app:Hono<AppEnv>){
     let saved:boolean;try{saved=await commit(c.env.DB,state,user,changes,{kind:'score-correction',entryId:entry.id,before:before.body,after:score,reason:input.reason},guards,marker=>[
       c.env.DB.prepare(`INSERT INTO operations(generation,id,payload_hash,body,receipt,status,entry_id,actor_id,received_at,mutation_id) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM mutations WHERE id=?)`).bind(state.generation,commandId,fingerprint,JSON.stringify({kind:'correction',...input}),JSON.stringify(receipt),'received',entry.id,user.id,at,marker,marker),
     ],state.revision);}catch(error){const raced=await commandReceipt();if(raced)return replay(raced);throw error;}
-    if(!saved){const raced=await commandReceipt();if(raced)return replay(raced);deny('A concurrent change occurred. Review the current record before applying.',409);}
+    if(!saved){const raced=await commandReceipt();if(raced)return replay(raced);deny('This score changed. Review it before applying.',409);}
     return c.json({score:project(score),receipt});
   }));
   app.post('/api/publish',async c=>{
@@ -166,8 +166,8 @@ export function workflowRoutes(app:Hono<AppEnv>){
     if(!context)deny('Round not found.',404);const {event,round}=context;
     // Fence the original snapshot before deriving or returning any diagnostics.
     const access=await authorizeEventAction(c.env.DB,state,user,event.id,'publish');
-    if(!canReviewPublication(user,data,round))deny('Publication review is withheld until your independent records are complete and received.',409);
-    if(round.legacyCaptureAmbiguous)deny('The legacy round has uncertain rule history. An official must reconcile it before publication.',409);
+    if(!canReviewPublication(user,data,round))deny('Finish your own scoring before you review results.',409);
+    if(round.legacyCaptureAmbiguous)deny('This round’s original scoring rules are unclear. An official needs to review them before publishing.',409);
     const preset=roundPreset(data,round);if(!preset)deny('Pinned rules are unavailable.',409);
     const policy=roundPolicy(round),entries=data.entries.filter(e=>e.eventId===event.id),accepted=entries.filter(e=>e.status==='accepted');
     if(!accepted.length)deny('There are no accepted entries to publish.');
@@ -185,7 +185,7 @@ export function workflowRoutes(app:Hono<AppEnv>){
   app.get('/api/audit',settled(async c=>{
     const user=c.get('user');admin(user);const state=await site(c.env.DB),entryId=c.req.query('entryId');
     const data=await rawBootstrap(c.env.DB,state,user);
-    if(data.entries.some(e=>(!entryId||e.id===entryId)&&scoringRoles(data.grants,user,e).some(g=>findRound(data,g)?.policyDeclarations.some(declaration=>declaration.policy==='double'))))deny('Detailed audit is withheld while you hold an independent scoring assignment.',403);
+    if(data.entries.some(e=>(!entryId||e.id===entryId)&&scoringRoles(data.grants,user,e).some(g=>findRound(data,g)?.policyDeclarations.some(declaration=>declaration.policy==='double'))))deny('You can’t see this while you’re scoring a round with two records.',403);
     const result=await c.env.DB.prepare(`SELECT id,kind,actor_id,at,before_json,after_json,reason FROM audit
       WHERE generation=? AND EXISTS(SELECT 1 FROM site WHERE id=1 AND site_id=? AND generation=? AND revision=?)
       ${entryId?'AND entry_id=?':''} ORDER BY at DESC LIMIT 500`).bind(data.generation,data.siteId,data.generation,data.revision,...(entryId?[entryId]:[])).all<{id:string;kind:string;actor_id:string;at:string;before_json:string|null;after_json:string|null;reason:string|null}>();
@@ -212,21 +212,21 @@ export function workflowRoutes(app:Hono<AppEnv>){
     const count=(status:string)=>counts.results.find(r=>r.status===status)?.count??0,conflicts=data.scores.filter(score=>score.conflict===true).length,rejectedOperations=count('rejected'),pendingEvidence=pendingEvidenceCount(data.evidence);
     const alerts:Health['alerts']=[];
     const ambiguousRounds=(data.rounds??[]).filter(round=>round.legacyCaptureAmbiguous).length;
-    if(ambiguousRounds)alerts.push({severity:'warning',code:'AMBIGUOUS_LEGACY_ROUNDS',message:`${ambiguousRounds} legacy rounds have uncertain rule history. Original work is retained and publication is blocked pending official reconciliation.`});
+    if(ambiguousRounds)alerts.push({severity:'warning',code:'AMBIGUOUS_LEGACY_ROUNDS',message:`Older rounds with unclear scoring rules: ${ambiguousRounds}. An official needs to review them before publishing.`});
     const classificationReviews=(data.rounds??[]).filter(r=>r.classificationPolicy).reduce((count,round)=>{const preset=roundPreset(data,round),entries=data.entries.filter(e=>e.eventId===round.eventId&&e.status==='accepted');if(!preset)return count+entries.length;return count+standings(entries,data.scores,preset,roundPolicy(round),round.id,data.laneVisits,{round,assignments:data.classificationAssignments??[],schemes:data.classificationSchemes??[]}).filter(row=>row.classificationStatus!=='eligible'||row.status!=='unscored'&&row.contextStatus!=='known').length;},0);
-    if(classificationReviews)alerts.push({severity:'warning',code:'CLASSIFICATION_REVIEW',message:`${classificationReviews} entry-round classifications require review. Their scores remain retained and unranked until eligibility is resolved.`});
+    if(classificationReviews)alerts.push({severity:'warning',code:'CLASSIFICATION_REVIEW',message:`Entries that need a division review: ${classificationReviews}. They keep their scores but aren’t ranked until then.`});
     const contextReviews=data.scores.filter(score=>!!score.contextReview).length;
-    if(contextReviews)alerts.push({severity:'warning',code:'CONTEXT_REVIEW',message:`${contextReviews} score records retain shooting context that requires official review. Original submissions are preserved; publication is blocked.`});
-    if(conflicts)alerts.push({severity:'warning',code:'SCORE_CONFLICTS',message:`${conflicts} score records have unresolved concurrent edits. Review the retained submissions and apply a correction.`});
+    if(contextReviews)alerts.push({severity:'warning',code:'CONTEXT_REVIEW',message:`Scores that need a setup review: ${contextReviews}. An official must check them before publishing.`});
+    if(conflicts)alerts.push({severity:'warning',code:'SCORE_CONFLICTS',message:`Scores with conflicting edits: ${conflicts}. Review and correct them.`});
     const waitingCount=waiting.reduce((sum,row)=>sum+row.count,0),waitingScores=waiting.flatMap(({eventId,name,count})=>eventId?[{eventId,name:name??'Event',count}]:[]);
     if(waitingCount)alerts.push({severity:'warning',code:'RETAINED_SUBMISSIONS',message:waitingCount===1?'1 score wasn’t accepted and needs review.':`${waitingCount} scores weren’t accepted and need review.`});
     const expiredPhotos=data.evidence.filter(e=>e.kind==='photo'&&!e.deletion?.deletedAt).filter(e=>{
       if(e.deletion)return Date.parse(e.deletion.requestedAt)<Date.now()-3600000;
       const policy=photoRetention(e,data);return !e.keep&&!policy.holdReason&&policy.expiresAt!==null&&Date.parse(policy.expiresAt)<Date.now()-86400000;
     }).length;
-    if(expiredPhotos)alerts.push({severity:'warning',code:'PHOTO_RETENTION_DELAYED',message:`${expiredPhotos} photos are awaiting expiry cleanup. Check the scheduled maintenance run.`});
-    const failed=metrics.results.filter(m=>m.status>=500).length;if(failed)alerts.push({severity:'error',code:'REQUEST_ERRORS',message:`${failed} retained request measurements report server errors. Use correlation IDs to investigate.`});
-    if(!state.last_export_at&&data.scores.length)alerts.push({severity:'warning',code:'NO_EXPORT',message:'No complete site export has been recorded for this active site.'});
+    if(expiredPhotos)alerts.push({severity:'warning',code:'PHOTO_RETENTION_DELAYED',message:`Expired photos not deleted yet: ${expiredPhotos}. Check the scheduled maintenance run.`});
+    const failed=metrics.results.filter(m=>m.status>=500).length;if(failed)alerts.push({severity:'error',code:'REQUEST_ERRORS',message:`${failed} recent requests failed on the server. Use correlation IDs to investigate.`});
+    if(!state.last_export_at&&data.scores.length)alerts.push({severity:'warning',code:'NO_EXPORT',message:'No full export has been made yet.'});
     const result:Health={status:alerts.length?'attention':'healthy',database:'ok',build:c.env.BUILD_ID??'local',generation:state.generation,receivedOperations:count('received'),conflicts,rejectedOperations,waitingScores,pendingEvidence,evidenceBytes:data.evidence.reduce((sum,e)=>sum+(e.deletion?.deletedAt?0:e.bytes),0),lastReceiptAt:counts.results.find(r=>r.status==='received')?.latest??null,lastExportAt:state.last_export_at,lastRestoreAt:state.last_restore_at,canImport:await canImport(c.env,user,data),requests:metrics.results.reverse(),alerts};
     await finishAdminRead(c.env,user,data,'health');
     return c.json(result);

@@ -151,7 +151,7 @@ test('score five archers, correct one of two 9s and return to the skipped card',
   await correctSecondNine();
   await press(button('Out of order for this end'));
   await verifyDelivery(0,['9','8','7'],true);
-  await press(button('Out of order declared'));
+  await press(button('Marked out of order'));
   await verifyDelivery(0,['9','8','7']);
 
   const first=received.get(entries[0].id)!;

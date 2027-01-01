@@ -103,7 +103,7 @@ function pending({data,vault,item,pendingRounds}:Props,to:string){
     pendingEvidenceUploads(vault).some(q=>q.command.extract?.originalId===item.id)||
     pendingPaperCardCommands(vault).some(q=>
       q.before?.capture.parts.some(p=>p.originalId===item.id)||'parts' in q.command&&q.command.parts.some(p=>p.originalId===item.id)))
-  return 'Sync your changes first.';
+  return 'Send your changes first.';
  if(data.scores.some(s=>affected(s)&&vault.readDraft('correction:'+s.id))||
    vault.readDraft('scan-review:'+JSON.stringify([data.siteId,data.generation,data.user.id,item.id,item.hash,true])))
   return 'Finish the open score or page review first.';
@@ -221,7 +221,7 @@ export function ChangePaperArcher(props:Props){
      const safe=[
       'This scan is linked to another card or page. Leave it in place for review.',
       'This card has an earlier correction or a disputed score. Leave it in place for review.',
-      'The other archer already has scores or a different keeper for this record.',
+      'The other archer already has scores or a different scorekeeper for this record.',
       'Choose an archer whose scores are kept independently of this card.',
       'This card is too large to change in one step.',
       'Couldn’t verify this scan. Check the original and try again.',

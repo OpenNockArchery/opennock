@@ -40,7 +40,7 @@ test('forms left while saving stay separate and recover from full storage',async
   await page.getByRole('combobox',{name:'Goal type',exact:true}).selectOption('process');
   await page.getByRole('spinbutton',{name:'Target',exact:true}).fill('3');
   await page.getByLabel('Goal start date',{exact:true}).fill('2026-01-01');await page.getByLabel('Due date',{exact:true}).fill('2026-12-31');
-  await page.getByRole('textbox',{name:'Goal evidence unit',exact:true}).fill('sessions');await details.fill(text);
+  await page.getByRole('textbox',{name:'Progress unit',exact:true}).fill('sessions');await details.fill(text);
  };
  await openGoals();await describe('First goal');
  let release!:()=>void,held=false;const wait=new Promise<void>(resolve=>{release=resolve;});
@@ -48,7 +48,7 @@ test('forms left while saving stay separate and recover from full storage',async
  await press(button('Add goal'));await expect.poll(()=>held).toBe(true);
  await visit('Results');await openGoals();await expect(details).toHaveValue('First goal');await expect(details).toBeDisabled();
  release();await expect(details).toHaveValue('');await expect(details).toBeEnabled();await page.unroute('**/api/goals');
- const chooser=page.getByRole('combobox',{name:'Goal to create or revise',exact:true}),texts=async()=>(await snapshot()).goals.map(goal=>goal.text).sort();
+ const chooser=page.getByRole('combobox',{name:'Choose a goal',exact:true}),texts=async()=>(await snapshot()).goals.map(goal=>goal.text).sort();
  await describe('Second goal');await press(button('Add goal'));await expect.poll(texts).toEqual(['First goal','Second goal']);
  await expect(chooser.locator('option:checked')).toContainText('Second goal');
 
@@ -57,7 +57,7 @@ test('forms left while saving stay separate and recover from full storage',async
  let open=0,late=0,finish!:()=>void;const first=new Promise<void>(resolve=>{finish=resolve;});
  await page.route('**/api/goals',async route=>{const response=await route.fetch();const own=++open;if(own===1)await first;await route.fulfill({response});if(own===1)late++;});
  await press(button('Add goal'));await expect.poll(()=>open).toBe(1);
- await visit('Results');await openGoals();await press(button('Retry goal receipt'));
+ await visit('Results');await openGoals();await press(button('Retry saving goal'));
  await expect(chooser.locator('option:checked')).toContainText('Third goal');
  await chooser.selectOption('');await expect(details).toHaveValue('');finish();await expect.poll(()=>late).toBe(1);
  await describe('Fourth goal');await press(button('Add goal'));await expect.poll(texts).toEqual(['First goal','Fourth goal','Second goal','Third goal']);
@@ -107,7 +107,7 @@ test('forms left while saving stay separate and recover from full storage',async
  await openSettings();const before=await sharing.isChecked();await sharing.setChecked(!before);await expect(button('Save audience settings')).toBeEnabled();
  await failSaves(true);await press(button('Save audience settings'));await expect(failure).toBeVisible();await failSaves(false);
  await visit('Coaching');await openSettings();await expect(failure).toBeVisible();
- await press(button('Retry audience settings receipt'));await expect(failure).toHaveCount(0);await expect(button('Save audience settings')).toBeEnabled();
+ await press(button('Retry saving settings'));await expect(failure).toHaveCount(0);await expect(button('Save audience settings')).toBeEnabled();
  await expect(sharing).toBeChecked({checked:!before});
  expect(audienceSettings((await snapshot()).events.find(event=>event.id===eventId)!).spectatorSharing).toBe(!before);
 });

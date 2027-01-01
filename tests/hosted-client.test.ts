@@ -11,7 +11,7 @@ const destination={id:'beta',siteId:'site-beta',name:'Another workspace',origin:
 
 describe('verified workspace authentication discovery',()=>{
  it('requires an explicit descriptor rather than inferring local password sign-in',()=>{
-  for(const input of [null,{},'<html>upstream</html>',{initialized:true,user:null},{initialized:true,user:null,auth:{version:1,mode:'unknown'}},{initialized:true,user:null,auth:{version:1,mode:'local',signInPath:'https://attacker.test'}}])expect(()=>checkedSession(input)).toThrow(/could not be verified/);
+  for(const input of [null,{},'<html>upstream</html>',{initialized:true,user:null},{initialized:true,user:null,auth:{version:1,mode:'unknown'}},{initialized:true,user:null,auth:{version:1,mode:'local',signInPath:'https://attacker.test'}}])expect(()=>checkedSession(input)).toThrow(/isn’t working right now/);
   expect(checkedSession({initialized:false,user:null,auth:{version:1,mode:'local'}})).toEqual({initialized:false,user:null,auth:{version:1,mode:'local'}});
  });
  it('keeps the stable device identifier separate from the current account email',()=>{
@@ -34,7 +34,7 @@ describe('workspace navigation destinations',()=>{
   expect(checkedDestinations({workspaces:[]},'https://alpha.opennock.test')).toEqual([]);
  });
  it.each(['https://beta.opennock.test/','https://beta.opennock.test/path','https://beta.opennock.test?token=secret','https://beta.opennock.test#token','https://user:secret@beta.opennock.test','https://beta.opennock.test:443','https://BETA.opennock.test','http://beta.opennock.test','//attacker.test','javascript:alert(1)'])('rejects noncanonical or insecure destination %s',origin=>{
-  expect(()=>checkedDestinations({workspaces:[{...destination,origin}]},'https://alpha.opennock.test')).toThrow(/could not be verified/);
+  expect(()=>checkedDestinations({workspaces:[{...destination,origin}]},'https://alpha.opennock.test')).toThrow(/Couldn’t load your workspaces/);
  });
  it('supports exact local HTTP origins without enabling an HTTPS downgrade',()=>{
   const local={...destination,origin:'http://beta.localhost:4179'};

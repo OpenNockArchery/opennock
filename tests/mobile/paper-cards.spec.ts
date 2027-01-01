@@ -49,7 +49,7 @@ test('multi-page cards survive offline reload and exact retry, and replacement i
  }
  const original=await upload('Two-page score sheet.pdf',2),replacement=await upload('Clearer scan.pdf',1);
  await page.goto('/');await unlock(page,email);
- await page.locator('.connection').tap();await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');await page.getByRole('button',{name:'Close device status'}).tap();
+ await page.locator('.connection').tap();await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');await page.getByRole('button',{name:'Close device status'}).tap();
  await openPaper(page,event.id);
  const cards=page.getByRole('region',{name:'Paper cards',exact:true}),editor=page.getByRole('region',{name:'Card editor'}),areas=page.getByRole('list',{name:'Card areas'});
  await cards.getByRole('button',{name:'Add card',exact:true}).tap();

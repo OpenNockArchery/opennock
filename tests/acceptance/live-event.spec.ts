@@ -120,7 +120,7 @@ test('an organizer follows two groups without lanes, keeps their place and revie
   await expect(first.locator('[data-label="Total"]')).toHaveText('52',{timeout:18000});
   await press(button('View history'));
   await expect(detail.getByText('First arrow checked at the target.')).toBeVisible();
-  await expect(detail.getByText(/Revision 1 · 9 \/ 7 \/ 8/)).toBeVisible();
+  await expect(detail.getByText(/Version 1 · 9 \/ 7 \/ 8/)).toBeVisible();
   await snap('live-history');
   await press(button('Clear filters'));
   if(await toggle.isVisible()){

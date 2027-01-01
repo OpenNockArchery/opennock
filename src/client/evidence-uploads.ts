@@ -26,26 +26,26 @@ export async function queueEvidenceUpload(vault:Vault,file:File,scope:Pick<Evide
  if(!file.size||file.size>10_000_000)throw Error('Choose a PDF or photo up to 10 MB.');
  const {siteId,generation,user}=vault.state.bootstrap,bytes=new Uint8Array(await file.arrayBuffer());
  const command=evidenceUploadSchema.parse({id:crypto.randomUUID(),siteId,generation,actorId:user.id,...scope,name:file.name.replace(/[\r\n]/g,' ').slice(0,200),bytes:bytes.byteLength,hash:await evidenceDigest(bytes)});
- if(!sameScope(vault,command))throw Error('The workspace changed. Choose the file again in the intended workspace.');
+ if(!sameScope(vault,command))throw Error('Your club or account changed. Choose the file again.');
  await vault.saveAttachmentDraft(prefix+command.id,{command,status:'pending'} satisfies PendingEvidenceUpload,bytes);
  return command;
 }
 export async function retryEvidenceUpload(vault:Vault,id:string){
  const key=prefix+id,upload=vault.readDraft<PendingEvidenceUpload>(key);
  if(!upload)return;
- if(!sameScope(vault,upload.command))throw Error('This original belongs to an earlier workspace. Download it for recovery.');
+ if(!sameScope(vault,upload.command))throw Error('The club or account changed, so this file can’t upload. Download it to keep a copy.');
  await vault.saveDraft(key,{...upload,status:'pending',error:undefined} satisfies PendingEvidenceUpload);
 }
 export async function downloadEvidenceUpload(vault:Vault,upload:PendingEvidenceUpload){
  const bytes=await vault.readDraftAttachment(prefix+upload.command.id);
- if(!bytes)throw Error('The saved original is unavailable. Keep this browser’s data for recovery.');
- if(bytes.byteLength!==upload.command.bytes||await evidenceDigest(bytes)!==upload.command.hash)throw Error('The saved original could not be verified. Keep this browser’s data for recovery.');
+ if(!bytes)throw Error('Couldn’t find the saved file. Don’t clear this browser’s data.');
+ if(bytes.byteLength!==upload.command.bytes||await evidenceDigest(bytes)!==upload.command.hash)throw Error('The saved file may be damaged. Don’t clear this browser’s data.');
  downloadBytes(bytes,upload.command.name);
 }
 export async function downloadEvidenceRecovery(vault:Vault,key:string){
  if(!evidenceUploadsNeedingRecovery(vault).includes(key))throw Error('This upload is not awaiting recovery.');
  const bytes=await vault.readDraftAttachment(key);
- if(!bytes)throw Error('The saved original is unavailable. Keep this browser’s data for recovery.');
+ if(!bytes)throw Error('Couldn’t find the saved file. Don’t clear this browser’s data.');
  // The vault authenticates the original encrypted bytes. Unreadable metadata
  // cannot provide a trusted filename or a command that is safe to resend.
  downloadBytes(bytes,'recovered-original.bin');
@@ -60,9 +60,9 @@ export async function deliverEvidenceUpload(vault:Vault,signal:AbortSignal,send:
  if(!upload||signal.aborted)return false;
  const key=prefix+upload.command.id;
  try{
-  if(!sameScope(vault,upload.command))throw new ApiFailure('This original belongs to an earlier workspace. Download it for recovery.',409);
+  if(!sameScope(vault,upload.command))throw new ApiFailure('The club or account changed, so this file can’t upload. Download it to keep a copy.',409);
   const bytes=await vault.readDraftAttachment(key);
-  if(!bytes||bytes.byteLength!==upload.command.bytes||await evidenceDigest(bytes)!==upload.command.hash)throw new ApiFailure('The saved original could not be verified. Download it for recovery.',409);
+  if(!bytes||bytes.byteLength!==upload.command.bytes||await evidenceDigest(bytes)!==upload.command.hash)throw new ApiFailure('The saved file may be missing or damaged. Try downloading it.',409);
   if(signal.aborted)return false;
   const form=new FormData();form.set('command',JSON.stringify(upload.command));form.set('file',new File([new Uint8Array(bytes)],upload.command.name));
   const result=await send<unknown>('/api/evidence',{method:'POST',body:form,signal});

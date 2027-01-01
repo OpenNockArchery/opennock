@@ -79,7 +79,7 @@ export function selectSeason(data:Bootstrap,history:SeasonHistory,choice:SeasonS
  const note=data.notes.filter(n=>references.has(JSON.stringify([n.eventId,roundIdOf(n),n.entryId])))
   .sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id))[0];
  const excluded=[...rows.filter(r=>!r.setup||contextId(r.setup)===key).flatMap(row=>{
-  const reason=row.reason??(choice.mode==='double'&&row.policy!=='double'?'Single record outside the double-only filter.':null);
+  const reason=row.reason??(choice.mode==='double'&&row.policy!=='double'?'This round has a single record.':null);
   return reason?[{row,reason}]:[];
  }),...history.rows.filter(r=>!r.occurredOn).map(row=>({row,reason:row.reason??'Activity date unavailable.'}))];
  return {contexts,key,context:contexts.get(key),included,best,last,goals,note,excluded};

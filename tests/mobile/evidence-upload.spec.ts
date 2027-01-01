@@ -27,9 +27,9 @@ test('an offline original survives reload and a lost upload reply while scoring 
  const event=sample.events[0],entry=sample.entries[0];
  await json(page.request,'/admin/grants',{item:{id:crypto.randomUUID(),userId:data.user.id,keeperId:data.user.id,keeperName:name,eventId:event.id,entryIds:sample.entries.map(value=>value.id),slot:'A',mode:'digital',actions:['score'],expiresAt:new Date(Date.now()+86400000).toISOString(),revoked:false}});
  await page.goto('/');await unlock(page,email);
- await page.locator('.connection').tap();await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');await page.getByRole('button',{name:'Close device status'}).tap();
+ await page.locator('.connection').tap();await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');await page.getByRole('button',{name:'Close device status'}).tap();
  await open(page,'Paper & photos');const form=page.getByRole('form',{name:'Upload original',exact:true});
- await form.getByRole('combobox',{name:'Event',exact:true}).selectOption(event.id);await form.getByRole('combobox',{name:'Round',exact:true}).selectOption(event.id);await form.getByRole('combobox',{name:'Entry (optional for shared pages)',exact:true}).selectOption(entry.id);await form.getByRole('combobox',{name:'Record copy',exact:true}).selectOption('A');
+ await form.getByRole('combobox',{name:'Event',exact:true}).selectOption(event.id);await form.getByRole('combobox',{name:'Round',exact:true}).selectOption(event.id);await form.getByRole('combobox',{name:'Archer (optional for shared pages)',exact:true}).selectOption(entry.id);await form.getByRole('combobox',{name:'Record copy',exact:true}).selectOption('A');
  const pdf=await PDFDocument.create();pdf.addPage([300,400]).drawText('Synthetic original for interrupted upload');const original=Buffer.from(await pdf.save());
  await form.getByLabel('Original file',{exact:true}).setInputFiles({name:'Saved scorecard.pdf',mimeType:'application/pdf',buffer:original});
  gateway.setFault('*','offline');await context.setOffline(true);await form.getByRole('button',{name:'Upload original',exact:true}).tap();

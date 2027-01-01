@@ -149,7 +149,7 @@ test('a waiting update preserves real offline scoring through unlock and the las
    await signIn();
    await press(page.locator('.connection'));
    const shell=page.getByRole('status',{name:'Offline preparation'});
-   await expect(shell).toContainText('Offline app prepared');
+   await expect(shell).toContainText('Ready to work offline');
    state.build=release('next');
    // A check already under way can finish with the old build, so ask again.
    await expect(async()=>{await checkUpdate();await expect(shell).toContainText('An update is waiting',{timeout:1000});}).toPass({timeout:20000});

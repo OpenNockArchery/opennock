@@ -92,13 +92,13 @@ const scoreProjection=(score:ScoreEnd,canCorrect:boolean,preset:Preset):ReviewSc
 async function publicationReview(env:Env,ctx:EventAccessContext,roundId:string){
  const loaded=await reviewData(env,ctx,roundId),{data,context,preset}=loaded;
  // Check before computing any totals/counts. Extra permissions never bypass a keeper's blind comparison.
- if(!canReviewPublication(ctx.user,data,context.round,true))deny('Publication review is withheld until your independent records are complete and received.',403);
+ if(!canReviewPublication(ctx.user,data,context.round,true))deny('Finish your own scoring before you review results.',403);
  data.classificationAssignments=await rows<ClassificationAssignment>(env,ctx,'classificationAssignments',4000,{roundId});
  if(context.round.classificationPolicy){const ref=context.round.classificationPolicy,scheme=await get<ClassificationScheme>(env.DB,ctx.state.generation,'classificationSchemes',ref.id+'@'+ref.version);data.classificationSchemes=scheme?[scheme.body]:[];}
  const accepted=data.entries.filter(entry=>entry.status==='accepted');
  const results=standings(data.entries,data.scores,preset,roundPolicy(context.round),roundId,data.laneVisits,{round:context.round,assignments:data.classificationAssignments,schemes:data.classificationSchemes??[]});
  const unresolved=results.filter(row=>row.entry.status==='accepted'&&(row.status!=='valid'||row.contextStatus!=='known'||!row.entry.division||(context.round.classificationPolicy&&row.classificationStatus!=='eligible'))).length;
- const reason=context.round.legacyCaptureAmbiguous?'The original rule history requires reconciliation.':!accepted.length?'There are no accepted entries in this round.':unresolved?'Accepted entries still need complete, agreed records and a known captured setup and division.':null;
+ const reason=context.round.legacyCaptureAmbiguous?'This round’s original scoring rules are unclear. An official needs to review them.':!accepted.length?'There are no accepted entries in this round.':unresolved?'Some entries still need complete, agreed scores, a setup or a division.':null;
  return {...loaded,results,preview:{ready:reason===null,accepted:accepted.length,unresolved,reason,snapshotRevision:ctx.state.revision,roundVersion:context.stored?.version??0,publishedAt:context.round.publication?.at??null}};
 }
 export async function readEventReview(env:Env,user:User,eventId:string,input:unknown):Promise<CorrectionView|PublicationView>{
@@ -135,23 +135,23 @@ export async function saveEventReview(env:Env,user:User,eventId:string,input:unk
   const fields=parse(correctionInputSchema,value.input),command:EventCommand<typeof fields>={...value,input:fields},ctx=await authorizeEventAction(env.DB,await site(env.DB),user,eventId,'correct'),before=await get<ScoreEnd>(env.DB,ctx.state.generation,'scores',fields.scoreId);
   if(!before||before.body.eventId!==eventId)deny('This record is unavailable for correction.',403);
   const {context,preset,data}=await reviewData(env,ctx,roundIdOf(before.body),before.body.entryId);
-  if(!canCorrectScore(user,before.body,data,true))deny('This record is unavailable for correction while you hold an independent scoring assignment.',403);
+  if(!canCorrectScore(user,before.body,data,true))deny('You can’t correct this score while you’re scoring this round.',403);
   const replay=await replayEventCommand(env,ctx,command);if(replay)return replay;
   if(await env.DB.prepare('SELECT 1 AS ok FROM operations WHERE generation=? AND id=?').bind(ctx.state.generation,command.commandId).first())deny('This command ID already identifies another scoring operation.');
-  if(before.body.revision!==fields.expectedVersion)deny('The record changed. Review the current marks before applying a correction.');
+  if(before.body.revision!==fields.expectedVersion)deny('This score changed. Check the current arrows before correcting it.');
   if((before.body.conflict?before.version:undefined)!==fields.conflictVersion)deny('Another edit arrived. Review both versions before saving.');
   if(before.body.sortedImport&&(fields.orderKnown||fields.outOfOrder))deny('Sorted scores have no recorded shooting order.',400);
-  if(before.body.end>preset.ends||!validateMarks(fields.marks,preset).valid)deny('The corrected marks do not satisfy this round’s pinned rules.',400);
+  if(before.body.end>preset.ends||!validateMarks(fields.marks,preset).valid)deny('These arrows don’t fit this round.',400);
   const visit=fields.laneVisitId?await get<LaneVisit>(env.DB,ctx.state.generation,'laneVisits',fields.laneVisitId):null;
-  if(fields.laneVisitId&&(!visit||visit.body.eventId!==eventId||roundIdOf(visit.body)!==roundIdOf(before.body)||visit.body.entryId!==before.body.entryId||visit.body.firstEnd>before.body.end||visit.body.lastEnd!==null&&visit.body.lastEnd<before.body.end))deny('Choose the actual shooting visit covering this entry, round and end.',400);
+  if(fields.laneVisitId&&(!visit||visit.body.eventId!==eventId||roundIdOf(visit.body)!==roundIdOf(before.body)||visit.body.entryId!==before.body.entryId||visit.body.firstEnd>before.body.end||visit.body.lastEnd!==null&&visit.body.lastEnd<before.body.end))deny('Choose where the archer shot this end.',400);
   const at=now(),score:ScoreEnd={...before.body,paperCheck:undefined,marks:fields.marks,orderKnown:fields.orderKnown,outOfOrder:fields.outOfOrder,conflict:false,revision:before.body.revision+1,lastOperationId:command.commandId,actorId:user.id,clientAt:at,receivedAt:at};
   if(score.paperCardOrder&&!cardOrderMatches(score,score.paperCardOrder))delete score.paperCardOrder;
   let evidenceGuard:{collection:string;id:string;version:number}|undefined;
   if(fields.writtenTotalAction==='accept-calculated'){
    if(score.source==='paper'){
-     if(!score.evidenceId||!score.evidencePage||!Number.isFinite(score.writtenTotal))deny('A paper total ruling requires the original written total and bound scorecard page.',400);
+     if(!score.evidenceId||!score.evidencePage||!Number.isFinite(score.writtenTotal))deny('This needs the written total and its scorecard page.',400);
      const evidence=await get<Evidence>(env.DB,ctx.state.generation,'evidence',score.evidenceId),page=evidence?.body.pages.find(item=>item.page===score.evidencePage);
-     if(!evidence||evidence.body.kind!=='scorecard'||evidence.body.eventId!==score.eventId||roundIdOf(evidence.body)!==roundIdOf(score)||evidence.body.slot!==score.slot||page?.status!=='bound'||page.entryId!==score.entryId)deny('A paper total ruling requires the current scorecard page to remain bound to this round, entry and record slot.',400);
+     if(!evidence||evidence.body.kind!=='scorecard'||evidence.body.eventId!==score.eventId||roundIdOf(evidence.body)!==roundIdOf(score)||evidence.body.slot!==score.slot||page?.status!=='bound'||page.entryId!==score.entryId)deny('This scorecard page is no longer linked to this score. Check the card first.',400);
      evidenceGuard={collection:'evidence',id:evidence.id,version:evidence.version};
    }
    const ruling=makeWrittenTotalRuling(score,preset,{id:command.commandId,actorId:user.id,at,reason:fields.reason});

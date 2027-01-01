@@ -109,7 +109,7 @@ test('round rules, offline records, policy rulings, analysis and publication rem
  await entryDetails.click();
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
  await page.locator('.connection').click();
- await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+ await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
  await page.getByRole('button',{name:'Close device status'}).click();
  await context.setOffline(true);
  for(const symbol of ['10','10'])await page.getByRole('button',{name:symbol,exact:true}).click();
@@ -165,7 +165,7 @@ test('round rules, offline records, policy rulings, analysis and publication rem
  await page.getByRole('combobox',{name:'Declared recording policy',exact:true}).selectOption('single');
  await expect(page.getByRole('button',{name:'Record whole-round ruling',exact:true})).toBeDisabled();
  await page.getByRole('textbox',{name:'Policy ruling reason',exact:true}).fill('Official trial ruling accepts the original single record for this whole round.');
- await expect(page.getByText(/A ruling changes how existing and future records in this whole round are assessed/)).toBeVisible();
+ await expect(page.getByText(/A ruling changes how the whole round is scored, including scores already in/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Record whole-round ruling',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'Record whole-round ruling',exact:true}).click();
  await expect(page.getByText('Whole-round policy ruling recorded.',{exact:true})).toBeVisible();
@@ -178,7 +178,7 @@ test('round rules, offline records, policy rulings, analysis and publication rem
  await page.getByRole('combobox',{name:'Results round',exact:true}).selectOption(roundId);
  await expect(resultRow).toContainText('Complete');
  await page.getByRole('button',{name:'Publish official results',exact:true}).click();
- await expect(page.getByText('Official round snapshot published.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Results published.',{exact:true})).toBeVisible();
  expect(roundFrom(await snapshot(),roundId).publication).toBeTruthy();
  await openRounds();
  await page.getByRole('combobox',{name:'Choose round to manage',exact:true}).selectOption(roundId);
@@ -186,7 +186,7 @@ test('round rules, offline records, policy rulings, analysis and publication rem
  await page.getByRole('combobox',{name:'Declared recording policy',exact:true}).selectOption('double');
  await expect(page.getByRole('button',{name:'Record whole-round ruling',exact:true})).toBeDisabled();
  await page.getByRole('textbox',{name:'Policy ruling reason',exact:true}).fill('Reopen the whole round for comparison with the separately kept second record.');
- await expect(page.getByText(/A ruling changes how existing and future records in this whole round are assessed/)).toBeVisible();
+ await expect(page.getByText(/A ruling changes how the whole round is scored, including scores already in/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Record whole-round ruling',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'Record whole-round ruling',exact:true}).click();
  await expect(page.getByText('Whole-round policy ruling recorded.',{exact:true})).toBeVisible();
@@ -237,7 +237,7 @@ test('round rules, offline records, policy rulings, analysis and publication rem
   await expect(resultRow).toContainText('Complete');
   await expect(resultRow.getByRole('cell').nth(3)).toHaveText('20');
   await page.getByRole('button',{name:'Publish official results',exact:true}).click();
-  await expect(page.getByText('Official round snapshot published.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Results published.',{exact:true})).toBeVisible();
   expect(roundFrom(await snapshot(),roundId).publication).toBeTruthy();
   // Closing the entire event must still permit ending access and assigning formal corrections.
   await json(client,'/publish',{eventId:event.id,roundId:event.id});

@@ -93,12 +93,12 @@ async function snapshot(env:Env,user:User,scope:'account'|'export') {
   scope==='account'?fieldClubScope(env.DB,viewState,user,data):undefined
  ]);
  const final=scope==='export'?await site(env.DB):null;
- if(final?final.site_id!==data.siteId||final.generation!==data.generation||final.revision!==data.revision:!await stillCurrent(env.DB,data,scored))fail('The workspace changed during refresh. Retry to load its current state.',409);
+ if(final?final.site_id!==data.siteId||final.generation!==data.generation||final.revision!==data.revision:!await stillCurrent(env.DB,data,scored))fail('The club changed while loading. Try again.',409);
  const snapshot={...data,grants,auth,hasClubAccess:clubs.hasAccess,hasEventAccess:eventAccess,...(demo?{demo:{accountLimit:demo.account_limit}}:{})};
  if(scope==='export')return snapshot;
  const view=filterBootstrap({...snapshot,fieldClubs:fields?.fieldClubs},user,clubs.rosters,fields?.guardedClubs);
  await finishCardListing(env,user,data,view,grants!==data.grants,scored);
- if(end<=Date.now())fail('A scoring assignment ended during refresh. Retry to load its current state.',409);
+ if(end<=Date.now())fail('A scoring assignment ended while loading. Try again.',409);
  return view;
 }
 function blindAssignment(data:Bootstrap,user:User,eventId?:string,roundId?:string) {
@@ -118,7 +118,7 @@ app.use('/api/*',async(c,next)=>{
   } else {
     const expectedUser=c.req.header('X-OpenNock-User');
     const current=expectedUser?await currentUser(c.env,c.req.raw):null;
-    if(expectedUser&&current?.id!==expectedUser)c.res=c.json({error:'The online account changed. Sign in with this device account before syncing; saved work is retained.',requestId},401);
+    if(expectedUser&&current?.id!==expectedUser)c.res=c.json({error:'You’re signed in with a different account. Sign in with this device’s account to send your saved work.',requestId},401);
     else {if(current)c.set('user',current);await next();}
   }
   const path=c.req.routePath && c.req.routePath!=='/api/*'?c.req.routePath:'unknown';
@@ -145,7 +145,7 @@ app.onError((error,c)=>{
     if(error.clearAudience)c.header('X-OpenNock-Projection-Reset','1');
   }
   if(error instanceof HTTPException)return c.json({error:error.message,requestId:c.get('requestId')},error.status);
-  return c.json({error:'The request could not be completed. No server receipt has been issued; keep pending local work and retry.',requestId:c.get('requestId')},500);
+  return c.json({error:'Something went wrong and nothing was confirmed as saved. Keep your work and try again.',requestId:c.get('requestId')},500);
 });
 app.get('/api/ready',async c=>{try{await c.env.DB.prepare('SELECT 1 FROM site').first();return c.json({ok:true,build:c.env.BUILD_ID??'local'});}catch{return c.json({ok:false,build:c.env.BUILD_ID??'local'},503);}});
 // The hosted Access gate runs before this endpoint. Its destination is fixed and never caller-controlled.
@@ -418,7 +418,7 @@ app.post('/api/admin/:collection',settledSave(async c=>{
     // must not silently bypass it; unrelated operational state remains separate.
     if(before&&await get(c.env.DB,state.generation,'eventHosts',item.id)){
       const managed=['name','date','timezone','presetId','presetVersion','recordPolicy','checkIn'] as const;
-      if(selfScoringChanged||managed.some(field=>JSON.stringify(item[field])!==JSON.stringify(before.body[field])))fail('Use Event details to retain the event configuration and hosting history.',409);
+      if(selfScoringChanged||managed.some(field=>JSON.stringify(item[field])!==JSON.stringify(before.body[field])))fail('Use Event details to change this event.',409);
     }
     if(before&&(['participantLive','spectatorLive','venueLive','spectatorIdentity','venueIdentity'] as const).some(field=>item[field]!==before.body[field]))fail('Use Audience settings to change live viewing or identity presentation.',409);
     try{new Intl.DateTimeFormat('en',{timeZone:item.timezone});}catch{fail('Unknown event timezone.');}
@@ -445,14 +445,14 @@ app.post('/api/admin/:collection',settledSave(async c=>{
     if(registration){
       if(!before||!['accepted','withdrawn'].includes(registration.state)||before.body.eventId!==registration.eventId||before.body.archerId!==registration.personId||before.body.bow!==registration.bow)fail('Use event registration to review and accept this entry.',409);
       const captured=['archerId','eventId','name','archerNumber','bow','division','distance','unit','face','status','shootingOrder'] as const;
-      if(captured.some(field=>JSON.stringify(item[field])!==JSON.stringify(before.body[field])))fail('Use event registration or an explicit correction to retain this entry’s participation history.',409);
+      if(captured.some(field=>JSON.stringify(item[field])!==JSON.stringify(before.body[field])))fail('Use event registration to change this entry.',409);
     }
     if((!before||before.body.eventId!==item.eventId)&&await get(c.env.DB,state.generation,'eventHosts',item.eventId))fail('Use event registration to add an archer to this event.',409);
     if(!await get(c.env.DB,state.generation,'people',item.archerId))fail('Archer does not exist.');
     const siblings=(await list<Entry>(c.env.DB,state.generation,'entries')).filter(e=>e.eventId===item.eventId&&e.archerId===item.archerId&&e.id!==item.id);
-    if(new Set(siblings.map(e=>e.archerNumber)).size>1)fail('Existing bow entries have conflicting Archer numbers. Review the event identity before adding another entry.',409);
+    if(new Set(siblings.map(e=>e.archerNumber)).size>1)fail('This archer’s entries have different numbers. Fix them before adding another.',409);
     if(siblings.length)item.archerNumber=siblings[0].archerNumber;
-    if(before&&item.archerNumber!==before.body.archerNumber)fail('An event Archer number stays with the person across all bow entries.',409);
+    if(before&&item.archerNumber!==before.body.archerNumber)fail('An archer keeps the same number for every bow in an event.',409);
     if((await list<Entry>(c.env.DB,state.generation,'entries')).some(e=>e.eventId===item.eventId&&e.archerId!==item.archerId&&e.archerNumber===item.archerNumber))fail('That Archer number already belongs to another person in this event.',409);
     const starting=await loadRound(c.env.DB,state,{eventId:item.eventId});
     const startingPreset=starting?await get<Preset>(c.env.DB,state.generation,'presets',`${starting.round.presetId}@${starting.round.presetVersion}`):null;
@@ -463,7 +463,7 @@ app.post('/api/admin/:collection',settledSave(async c=>{
     if(before && (before.body.archerId!==item.archerId || before.body.eventId!==item.eventId))fail('Entry identity and event cannot be changed.');
     if(before&&(before.body.laneId!==item.laneId||before.body.groupId!==item.groupId)){
       const grants=await list<Grant>(c.env.DB,state.generation,'grants');
-      if(grants.some(g=>g.eventId===item.eventId&&g.entryIds.includes(item.id)&&(grantAllows(g,'score')||grantAllows(g,'correct'))))fail('A round assignment has already been prepared. Retain its lane history; later movement requires an explicit round visit.',409);
+      if(grants.some(g=>g.eventId===item.eventId&&g.entryIds.includes(item.id)&&(grantAllows(g,'score')||grantAllows(g,'correct'))))fail('Scoring is already set up for this round. Use Groups & lanes to move archers.',409);
     }
     item.checkIn=before?.body.checkIn;
     delete item.divisionAdded;
@@ -474,7 +474,7 @@ app.post('/api/admin/:collection',settledSave(async c=>{
     if(before){try{item.checkIn=equipmentChangeReview(before.body,item,typeof input.reason==='string'?input.reason:undefined).checkIn;}catch(error){fail(error instanceof Error?error.message:'Equipment change needs review.');}}
   }
   if(collection==='grants'){
-    if(before && (before.body.userId!==item.userId||before.body.keeperId!==item.keeperId||before.body.slot!==item.slot||(before.body.mode??'digital')!==(item.mode??'digital')||before.body.eventId!==item.eventId||roundIdOf(before.body)!==roundIdOf(item)||before.body.policyDeclarationId!==item.policyDeclarationId))fail('Revoke this grant and create a new one to change its identity.');
+    if(before && (before.body.userId!==item.userId||before.body.keeperId!==item.keeperId||before.body.slot!==item.slot||(before.body.mode??'digital')!==(item.mode??'digital')||before.body.eventId!==item.eventId||roundIdOf(before.body)!==roundIdOf(item)||before.body.policyDeclarationId!==item.policyDeclarationId))fail('To change who or what this is for, revoke it and create a new one.');
     assignmentAccess=(await authorizeEventAction(c.env.DB,state,user,item.eventId,'assign-tasks')).guard;
     if(item.revoked)item=revokeAssignment(before);
     else await validateActiveAssignment(c.env.DB,state,before,item);
@@ -486,18 +486,18 @@ app.post('/api/admin/:collection',settledSave(async c=>{
       if(grantAllows(item,'score')&&context.round.status==='closed')fail('This round is closed. Use a correction assignment.',409);
       if(before){item.roundId=before.body.roundId;item.policyDeclarationId=before.body.policyDeclarationId;}
       else{item.roundId=context.round.id;item.policyDeclarationId=context.round.policyDeclarations.at(-1)!.id;}
-      if(grantAllows(item,'score')&&item.slot==='B'&&context.round.policyDeclarations.find(d=>d.id===(item.policyDeclarationId??`${item.eventId}:initial`))?.policy==='single')fail('This prepared round policy permits one keeper. Record a policy ruling before assigning a second keeper.');
+      if(grantAllows(item,'score')&&item.slot==='B'&&context.round.policyDeclarations.find(d=>d.id===(item.policyDeclarationId??`${item.eventId}:initial`))?.policy==='single')fail('This round allows one scorekeeper. Change its scoring policy first.');
       guards.push(...roundGuards(context));roundChanges.push(...pinRound(context,true));
       roundChanges.push(...await prepareRoundLaneVisits(c.env.DB,state,context,item.entryIds,user));
     }
     const grantee=await userFromId(c.env.DB,item.userId);if(!grantee)fail('Choose an invited, active user.');
     let keeperAccount=false;
     if((item.mode??'digital')==='digital'&&grantAllows(item,'score')){
-      if(item.keeperId!==grantee.id)fail('A digital record keeper must be the assigned authenticated user.');
+      if(item.keeperId!==grantee.id)fail('A digital scorekeeper must score from their own account.');
       item.keeperName=grantee.name;
     }else{
       const person=await get<Person>(c.env.DB,state.generation,'people',item.keeperId),keeper=await userFromId(c.env.DB,item.keeperId);
-      if(!person&&!keeper)fail('Choose a known record keeper.');item.keeperName=person?.body.name??keeper!.name;keeperAccount=!person;
+      if(!person&&!keeper)fail('Choose a scorekeeper.');item.keeperName=person?.body.name??keeper!.name;keeperAccount=!person;
     }
     assignmentAccess=assignmentGuard(c.env,before,item,keeperAccount,assignmentAccess);
     const entries=await list<Entry>(c.env.DB,state.generation,'entries');if(item.entryIds.some((x:string)=>!entries.some(e=>e.id===x&&e.eventId===item.eventId)))fail('Every granted entry must belong to the event.');
@@ -509,7 +509,7 @@ app.post('/api/admin/:collection',settledSave(async c=>{
     const entries=await list<Entry>(c.env.DB,state.generation,'entries');if(item.entryIds.some((x:string)=>!entries.some(e=>e.id===x&&e.eventId===item.eventId)))fail('Every group entry must belong to the event.');
     if(!before||before.body.laneId!==item.laneId||JSON.stringify(before.body.entryIds)!==JSON.stringify(item.entryIds)){
       const grants=await list<Grant>(c.env.DB,state.generation,'grants'),affected=new Set([...(before?.body.entryIds??[]),...item.entryIds,...entries.filter(e=>e.groupId===item.id).map(e=>e.id)]);
-      if(grants.some(g=>g.eventId===item.eventId&&g.entryIds.some(entryId=>affected.has(entryId))&&(grantAllows(g,'score')||grantAllows(g,'correct'))))fail('This group has prepared round assignments. Retain their lane history; later movement requires an explicit round visit.',409);
+      if(grants.some(g=>g.eventId===item.eventId&&g.entryIds.some(entryId=>affected.has(entryId))&&(grantAllows(g,'score')||grantAllows(g,'correct'))))fail('Scoring is already set up for this round. Use Groups & lanes to move archers.',409);
     }
   }
   const changes:Change[]=[...roundChanges,{collection,id:key,before,body:item}];
@@ -525,7 +525,7 @@ app.post('/api/admin/:collection',settledSave(async c=>{
     const entries=await list<Entry>(c.env.DB,state.generation,'entries');
     // The form says where each added archer was when they were picked.
     const moved=movedSince(entries,item.id,item.entryIds,check(picksSchema.optional(),input.expectedAssignments));if(moved.length)fail(movedMessage(moved),409);
-    if(entries.some(e=>e.groupId===item.id&&!item.entryIds.includes(e.id)))fail('Leaving a group needs an explicit next assignment. Use Groups & lanes and choose an individual lane or Unassigned.',409);
+    if(entries.some(e=>e.groupId===item.id&&!item.entryIds.includes(e.id)))fail('Before removing this archer from the group, choose their lane or Unassigned in Groups & lanes.',409);
     for(const entry of entries.filter(e=>item.entryIds.includes(e.id))){
       if(entry.groupId!==item.id){
         changes.push({collection:'entries',id:entry.id,before:await get(c.env.DB,state.generation,'entries',entry.id),body:{...entry,groupId:item.id,laneId:null}});
@@ -535,7 +535,7 @@ app.post('/api/admin/:collection',settledSave(async c=>{
   }
   if(collection==='grants')changes.push(...await prepareOrderRecords(c.env.DB,state,item,user));
   changes.push(...await prepareStartingContexts(c.env.DB,state,user,changes));
-  if(!await commit(c.env.DB,state,user,changes,{kind:`${collection}-saved`,entryId:collection==='entries'?item.id:undefined,before:before?.body,after:item,reason:typeof input.reason==='string'?input.reason.slice(0,2000):undefined},guards,undefined,state.revision,[],assignmentAccess)){const saved=await earlier();if(saved)return c.json({item:saved});fail('A concurrent change occurred. Refresh before saving.',409);}
+  if(!await commit(c.env.DB,state,user,changes,{kind:`${collection}-saved`,entryId:collection==='entries'?item.id:undefined,before:before?.body,after:item,reason:typeof input.reason==='string'?input.reason.slice(0,2000):undefined},guards,undefined,state.revision,[],assignmentAccess)){const saved=await earlier();if(saved)return c.json({item:saved});fail('Something changed. Refresh before saving.',409);}
   const saved=await get(c.env.DB,state.generation,collection,key);return c.json({item:saved?versioned(saved):item});
 }));
 
@@ -551,7 +551,7 @@ app.get('/api/export',async c=>{
   await admitOptionalWork(c.env.DB,user.id,'export');
   const bundle=await settledRead(c,async user=>{
    requireAdmin(user);const data=await snapshot(c.env,user,'export');
-   if(blindAssignment(data,user))fail('Active double-entry keepers cannot export hidden partner records. Revoke the assignment before exporting.',403);
+   if(blindAssignment(data,user))fail('You’re scoring in a round with two records, so you can’t export yet. Revoke that assignment first.',403);
    return exportBundle(c.env,user,data);
   },2);
   c.header('Content-Disposition',`attachment; filename="opennock-${bundle.createdAt.slice(0,10)}.json"`);return c.json(bundle);

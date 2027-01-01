@@ -159,7 +159,7 @@ describe('work saved under an earlier password',()=>{
   const f=await work(),vault=await Vault.startBeside(next,f.data);await vault.recoverLockedWork(old);await vault.lock();
   const before=await rows(f.id),email='changed-'+f.email,data={...f.data,user:{...f.data.user,email}};
   expect((await Vault.prepared(email,f.id)).status).toBe('identity-mismatch');
-  await expect(Vault.unlock(email,next,data)).rejects.toThrow('already prepared');
+  await expect(Vault.unlock(email,next,data)).rejects.toThrow('saved under a different email');
   expect(await rows(f.id)).toEqual(before);
  });
 

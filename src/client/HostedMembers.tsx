@@ -11,7 +11,7 @@ export type OwnershipReview=HostedMemberReview&{ownerEpoch:number};
 export interface OwnershipRequest {commandId:string;userId:string;expectedGeneration:number;expectedRevision:number;expectedOwnerEpoch:number;expectedTargetEpoch:number;reviewHash:string;reason:string}
 const roles:Role[]=['scorer','coach','participant','admin'];
 const impactKeys=['activeGrantIds','coachPersonIds','guardianPersonIds','cohortIds','clubAuthorityIds','eventAuthorityIds'] as const;
-const invalid=()=>new Error('The membership response could not be verified. Keep this screen open and retry the same request.');
+const invalid=()=>new Error('The server’s reply didn’t make sense. Keep this page open and try again.');
 function object(value:unknown):Record<string,unknown>{if(!value||typeof value!=='object'||Array.isArray(value))throw invalid();return value as Record<string,unknown>;}
 function key(value:unknown):value is string{return typeof value==='string'&&value.length>0&&value.length<=200&&value.trim()===value&&!/[\u0000-\u001f\u007f]/.test(value);}
 function integer(value:unknown,minimum=0):value is number{return Number.isSafeInteger(value)&&Number(value)>=minimum;}
@@ -99,11 +99,11 @@ function OwnershipTransfer({data,scope,userId,onCancel,onHostedAccount}:{data:Bo
  const stale=review&&data.revision>review.revision,terminal=outcome&&outcome.status!=='reserved';
  return <form className="panel stack" aria-label="Ownership transfer review" onSubmit={transfer}><h3>Transfer workspace ownership</h3>{!review&&busy&&<p role="status">Reviewing ownership…</p>}{review&&<>
   <p>Current owner: <strong>{data.user.name}</strong></p><p style={{overflowWrap:'anywhere'}}>New owner: <strong>{review.member.name}</strong> · {review.member.email}</p><p>New owner’s existing roles: {review.member.roles.join(', ')}</p>
-  <p className="notice">Ownership changes to this existing administrator. Both owners keep their current roles and scoring, coaching and guardian access. Both must sign in to the workspace again. Queued records keep their original device, account and workspace context.</p>
-  {stale&&!pending&&<p className="notice">Workspace data changed. Review ownership again before applying this transfer.</p>}
+  <p className="notice">{review.member.name} becomes the owner instead of you. You both keep your roles and other access, and you’ll both need to sign in again.</p>
+  {stale&&!pending&&<p className="notice">The workspace changed. Review ownership again before you transfer it.</p>}
   {!terminal&&<button className="btn danger" disabled={busy||cooldown.seconds>0||!pending&&!!stale}>{busy?'Transferring ownership…':pending?'Retry ownership transfer':'Transfer workspace ownership'}</button>}
- </>}{error&&<p className="notice error" role="alert">{error}</p>}{outcome&&<p className="notice" role="status">{outcome.status==='transferred'?'Ownership transferred. Both owners must sign in to this workspace again. Open account transfer recovery to confirm the original command.':outcome.status==='cancelled'?'This ownership transfer was cancelled. A new transfer requires a fresh review.':'The transfer remains pending. Check its result or explicitly cancel it from account transfer recovery.'}</p>}
- {pending&&<><p className="hint">A missing response does not mean the transfer failed. Retry retains the original command. If workspace access has ended, use the initiating hosted account to check or cancel that same transfer.</p><p className="hint" style={{overflowWrap:'anywhere'}}>Transfer reference: {attempt.current?.request().commandId}</p><button type="button" className="btn primary" disabled={busy||!onHostedAccount} onClick={()=>void recover()}>Open account transfer recovery</button><p className="hint">The workspace locks before account recovery opens. Unsaved score changes must be resolved first.</p></>}
+ </>}{error&&<p className="notice error" role="alert">{error}</p>}{outcome&&<p className="notice" role="status">{outcome.status==='transferred'?'Ownership transferred. You both need to sign in again.':outcome.status==='cancelled'?'This transfer was cancelled. To try again, start a new one.':'The transfer hasn’t finished. Check it or cancel it in account transfer recovery.'}</p>}
+ {pending&&<><p className="hint">Without a reply, the transfer may still have gone through. It’s safe to try again. If you can’t get in here, check it from your account.</p><p className="hint" style={{overflowWrap:'anywhere'}}>Transfer reference: {attempt.current?.request().commandId}</p><button type="button" className="btn primary" disabled={busy||!onHostedAccount} onClick={()=>void recover()}>Open account transfer recovery</button><p className="hint">Save or discard any score changes first. This device locks when you continue.</p></>}
  {!pending&&<><button type="button" className="btn" disabled={busy||cooldown.seconds>0} onClick={()=>void load()}>Review ownership again</button><button type="button" className="btn" disabled={busy} onClick={onCancel}>Cancel ownership review</button></>}
  {outcome?.status==='cancelled'&&<button type="button" className="btn" disabled={busy} onClick={onCancel}>Close transfer result</button>}{cooldown.seconds>0&&<p className="hint">Try again in {cooldown.seconds} seconds.</p>}
  </form>;
@@ -118,7 +118,7 @@ function Impact({impact,data}:{impact:HostedMemberImpact;data:Bootstrap}){
   ['clubAuthorityIds','Club administration permissions',(_id:string)=>null],
   ['eventAuthorityIds','Event organizer permissions',(_id:string)=>null],
  ] as const;
- return <div className="stack" aria-label="Access links to clear">{groups.map(([name,label,lookup])=><details key={name} open={impact[name].length>0}><summary>{label}: {impact[name].length}</summary>{impact[name].length?<ul>{impact[name].map(id=><li key={id} style={{overflowWrap:'anywhere'}}>{lookup(id)?<>{lookup(id)} — </>:null}<span>{id}</span></li>)}</ul>:<p className="hint">None in this review.</p>}</details>)}</div>;
+ return <div className="stack" aria-label="Access links to clear">{groups.map(([name,label,lookup])=><details key={name} open={impact[name].length>0}><summary>{label}: {impact[name].length}</summary>{impact[name].length?<ul>{impact[name].map(id=><li key={id} style={{overflowWrap:'anywhere'}}>{lookup(id)?<>{lookup(id)} — </>:null}<span>{id}</span></li>)}</ul>:<p className="hint">None.</p>}</details>)}</div>;
 }
 
 export function HostedMembers({data,refresh,onHostedAccount}:{data:Bootstrap;refresh:()=>Promise<void>;onHostedAccount?:(commandId?:string)=>Promise<void>}){
@@ -131,11 +131,11 @@ export function HostedMembers({data,refresh,onHostedAccount}:{data:Bootstrap;ref
  const cursors=useRef(new Set<string>());
  useEffect(()=>()=>{listing.current?.abort();reviewing.current?.abort();mutation.current?.abort();},[]);
  useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if(attempt.current){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[]);
- function failure(cause:unknown){cooldown.failed(cause);if(cause instanceof ApiFailure&&[401,403].includes(cause.status)){listing.current?.abort();reviewing.current?.abort();setLoading(false);setBusy(false);setDenied(true);setList(null);setReview(null);setNotice('');}return cause instanceof Error?cause.message:'Membership could not be loaded. Retry the connection.';}
+ function failure(cause:unknown){cooldown.failed(cause);if(cause instanceof ApiFailure&&[401,403].includes(cause.status)){listing.current?.abort();reviewing.current?.abort();setLoading(false);setBusy(false);setDenied(true);setList(null);setReview(null);setNotice('');}return cause instanceof Error?cause.message:'Couldn’t load members. Check your connection and try again.';}
  async function load(after?:string){
   if(!cooldown.ready()||mutation.current)return;listing.current?.abort();const controller=new AbortController();listing.current=controller;setLoading(true);setListError('');
   try{const result=checkedHostedMemberList(await api<unknown>('/admin/hosted/members'+(after?'?cursor='+encodeURIComponent(after):''),{signal:controller.signal}),scope);if(controller.signal.aborted)return;
-   if(after&&(!list||result.revision!==list.revision)||result.nextCursor&&(result.nextCursor===after||!!after&&cursors.current.has(result.nextCursor)))throw new Error('Membership changed while paging. Refresh members to review the current list.');
+   if(after&&(!list||result.revision!==list.revision)||result.nextCursor&&(result.nextCursor===after||!!after&&cursors.current.has(result.nextCursor)))throw new Error('The list changed while it was loading. Refresh members.');
    if(!after)cursors.current.clear();if(after)cursors.current.add(after);
    setList(previous=>({...result,members:after&&previous?[...new Map([...previous.members,...result.members].map(member=>[member.userId,member])).values()]:result.members}));setDenied(false);
   }catch(cause){if(!controller.signal.aborted)setListError(failure(cause));}finally{if(!controller.signal.aborted)setLoading(false);}
@@ -144,7 +144,7 @@ export function HostedMembers({data,refresh,onHostedAccount}:{data:Bootstrap;ref
  async function reviewMember(userId:string,rebase=false){
   if(mutation.current||!cooldown.ready()||attempt.current&&!rebase)return;reviewing.current?.abort();const controller=new AbortController();reviewing.current=controller;setBusy(true);setError('');setNotice('');
   try{const current=checkedHostedMemberReview(await api<unknown>('/admin/hosted/members/'+encodeURIComponent(userId),{signal:controller.signal}),scope,userId);if(controller.signal.aborted)return;
-   if(current.member.owner)throw new Error('The current owner’s access is managed through ownership transfer.');
+   if(current.member.owner)throw new Error('To change the owner’s access, transfer ownership first.');
    attempt.current=null;setPending(false);setConflict(false);setReview(current);setAction(current.member.active?'roles':'restore');setRoles(current.member.active?[...current.member.roles]:[]);setDenied(false);
   }catch(cause){if(!controller.signal.aborted)setError(failure(cause));}finally{if(!controller.signal.aborted)setBusy(false);}
  }
@@ -154,32 +154,32 @@ export function HostedMembers({data,refresh,onHostedAccount}:{data:Bootstrap;ref
   attempt.current=current;setPending(true);setBusy(true);setError('');setNotice('');const controller=new AbortController();mutation.current=controller;
   let confirmed=false;try{const receipt=current.receipt(await post<unknown>('/admin/hosted/members/changes',current.request(),{signal:controller.signal}));if(controller.signal.aborted)return;
    confirmed=true;
-   attempt.current=null;setPending(false);setReview(null);setConflict(false);setNotice(receipt.action==='remove'?'Workspace access removed. Original records and attribution are retained.':receipt.action==='restore'?'Membership restored with the selected roles only. Assign scoring and relationship access separately after review.':'Member roles changed. Scoring assignments and relationship access were cleared for separate review.');
+   attempt.current=null;setPending(false);setReview(null);setConflict(false);setNotice(receipt.action==='remove'?'Access removed. Their scores stay in the workspace.':receipt.action==='restore'?'Access restored. Set up their scoring, coaching and guardian access again if they need it.':'Roles changed. Their scoring assignments and other access were removed. Add back what they need.');
    setList(previous=>previous?{...previous,revision:Math.max(previous.revision,receipt.revision),members:previous.members.map(member=>member.userId===receipt.member.userId&&member.epoch<=receipt.member.epoch?receipt.member:member)}:previous);
-   try{await refresh();}catch{setListError('The change was confirmed. Refresh workspace data when the connection returns.');}
+   try{await refresh();}catch{setListError('The change was saved, but this page couldn’t refresh. Try again when you’re online.');}
   }catch(cause){if(!controller.signal.aborted){setError(failure(cause));if(cause instanceof ApiFailure&&cause.status===409)setConflict(true);}}
   finally{if(mutation.current===controller)mutation.current=null;if(!controller.signal.aborted){setBusy(false);if(confirmed)void load();}}
  }
  if(auth?.mode!=='hosted')return null;
  const frozen=pending||busy,changedRoles=!review||!sameSet(chosenRoles,review.member.roles),stale=review&&data.revision>review.revision;
- return <section className="panel stack" aria-label="Hosted members"><header><h2>Workspace members</h2><p className="muted">Only the current workspace owner can change membership. Workspace roles and each person’s scoring or relationship access are reviewed separately.</p></header>
+ return <section className="panel stack" aria-label="Hosted members"><header><h2>Workspace members</h2><p className="muted">Only the workspace owner can change members.</p></header>
   <button className="btn" disabled={loading||busy||pending||!!transferTarget||cooldown.seconds>0} onClick={()=>void load()}>Refresh members</button>
-  {denied?<p className="notice error" role="alert">Current workspace owner access is required. Existing device records were not changed. Sign in with the owner account or ask the current owner to review membership.</p>:<>
+  {denied?<p className="notice error" role="alert">Only the workspace owner can see this. Sign in with the owner’s account, or ask them to make the change.</p>:<>
    {listError&&<p className="notice error" role="alert">{listError}</p>}{loading&&<p role="status">Loading members…</p>}{notice&&<p className="notice" role="status">{notice}</p>}
    {transferTarget&&<OwnershipTransfer key={transferTarget} data={data} scope={scope} userId={transferTarget} onCancel={()=>setTransferTarget(null)} onHostedAccount={onHostedAccount}/>}
    {review&&<form className="panel stack" aria-label="Member access review" onSubmit={apply}><div><h3>Review access for {review.member.name}</h3><p style={{overflowWrap:'anywhere'}}>{review.member.email}</p><p>Current membership: {review.member.active?'active':'removed'} · {review.member.roles.join(', ')}</p></div>
     <label className="field">Member action<select disabled={frozen} value={action} onChange={event=>{setAction(event.target.value as typeof action);}}>{review.member.active?<><option value="roles">Change roles</option><option value="remove">Remove access</option></>:<option value="restore">Restore access</option>}</select></label>
     {action!=='remove'&&<fieldset disabled={frozen}><legend>Roles after this change</legend><div className="stack">{roles.map(role=><label className="check-label" key={role}><input type="checkbox" checked={chosenRoles.includes(role)} onChange={event=>{setRoles(previous=>event.target.checked?[...previous,role]:previous.filter(value=>value!==role));}}/>{role}</label>)}</div></fieldset>}
-    <p className="notice">{action==='remove'?'This adult will lose workspace access.':'This change ends the adult’s current workspace sessions.'} Every access link listed below will be cleared. Historical scores and attribution remain. Restoring membership does not restore these links; old queued scores still require review.</p>
+    <p className="notice">{action==='remove'?'They’ll lose access to this workspace.':'They’ll be signed out.'} Everything listed below is removed, and restoring them later won’t bring it back. Their past scores stay. Scores they haven’t sent will need review.</p>
     <Impact impact={review.impact} data={data}/>
-    {stale&&!pending&&<p className="notice">Workspace data changed after this review. Review current access before applying.</p>}
-    {pending&&<p className="notice">{conflict?'The reviewed state changed. Review current access explicitly before creating a new request.':'The result is not yet confirmed. Retry keeps the exact reviewed request.'} Keep this screen open; this request is held only in page memory.</p>}
+    {stale&&!pending&&<p className="notice">The workspace changed. Review current access again first.</p>}
+    {pending&&<p className="notice">{conflict?'Their access changed. Review it again before you make this change.':'We can’t tell yet if the change was saved. It’s safe to try again.'} Keep this page open.</p>}
     {!conflict&&<button className={'btn '+(action==='remove'?'danger':'primary')} disabled={busy||cooldown.seconds>0||!pending&&(!!stale||action!=='remove'&&!chosenRoles.length||action==='roles'&&!changedRoles)}>{busy?'Applying member change…':pending?'Retry member change':'Apply member change'}</button>}
     {(conflict||!pending)&&<button type="button" className="btn" disabled={busy||cooldown.seconds>0} onClick={()=>void reviewMember(review.member.userId,true)}>Review current access</button>}
     {!pending&&<button type="button" className="btn" disabled={busy} onClick={()=>{setReview(null);setError('');}}>Cancel member review</button>}
    </form>}
    {error&&<p className="notice error" role="alert">{error}</p>}
-   {list?.members.map(member=><article className="panel stack" key={member.userId}><div><h3>{member.name}{member.owner?' · Workspace owner':''}</h3><p style={{overflowWrap:'anywhere'}}>{member.email}</p></div><p>{member.active?'Active':'Removed'} · {member.roles.join(', ')}</p>{member.owner?<p className="hint">The current owner cannot be removed or have roles changed here.</p>:<><button className="btn" disabled={busy||pending||!!transferTarget||cooldown.seconds>0} aria-label={'Review access for '+member.email} onClick={()=>void reviewMember(member.userId)}>Review access</button>{member.active&&member.roles.includes('admin')&&<button className="btn" disabled={busy||pending||!!transferTarget||cooldown.seconds>0} aria-label={'Review ownership transfer for '+member.email} onClick={()=>{listing.current?.abort();setLoading(false);setReview(null);setNotice('');setError('');setTransferTarget(member.userId);}}>Review ownership transfer</button>}</>}</article>)}
+   {list?.members.map(member=><article className="panel stack" key={member.userId}><div><h3>{member.name}{member.owner?' · Workspace owner':''}</h3><p style={{overflowWrap:'anywhere'}}>{member.email}</p></div><p>{member.active?'Active':'Removed'} · {member.roles.join(', ')}</p>{member.owner?<p className="hint">The owner can’t be changed or removed here.</p>:<><button className="btn" disabled={busy||pending||!!transferTarget||cooldown.seconds>0} aria-label={'Review access for '+member.email} onClick={()=>void reviewMember(member.userId)}>Review access</button>{member.active&&member.roles.includes('admin')&&<button className="btn" disabled={busy||pending||!!transferTarget||cooldown.seconds>0} aria-label={'Review ownership transfer for '+member.email} onClick={()=>{listing.current?.abort();setLoading(false);setReview(null);setNotice('');setError('');setTransferTarget(member.userId);}}>Review ownership transfer</button>}</>}</article>)}
    {list?.nextCursor&&<button className="btn" disabled={loading||busy||pending||!!transferTarget||cooldown.seconds>0} onClick={()=>void load(list.nextCursor)}>Load more members</button>}
   </>}{cooldown.seconds>0&&<p className="hint">Try again in {cooldown.seconds} seconds.</p>}
  </section>;

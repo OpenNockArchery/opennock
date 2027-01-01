@@ -79,7 +79,7 @@ describe('reviewed hosted membership lifecycle',()=>{
   const f=await fixture();f.seedScopes();const receipt=await changeHostedMember(f.env,f.owner,await f.body('roles',['admin']));expect(receipt.member).toMatchObject({roles:['admin'],active:true,epoch:1});expect(f.sql.prepare('SELECT * FROM session WHERE userId=?').get(f.targetId)).toBeUndefined();expect(f.sql.prepare("SELECT json_extract(body,'$.revoked') revoked FROM aggregates WHERE collection='grants'").get()!.revoked).toBe(1);
  });
  it('protects the last owner, rejects no-op, wrong lifecycle and malformed requests without writes',async()=>{
-  const f=await fixture(),r=await reviewHostedMember(f.env,f.owner,f.owner.id),own={...(await f.body()),userId:f.owner.id,expectedRevision:r.revision,expectedMemberEpoch:r.member.epoch,reviewHash:r.reviewHash},before=f.snapshot();await rejected(changeHostedMember(f.env,f.owner,own),409,'current owner');
+  const f=await fixture(),r=await reviewHostedMember(f.env,f.owner,f.owner.id),own={...(await f.body()),userId:f.owner.id,expectedRevision:r.revision,expectedMemberEpoch:r.member.epoch,reviewHash:r.reviewHash},before=f.snapshot();await rejected(changeHostedMember(f.env,f.owner,own),409,'owner can’t be changed');
   await rejected(changeHostedMember(f.env,f.owner,await f.body('roles',['participant','coach','scorer'])),409,'different roles');await rejected(changeHostedMember(f.env,f.owner,await f.body('restore',['scorer'])),409,'already active');
   for(const patch of [{roles:['scorer']},{reason:''},{actorId:f.owner.id},{expectedMemberEpoch:-1},{reviewHash:'bad'}])await rejected(changeHostedMember(f.env,f.owner,{...(await f.body()),...patch}),400);
   expect(f.snapshot()).toEqual(before);
@@ -114,7 +114,7 @@ describe('reviewed hosted membership lifecycle',()=>{
  });
  it('rejects stale review of changed access and oversized histories without a partial revocation',async()=>{
   const f=await fixture(),command=await f.body();f.seedScopes();const before=f.snapshot();await rejected(changeHostedMember(f.env,f.owner,command),409);expect(f.snapshot()).toEqual(before);
-  const g=await fixture();g.seedScopes();const huge=JSON.parse(String(g.sql.prepare("SELECT body FROM aggregates WHERE collection='people'").get()!.body));huge.fields.huge='x'.repeat(1_800_000);g.sql.prepare("UPDATE aggregates SET body=? WHERE collection='people'").run(JSON.stringify(huge));const oversize=await g.body(),unchanged=g.snapshot();await rejected(changeHostedMember(g.env,g.owner,oversize),409,'size limit');expect(g.snapshot()).toEqual(unchanged);
+  const g=await fixture();g.seedScopes();const huge=JSON.parse(String(g.sql.prepare("SELECT body FROM aggregates WHERE collection='people'").get()!.body));huge.fields.huge='x'.repeat(1_800_000);g.sql.prepare("UPDATE aggregates SET body=? WHERE collection='people'").run(JSON.stringify(huge));const oversize=await g.body(),unchanged=g.snapshot();await rejected(changeHostedMember(g.env,g.owner,oversize),409,'too much access to change at once');expect(g.snapshot()).toEqual(unchanged);
  });
  it('fails closed on storage errors and enforces monotonic epochs and exact inserted session proof',async()=>{
   const f=await fixture(),command=await f.body(),before=f.snapshot();f.control.failRead=true;await rejected(changeHostedMember(f.env,f.owner,command),503);f.control.failRead=false;expect(f.snapshot()).toEqual(before);

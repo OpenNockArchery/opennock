@@ -25,7 +25,7 @@ describe('explicit diagnostic ranges and normalization',()=>{
   });
   it('leaves unequal raw half totals unavailable until mean-per-end normalization is explicitly selected',()=>{
     const p={...preset,ends:3,arrowsPerEnd:2},metrics=defaultAnalysisMetrics(p),scores=records([['8','10'],['7','9'],['6','8']]);
-    const raw=analyzeRound(scores,p,{metrics});expect(raw.halves).toMatchObject({first:{total:18,expectedEnds:1},second:{total:30,expectedEnds:2},difference:null,comparison:'total',unit:'points'});expect(raw.halves.reason).toContain('normalization');
+    const raw=analyzeRound(scores,p,{metrics});expect(raw.halves).toMatchObject({first:{total:18,expectedEnds:1},second:{total:30,expectedEnds:2},difference:null,comparison:'total',unit:'points'});expect(raw.halves.reason).toContain('different lengths');
     const normalized=analyzeRound(scores,p,{metrics:{...metrics,halfComparison:'mean-end'}});
     expect(normalized.halves).toMatchObject({difference:-3,reason:null,comparison:'mean-end',unit:'points per end'});
     const unrounded=analyzeRound(records([['8','9'],['8','8'],['7','8']]),p,{metrics:{...metrics,halfComparison:'mean-end',precision:0}});expect(unrounded.halves.difference).toBe(-1.5);
@@ -57,7 +57,7 @@ describe('explicit diagnostic ranges and normalization',()=>{
   });
   it('does not combine incompatible half setups and can inspect a coherent selected segment',()=>{
     const scores=records(fixture).map(score=>({...score,laneVisitId:score.end<=2?'near':'far'})),laneVisits=[visit('near',1,2,18),visit('far',3,4,20)],metrics=defaultAnalysisMetrics(preset);
-    const mixed=analyzeRound(scores,preset,{metrics,laneVisits});expect(mixed.context.status).toBe('mixed');expect(mixed.halves.difference).toBeNull();expect(mixed.halves.reason).toContain('different shooting');
+    const mixed=analyzeRound(scores,preset,{metrics,laneVisits});expect(mixed.context.status).toBe('mixed');expect(mixed.halves.difference).toBeNull();expect(mixed.halves.reason).toContain('setup changed or is unknown');
     expect(mixed.opening.mean).toBe(24);expect(mixed.closing.mean).toBe(21);expect(mixed.endRange).toBeNull();expect(mixed.endStatistics.includedEnds).toBe(0);
     const selected:AnalysisMetricsV2={...metrics,ranges:{...metrics.ranges,firstHalf:{from:1,to:1},secondHalf:{from:2,to:2},opening:{from:1,to:2}}};
     const coherent=analyzeRound(scores,preset,{metrics:selected,laneVisits});expect(coherent.halves.difference).toBe(2);expect(coherent.opening.mean).toBe(25);expect(coherent.eligible).toBe(false);

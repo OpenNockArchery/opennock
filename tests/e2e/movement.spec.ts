@@ -74,7 +74,7 @@ test('effective group movement, individual setup and late offline records retain
   await page.getByRole('combobox',{name:'Scoring group',exact:true}).selectOption(groupA.id);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await page.locator('.connection').click();
-  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
   await page.getByRole('button',{name:'Close device status'}).click();
   await context.setOffline(true);
   await page.locator('.archer-option').filter({hasText:alex.name}).click();
@@ -159,7 +159,7 @@ test('effective group movement, individual setup and late offline records retain
   await page.getByRole('combobox',{name:'Reviewed shooting context',exact:true}).selectOption(end2Alex.id);
   await page.getByRole('textbox',{name:'Correction reason',exact:true}).fill('Organizer confirmed the end was shot after the move to lane two. Retain the original marks.');
   await page.getByRole('button',{name:'Apply correction',exact:true}).click();
-  await expect(page.getByText('Correction applied with an audit record.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Correction applied.',{exact:true})).toBeVisible();
   state=await snapshot();expect(state.scores.find(score=>score.id===late.id)).toMatchObject({laneVisitId:end2Alex.id,marks:[{symbol:'8'}]});expect(state.scores.find(score=>score.id===late.id)?.contextReview).toBeUndefined();
   // Membership cannot expand an existing keeper grant, even after receiving the movement.
   await page.getByRole('button',{name:'Score',exact:true}).click();

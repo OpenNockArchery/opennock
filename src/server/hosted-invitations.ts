@@ -17,10 +17,10 @@ export interface HostedMemberAdmissionReceipt {version:1;invitationId:string;wor
 const receiptSchema=z.object({version:z.literal(1),invitationId:z.uuid(),workspaceId:z.string(),siteId:z.string(),generation:z.number().int().positive(),userId:z.string().min(1).max(200),issuer:z.string(),subject:z.string(),acceptedAt:z.iso.datetime(),revision:z.number().int().positive()}).strict();
 interface InvitationRow {id:string;token_hash:string;request_hash:string;workspace_id:string;site_id:string;generation:number;email:string;name:string;roles:string;created_by:string;created_at:string;expires_at:string;revoked_at:string|null;accepted_at:string|null;accepted_subject:string|null;accepted_user_id:string|null}
 interface Binding {user_id:string;name:string;email:string;roles:string|null;active:number|null}
-const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Workspace invitations are temporarily unavailable. Retry the same request.');
+const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Invitations aren’t available right now. Try again shortly.');
 const invalid=()=>new HostedEnrollmentError(400,'invalid-request','The invitation request is invalid.');
 const denied=()=>new HostedEnrollmentError(403,'identity-required','This invitation is unavailable for this account.');
-const conflict=(message='This invitation changed. Review its current state before retrying.')=>new HostedEnrollmentError(409,'command-conflict',message);
+const conflict=(message='This invitation changed. Check it before you try again.')=>new HostedEnrollmentError(409,'command-conflict',message);
 async function safe<T>(operation:()=>Promise<T>):Promise<T>{try{return await operation();}catch(error){if(error instanceof HostedEnrollmentError)throw error;throw unavailable();}}
 function parse<T>(schema:z.ZodType<T>,input:unknown):T {const result=schema.safeParse(input);if(!result.success)throw invalid();return result.data;}
 function dto(row:InvitationRow):HostedInvitation {
@@ -56,7 +56,7 @@ export async function createHostedInvitation(env:Env,user:User,input:unknown):Pr
  const statements=[marker(env,state,user.id,mutation,at,`${guard.sql} AND NOT EXISTS(SELECT 1 FROM hosted_invitations WHERE id=? OR token_hash=?) AND NOT EXISTS(SELECT 1 FROM hosted_invitation_commands WHERE command_id=?) AND (SELECT COUNT(*) FROM hosted_invitations)<?`,[...guard.values,value.commandId,tokenHash,value.commandId,HOSTED_INVITATION_LIMIT]),
  env.DB.prepare(`INSERT INTO hosted_invitations(id,token_hash,request_hash,workspace_id,site_id,generation,email,name,roles,created_by,created_at,expires_at,mutation_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${markerGate}`).bind(value.commandId,tokenHash,fingerprint,config.workspaceId,state.site_id,state.generation,value.email,value.name,JSON.stringify(value.roles),user.id,at,expiresAt,mutation,mutation),
  ...auditAndFinish(env,state,mutation,at,user.id,'hosted-invitation-created',{invitationId:value.commandId,email:value.email,name:value.name,roles:value.roles,expiresAt})];
- await batch(env,statements);const saved=await byId(env,value.commandId);if(saved)return verify(saved);throw conflict('The workspace or administrator authority changed, or invitation capacity was reached. Retry after reviewing the workspace.');
+ await batch(env,statements);const saved=await byId(env,value.commandId);if(saved)return verify(saved);throw conflict('The invitation wasn’t created. Your access changed, or the workspace has too many invitations. Refresh and try again.');
 });}
 
 export async function listHostedInvitations(env:Env,user:User,input:{cursor?:string;limit?:number}={}):Promise<{invitations:HostedInvitation[];nextCursor?:string}>{return safe(async()=>{
@@ -72,8 +72,8 @@ export async function revokeHostedInvitation(env:Env,user:User,input:{commandId:
  const verify=(row:{actor_id:string;request_hash:string;receipt:string})=>{if(row.actor_id!==user.id||row.request_hash!==fingerprint)throw conflict();const result=JSON.parse(row.receipt) as HostedInvitation;if(result.generation!==state.generation||result.siteId!==state.site_id)throw conflict();return result;};
  const previous=await read();if(previous)return verify(previous);
  const invitation=await byId(env,value.invitationId);if(!invitation||!scopeMatches(invitation,state,config))throw denied();if(await byId(env,value.commandId))throw conflict();
- if(invitation.accepted_at)throw conflict('This invitation was already accepted. Use membership management to change current permissions.');
- if(invitation.revoked_at)return dto(invitation);if(invitation.expires_at<=now())throw conflict('This invitation has expired. Create a new invitation if access is still intended.');
+ if(invitation.accepted_at)throw conflict('This invitation was already accepted. Change their access under Workspace members.');
+ if(invitation.revoked_at)return dto(invitation);if(invitation.expires_at<=now())throw conflict('This invitation has expired. Create a new one if they still need access.');
  const at=now(),mutation=id(),guard=adminGate(user),receipt={...dto(invitation),status:'revoked' as const};
  const statements=[marker(env,state,user.id,mutation,at,`${guard.sql} AND NOT EXISTS(SELECT 1 FROM hosted_invitation_commands WHERE command_id=?) AND NOT EXISTS(SELECT 1 FROM hosted_invitations WHERE id=?) AND (SELECT COUNT(*) FROM hosted_invitation_commands)<? AND EXISTS(SELECT 1 FROM hosted_invitations WHERE id=? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>MAX(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')))`,[...guard.values,value.commandId,value.commandId,HOSTED_INVITATION_LIMIT*2,value.invitationId,at]),
  env.DB.prepare(`UPDATE hosted_invitations SET revoked_at=COALESCE(revoked_at,?) WHERE id=? AND ${markerGate}`).bind(at,value.invitationId,mutation),
@@ -86,8 +86,8 @@ async function reviewed(env:Env,inputActor:HostedActor,token:string){
  parse(tokenSchema,token);const {config,state}=await context(env),actor=actorFor(config,inputActor),row=await env.DB.prepare('SELECT * FROM hosted_invitations WHERE token_hash=?').bind(await hash(token)).first<InvitationRow>();
  if(!row||!scopeMatches(row,state,config)||row.revoked_at||!row.accepted_at&&row.expires_at<=now()||actor.email!==row.email||row.accepted_subject&&row.accepted_subject!==actor.subject)throw denied();
  const existing=await binding(env,actor);
- if(!row.accepted_at&&existing&&existing.active!==1)throw conflict('Membership restoration requires a separate review of previous permissions. This invitation cannot reactivate them.');
- if(!row.accepted_at&&existing&&JSON.stringify(parse(rolesSchema,JSON.parse(existing.roles??'[]')))!==row.roles)throw conflict('An invitation cannot change an active member’s roles. Ask an administrator to review membership permissions.');
+ if(!row.accepted_at&&existing&&existing.active!==1)throw conflict('Your access was removed, so this invitation won’t work. Ask the workspace owner to restore it.');
+ if(!row.accepted_at&&existing&&JSON.stringify(parse(rolesSchema,JSON.parse(existing.roles??'[]')))!==row.roles)throw conflict('You’re already a member. Ask the workspace owner if you need different access.');
  return {config,state,actor,row,existing};
 }
 export async function reviewHostedInvitation(env:Env,actor:HostedActor,token:string):Promise<{invitation:HostedInvitation;alreadyAccepted:boolean;existingUserId?:string}>{return safe(async()=>{
@@ -110,7 +110,7 @@ export async function acceptHostedInvitation(env:Env,inputActor:HostedActor,toke
   return receipt;
  };
  if(row.accepted_at){const stored=await readReceipt();if(!stored)throw unavailable();return verify(stored);}
- const local=await env.DB.prepare('SELECT id FROM "user" WHERE id=? OR lower(email)=?').bind(reservation.userId,actor.email).all<{id:string}>();if(local.success!==true)throw unavailable();if(!existing&&local.results.length||existing&&local.results.some(value=>value.id!==existing.user_id))throw conflict('An existing local account requires explicit identity review. Email never links accounts.');
+ const local=await env.DB.prepare('SELECT id FROM "user" WHERE id=? OR lower(email)=?').bind(reservation.userId,actor.email).all<{id:string}>();if(local.success!==true)throw unavailable();if(!existing&&local.results.length||existing&&local.results.some(value=>value.id!==existing.user_id))throw conflict('This workspace already has a different account with your email. Ask the workspace owner for help.');
  const prior=await env.DB.prepare("SELECT version,body,deleted FROM aggregates WHERE generation=? AND collection='identities' AND id=?").bind(state.generation,reservation.userId).first<{version:number;body:string;deleted:number}>();
  if(!existing&&prior)throw conflict();
  const at=now(),mutation=id(),roles=JSON.parse(row.roles) as HostedInvitation['roles'],identity={id:reservation.userId,name:existing?.name??actor.name,email:existing?.email??actor.email,roles},version=(prior?.version??0)+1;
@@ -129,5 +129,5 @@ export async function acceptHostedInvitation(env:Env,inputActor:HostedActor,toke
  env.DB.prepare(`UPDATE hosted_invitations SET accepted_at=?,accepted_subject=?,accepted_user_id=? WHERE id=? AND ${markerGate}`).bind(at,actor.subject,reservation.userId,row.id,mutation),
  ...auditAndFinish(env,state,mutation,at,reservation.userId,'hosted-invitation-accepted',{invitationId:row.id,userId:reservation.userId,roles}),
  env.DB.prepare(`INSERT INTO hosted_member_admissions(invitation_id,issuer,subject,workspace_id,site_id,generation,user_id,mutation_id,receipt,accepted_at) SELECT ?,?,?,?,?,?,?,?,json_set(?,'$.revision',(SELECT revision FROM site WHERE id=1)),? WHERE ${markerGate}`).bind(row.id,actor.issuer,actor.subject,config.workspaceId,state.site_id,state.generation,reservation.userId,mutation,JSON.stringify({version:1,invitationId:row.id,workspaceId:config.workspaceId,siteId:state.site_id,generation:state.generation,userId:reservation.userId,issuer:actor.issuer,subject:actor.subject,acceptedAt:at}),at,mutation));
- await batch(env,statements);const stored=await readReceipt();if(stored)return verify(stored);throw conflict('The invitation, workspace, or administrator authority changed. Review the invitation before retrying.');
+ await batch(env,statements);const stored=await readReceipt();if(stored)return verify(stored);throw conflict('This invitation changed. Check it before you try again.');
 });}

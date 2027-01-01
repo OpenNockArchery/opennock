@@ -9,11 +9,11 @@ export const HOSTED_SUBJECT_MEMBERSHIP_LIMIT=1_000;
 export interface HostedMembership {issuer:string;subject:string;workspaceId:string;siteId:string;origin:string;userId:string}
 const key=z.string().min(1).max(200);
 const requestSchema=z.object({workspaceId:key,existingUserId:key.optional()}).strict();
-const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Workspace membership is temporarily unavailable. Retry the original invitation.');
-const conflict=()=>new HostedEnrollmentError(409,'command-conflict','This workspace account binding changed. Review the original invitation result.');
-const denied=()=>new HostedEnrollmentError(403,'identity-required','A verified hosted account is required.');
+const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Invitations aren’t available right now. Try again shortly.');
+const conflict=()=>new HostedEnrollmentError(409,'command-conflict','Your membership changed. Open the invitation link again to check it.');
+const denied=()=>new HostedEnrollmentError(403,'identity-required','Confirm your email address, then sign in again.');
 const invalid=()=>new HostedEnrollmentError(400,'invalid-request','The workspace membership request is invalid.');
-const capacity=()=>new HostedEnrollmentError(503,'capacity','Workspace membership cannot be reserved right now. Retry the original invitation later.');
+const capacity=()=>new HostedEnrollmentError(503,'capacity','You can’t be added right now. Try the invitation again later.');
 function origin(value:unknown,local:boolean):value is string{
  if(typeof value!=='string')return false;
  try{const url=new URL(value);return url.origin===value&&!url.username&&!url.password&&(url.protocol==='https:'||local&&url.protocol==='http:');}catch{return false;}

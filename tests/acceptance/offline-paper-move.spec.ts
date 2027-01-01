@@ -21,7 +21,7 @@ test('an offline paper edit never follows a moved card or overwrites the next or
   const account=await assignTranscriber(f,origin,page,!!hasTouch);
   const box=(name:string)=>page.getByRole('combobox',{name,exact:true});
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
-  const scan=box('Original paper evidence');
+  const scan=box('Original scorecard');
   const arrow=(n:number)=>box('Value for paper arrow entered position '+n);
   const saved=page.getByRole('region',{name:'Saved work review'});
   const showSaved=async()=>{

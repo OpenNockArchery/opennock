@@ -321,7 +321,7 @@ test('an entry accepted without a division gets one before or after scoring, and
    await press(button(page,'Refresh'));
    await expect(official).not.toContainText('review before publication');
    await press(publish);
-   await expect(official.getByText('Official round snapshot published.',{exact:true})).toBeVisible();
+   await expect(official.getByText('Results published.',{exact:true})).toBeVisible();
    await expect(publish).toBeDisabled();
 
    // 6. Each result is ranked once in its division, with the same total as before.

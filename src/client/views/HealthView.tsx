@@ -39,7 +39,7 @@ function HealthPanel({data,refresh,notice,onNotice,onLateScores}:HealthProps&Not
   try{
    const health=await api<HealthResponse>('/api/health',{signal});
    if(signal.aborted)return;
-   if(health.status!=='limited'&&health.generation!==generation)throw Error('The workspace changed. Reload to continue.');
+   if(health.status!=='limited'&&health.generation!==generation)throw Error('This club changed. Reload to continue.');
    setReport({revision,health});setCanExport(health.status!=='limited');
   }catch(error){
    if(!signal.aborted)setReport({revision,error:error instanceof Error?error.message:'Could not load system health.'});
@@ -83,7 +83,7 @@ function HealthDetails({health,revision,onLateScores}:{health:Health;revision:nu
    {health.alerts.length?health.alerts.map(a=><p role="status" className={a.severity==='error'?'error':'notice'} key={a.code}>{a.message}</p>):<p className="notice">No alerts.</p>}
    {onLateScores&&health.waitingScores.length>0&&<div className="row" role="group" aria-label="Unaccepted scores by event">{health.waitingScores.map(row=>
     <button className="btn" key={row.eventId} onClick={()=>onLateScores(row.eventId)}>Review {row.name} · {row.count}</button>)}</div>}
-   <p className="muted">Before publishing, check that every scoring device has synced.</p>
+   <p className="muted">Before publishing, check that every scoring device has sent its scores.</p>
   </section>
   <details className="panel">
    <summary>Technical details</summary>

@@ -16,7 +16,7 @@ export class EvidenceUploadConflict extends HTTPException{
 }
 export class EvidenceUploadBusy extends HTTPException{
  readonly reason='evidence-upload';
- constructor(){super(503,{message:'The original upload is still being confirmed. Keep it saved and retry the same command.'});}
+ constructor(){super(503,{message:'This upload isn’t confirmed yet. Keep it saved and try again.'});}
 }
 export class EvidenceUploadUnavailable extends EvidenceUploadBusy{}
 

@@ -42,7 +42,7 @@ export interface PreparationDraft extends EventDraftBase {kind:PreparationKind;i
 export interface PreparationCommand {commandId:string;eventId:string;expectedGeneration:number;kind:PreparationKind;input:PreparationInput}
 export type PreparationResult={round:PreparedRound}|{grant:PreparedGrant}|{group:PreparedGroup;entries:PreparedEntry[]}|{entry:PreparedEntry;groups:PreparedGroup[]};
 export interface PreparationReceipt extends EventScope {revision:number;eventId:string;commandId:string;kind:PreparationKind;submitted:PreparationCommand;result:PreparationResult}
-const failure=()=>new Error('The change couldn’t be verified. Your draft is saved.');
+const failure=()=>new Error('Couldn’t confirm this. Your changes are kept on this device. Try again.');
 function parse<T>(schema:z.ZodType<T>,input:unknown):T {const result=schema.safeParse(input);if(!result.success)throw failure();return result.data;}
 const unique=(rows:{id:string}[])=>new Set(rows.map(row=>row.id)).size===rows.length;
 export const preparationPath=(eventId:string)=>'/event-management/'+encodeURIComponent(eventId)+'/operations/preparation';
@@ -150,7 +150,7 @@ export function canSubmitPreparation(data:Preparation,draft:PreparationDraft):bo
  return true;
 }
 export async function reviewPreparationDraft(draft:PreparationDraft,scope:EventScope,eventId:string,read:()=>Promise<unknown>):Promise<{value:PreparationDraft;description:string;current:Preparation}>{
- if(draft.submitted&&!draft.rejection)throw new Error('The original result is uncertain. Retry the exact saved command before starting another change.');
+ if(draft.submitted&&!draft.rejection)throw new Error('We can’t tell if your last change was saved. Retry it to check.');
  const current=checkedPreparation(await read(),scope,eventId),record=preparationRecord(current,draft.kind,draft.id);
  if(!canPrepare(current,draft.kind,draft.id))throw new Error('You can’t make this change now. Your draft is saved.');
  if(draft.expectedVersion>0&&!record||record&&record.version<draft.expectedVersion)throw failure();

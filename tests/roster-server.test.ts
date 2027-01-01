@@ -65,7 +65,7 @@ describe('roster server preview and atomic receipt',()=>{
     const input={source:'club-roster',rows:[row('0007','Imported change')]},preview=await previewRoster(f.env,f.user,input);
     const state=await site(f.db),stored=await get<Person>(f.db,state.generation,'people',before.id);
     expect(await commit(f.db,state,f.user,[{collection:'people',id:before.id,before:stored,body:{...before,name:'Concurrent edit'}}])).toBe(true);
-    await expect(commitRoster(f.env,f.user,{...input,approval:preview.approval})).rejects.toThrow(/changed after review/);
+    await expect(commitRoster(f.env,f.user,{...input,approval:preview.approval})).rejects.toThrow(/changed after your review/);
     expect((await get<Person>(f.db,state.generation,'people',before.id))?.body.name).toBe('Concurrent edit');
     await expect(commitRoster(f.env,f.user,{source:'club-roster',rows:[row('0008')],approval:preview.approval})).rejects.toThrow(/different input/);
     await expect(previewRoster(f.env,{...f.user,roles:['scorer']},input)).rejects.toThrow(/Administrator/);

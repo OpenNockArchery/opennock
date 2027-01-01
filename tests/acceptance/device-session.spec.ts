@@ -108,7 +108,7 @@ test('an offline restart needs the password and a revoked session locks on recon
  await email.fill(owner.email);await password.fill(owner.password);
  await submitOnlineAuthentication(page,'Sign in',false,!!info.project.use.hasTouch);
  await activate(page.locator('.connection'),info.project.use.hasTouch);
- await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+ await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
  await activate(page.getByRole('button',{name:'Close device status'}),info.project.use.hasTouch);
  await context.setOffline(true);
  await reloadOffline(page);

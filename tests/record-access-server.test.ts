@@ -55,7 +55,7 @@ describe('saved score work',()=>{
   await f.boot(f.keeper);
   const upload=(expected:string)=>Promise.resolve(app.request('/api/operations',{method:'POST',
    headers:{Origin:f.env.APP_ORIGIN!,'Content-Type':'application/json','X-OpenNock-User':expected},body:JSON.stringify({operations})},f.env));
-  await refused(f,upload(f.admin.id),401,'online account changed');
+  await refused(f,upload(f.admin.id),401,'signed in with a different account');
   const reply=await upload(f.keeper.id);
   expect(reply.status).toBe(200);
   expect(await reply.json()).toMatchObject({receipts:operations.map(op=>({operationId:op.id,status:'received'}))});
@@ -84,13 +84,13 @@ describe('a starting lane',()=>{
  it('is set through the group for a grouped entry',async()=>{
   const f=await lanes();
   await f.post(f.admin,'admin/groups',{item:{id:'group-a',eventId,name:'A',laneId:null,entryIds:[home.id]},expectedAssignments:[{entryId:home.id,groupId:null,laneId:null}]});
-  await refused(f,f.move(home.id),409,'inherits its starting lane');
+  await refused(f,f.move(home.id),409,'lane comes from their group');
   expect((await f.move(recurve.id)).status).toBe(200);
  });
 
  it('stays put once scoring is assigned, and after scores arrive',async()=>{
   const f=await lanes(),grant=await f.assign();
-  await refused(f,f.move(recurve.id),409,'Scoring access is already prepared');
+  await refused(f,f.move(recurve.id),409,'Scoring is already set up');
   await f.deliver(await f.operations(grant,[recurve]));
   await refused(f,f.move(recurve.id),409,'Scoring has started');
  });

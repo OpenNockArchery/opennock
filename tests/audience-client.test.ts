@@ -237,7 +237,7 @@ it('retains application error and incomplete-response handling for conditional r
  const fetch=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({error:'Sharing revoked',requestId:'request-a'}),{status:403,headers:{'Content-Type':'application/json'}})).mockResolvedValueOnce(new Response('{',{status:200,headers:{'Content-Type':'application/json','X-Request-ID':'request-b'}})).mockResolvedValueOnce(new Response('<html>Sign in</html>',{status:200,headers:{'Content-Type':'text/html'}}));vi.stubGlobal('fetch',fetch);const signal=new AbortController().signal;
  await expect(loadAudience('/api/public/token',signal,'"retained"')).rejects.toMatchObject({message:'Sharing revoked',status:403,requestId:'request-a'});
  await expect(loadAudience('/api/public/token',signal,'"retained"')).rejects.toMatchObject({status:502,requestId:'request-b'});
- await expect(loadAudience('/api/public/token',signal,null)).rejects.toMatchObject({message:expect.stringContaining('did not return an application response')});
+ await expect(loadAudience('/api/public/token',signal,null)).rejects.toMatchObject({message:expect.stringContaining('Couldn’t reach Open Nock')});
 });
 it('freezes every division page through rank changes, removes denied rows immediately, and admits new rows next cycle',()=>{
  const rows=[...Array.from({length:5},(_,i)=>({key:'junior-'+i,divisionKey:'Junior'})),...Array.from({length:3},(_,i)=>({key:'senior-'+i,divisionKey:'Senior'})),{key:'unknown',divisionKey:null}];

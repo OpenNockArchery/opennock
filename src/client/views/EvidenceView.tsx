@@ -83,12 +83,12 @@ function PhotoEvidenceCard({item,data,refresh}:ViewProps&{item:Evidence}){
  const retention=item.retention??photoRetention(item,data),round=findRound(data,item),maxEnd=round?roundPreset(data,round)?.ends??1000:1000;
  const visitById=(id:string)=>data.laneVisits.find(v=>v.id===id&&v.eventId===item.eventId&&roundIdOf(v)===roundIdOf(item));
  function caption(){
-  if(!context)return 'Needs photo context';
+  if(!context)return 'Archer and end not recorded';
   if(context.kind==='end')return photoEntryName(data.entries,item.eventId,context.entryId)+' · End '+context.end;
   if(context.kind==='visit'){
    const visit=visitById(context.visitId),bounds=visit&&photoVisitBounds(data,visit,maxEnd);
    return visit&&bounds?[photoEntryName(data.entries,item.eventId,visit.entryId,visit),shootingPlace(data,visit),
-    bounds[0]===bounds[1]?'End '+bounds[0]:'Ends '+bounds[0]+'–'+bounds[1]].join(' · '):'Needs photo context';
+    bounds[0]===bounds[1]?'End '+bounds[0]:'Ends '+bounds[0]+'–'+bounds[1]].join(' · '):'Archer and end not recorded';
   }
   const place=context.kind==='group'?data.groups.find(g=>g.eventId===item.eventId&&g.id===context.groupId)?.name??'Group':
    data.lanes.find(l=>l.id===context.laneId)?.name??'Target';

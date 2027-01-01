@@ -73,7 +73,7 @@ export async function startPublicationReview(env:Env,user:User,eventId:string,in
  const cleanup=env.DB.prepare("DELETE FROM publication_reviews WHERE id IN (SELECT id FROM publication_reviews WHERE status!='published' AND expires_at<=? ORDER BY expires_at LIMIT 8)").bind(at);
  const replace=env.DB.prepare(`DELETE FROM publication_reviews WHERE site_id=? AND generation=? AND actor_id=? AND event_id=? AND round_id=? AND status!='published' AND ${guard.sql}`).bind(ctx.state.site_id,ctx.state.generation,user.id,eventId,request.roundId,...guard.values);
  const insert=env.DB.prepare(`INSERT INTO publication_reviews(id,site_id,generation,actor_id,event_id,round_id,source_revision,input_version,request_hash,body,status,created_at,expires_at) SELECT ?,?,?,?,?,?,?,?,?,?,'building',?,? WHERE ${guard.sql} AND (SELECT COUNT(*) FROM publication_reviews WHERE status!='published')<32 AND (SELECT COUNT(*) FROM publication_reviews WHERE actor_id=? AND status!='published')<8 AND COALESCE((SELECT SUM(part_bytes) FROM publication_reviews WHERE status!='published'),0)<?`).bind(request.reviewId,ctx.state.site_id,ctx.state.generation,user.id,eventId,request.roundId,ctx.state.revision,inputVersion,requestHash,encoded,at,expiry,...guard.values,user.id,WORKSPACE_BYTES);
- try{await env.DB.batch([cleanup,replace,insert]);}catch{fail('The review could not be confirmed. Retry the same review request.',503);}
+ try{await env.DB.batch([cleanup,replace,insert]);}catch{fail('We couldn’t confirm the review. Try again.',503);}
  const current=await context(env,user,eventId,request.expectedGeneration);return view(env,current,await jobFor(env,current,request.reviewId));
 }
 export async function readPublicationReview(env:Env,user:User,eventId:string,reviewId:string){const ctx=await context(env,user,eventId);return view(env,ctx,await jobFor(env,ctx,reviewId));}
@@ -83,13 +83,13 @@ async function entryPage(env:Env,ctx:EventAccessContext,after:string){
  return (await env.DB.prepare("SELECT id FROM aggregates WHERE generation=? AND collection='entries' AND event_id=? AND deleted=0 AND id>? ORDER BY id LIMIT ?").bind(ctx.state.generation,ctx.event.id,after,PAGE+1).all<{id:string}>()).results.map(row=>row.id);
 }
 async function entryData(env:Env,ctx:EventAccessContext,frozen:Frozen,entryId:string,currentGrants:Grant[],privacyOnly=false){
- const entry=(await bounded<Entry>(env,ctx,'entries','AND id=? AND event_id=?',[entryId,ctx.event.id],1))[0]?.body;if(!entry)fail('Publication inputs changed. Start a new review.');
+ const entry=(await bounded<Entry>(env,ctx,'entries','AND id=? AND event_id=?',[entryId,ctx.event.id],1))[0]?.body;if(!entry)fail('Something changed. Start a new review.');
  const applies=currentGrants.some(grant=>activeGrant(grant)&&grantAllows(grant,'score')&&grant.entryIds.includes(entryId));
  if(privacyOnly&&!applies)return null;
  const where="AND event_id=? AND COALESCE(json_extract(body,'$.roundId'),event_id)=? AND entry_id=?",values=[ctx.event.id,frozen.round.id,entryId];
  const scores=(await bounded<ScoreEnd>(env,ctx,'scores',where,values)).map(row=>row.body);
  const data:Bootstrap={siteId:ctx.state.site_id,generation:ctx.state.generation,revision:ctx.state.revision,user:ctx.user,events:[ctx.event.body],rounds:[frozen.round],presets:[frozen.preset],entries:[entry],grants:currentGrants,scores,laneVisits:[],people:[],cohorts:[],groups:[],lanes:[],notes:[],goals:[],evidence:[]};
- if(!canReviewPublication(ctx.user,data,frozen.round,true))fail('Publication review is withheld until your independent records are complete and received.',403);
+ if(!canReviewPublication(ctx.user,data,frozen.round,true))fail('Finish your own scoring before you review results.',403);
  if(privacyOnly)return null;
  const laneVisits=(await bounded<LaneVisit>(env,ctx,'laneVisits',where,values)).map(row=>row.body),classificationAssignments=(await bounded<ClassificationAssignment>(env,ctx,'classificationAssignments',where,values)).map(row=>row.body);
  const result=standings([entry],scores,frozen.preset,roundPolicy(frozen.round),frozen.round.id,laneVisits,{round:frozen.round,assignments:classificationAssignments,schemes:frozen.schemes})[0];
@@ -130,12 +130,12 @@ export async function advancePublicationReview(env:Env,user:User,eventId:string,
  const condition=`${guard.sql} AND EXISTS(SELECT 1 FROM publication_reviews WHERE id=? AND status='building' AND after_id=? AND part_count=?) AND COALESCE((SELECT SUM(part_bytes) FROM publication_reviews WHERE status!='published'),0)+?<=?`,values=[...guard.values,job.id,job.after_id,job.part_count,addedBytes,WORKSPACE_BYTES];
  const statements=parts.map(part=>env.DB.prepare(`INSERT INTO publication_review_parts(review_id,entry_id,id,hash,body,summary) SELECT ?,?,?,?,?,? WHERE ${condition}`).bind(job.id,part.part.entryId,part.part.id,part.hash,part.body,JSON.stringify(part.summary),...values));
  statements.push(env.DB.prepare(`UPDATE publication_reviews SET after_id=?,part_count=part_count+?,part_bytes=part_bytes+? WHERE id=? AND ${condition}`).bind(next,parts.length,addedBytes,job.id,...values));
- try{await env.DB.batch(statements);}catch{fail('The review page could not be confirmed. Resume the same review.',503);}
+ try{await env.DB.batch(statements);}catch{fail('Couldn’t finish checking. Resume the review.',503);}
  const latest=await context(env,user,eventId,request.expectedGeneration),stored=await jobFor(env,latest,job.id);
  if(stored.after_id!==next||stored.part_count!==job.part_count+parts.length)return view(env,latest,stored);
  if(complete){
   const rows=await stagedSummaries(env,job.id),summaries=rankPublicationSummaries(rows.map(row=>row.summary),{round:frozen.round,assignments:[],schemes:frozen.schemes}),accepted=summaries.filter(row=>row.entry.status==='accepted').length,unresolved=summaries.filter(row=>row.entry.status==='accepted'&&(row.status!=='valid'||row.contextStatus!=='known'||!row.entry.division||(frozen.round.classificationPolicy&&row.classificationStatus!=='eligible'))).length;
-  const reason=frozen.round.legacyCaptureAmbiguous?'The original rule history requires reconciliation.':!accepted?'There are no accepted entries in this round.':unresolved?'Accepted entries still need complete, agreed records and a known captured setup and division.':null;
+  const reason=frozen.round.legacyCaptureAmbiguous?'This round’s original scoring rules are unclear. An official needs to review them.':!accepted?'There are no accepted entries in this round.':unresolved?'Some entries still need complete, agreed scores, a setup or a division.':null;
   const digest=await hash(canonicalPublicationJSON({snapshotId:frozen.snapshotId,sourceRevision:job.source_revision,parts:rows.map(({id,entryId,hash})=>({id,entryId,hash}))})),preview:Preview={ready:reason===null,accepted,unresolved,reason,sourceRevision:job.source_revision,roundVersion:frozen.roundVersion,digest},final=fence(latest,job.input_version,frozen);
   await env.DB.batch([env.DB.prepare(`UPDATE publication_reviews SET status='ready',preview=?,proof_version=? WHERE id=? AND status='building' AND after_id=? AND part_count=? AND ${final.sql}`).bind(JSON.stringify(preview),job.input_version,job.id,next,rows.length,...final.values)]);
  }
@@ -144,15 +144,15 @@ export async function advancePublicationReview(env:Env,user:User,eventId:string,
 export async function publishReviewedRound(env:Env,user:User,eventId:string,input:unknown){
  const command=parse(z.object({commandId:z.uuid(),eventId:z.string(),expectedGeneration:z.number().int().positive(),kind:z.literal('publish-reviewed'),input:reviewedPublicationInputSchema}).strict(),input),fields=command.input,ctx=await context(env,user,eventId,command.expectedGeneration);if(command.eventId!==eventId)fail('This command belongs to another event.',403);
  const job=await jobFor(env,ctx,fields.reviewId),current=await view(env,ctx,job);
- if(current.status==='checking-access')fail('Resume the current access review before retrying this exact publication command.',503);
- if(current.status==='stale'||current.status==='building')fail('Complete a current publication review before publishing.');
+ if(current.status==='checking-access')fail('Resume the review before publishing.',503);
+ if(current.status==='stale'||current.status==='building')fail('Finish the review before publishing.');
  const preview=current.preview!,frozen=JSON.parse(job.body) as Frozen;
  if(fields.roundId!==job.round_id||fields.expectedVersion!==frozen.roundVersion||fields.sourceRevision!==job.source_revision||fields.digest!==preview.digest)fail('This command does not match the completed publication review.');
  const replay=await replayEventCommand(env,ctx,command);if(replay)return replay;
  if(job.status==='published')fail('This review already published under another command.');
  if(!preview.ready)fail(preview.reason??'This round is not ready for publication.');
  const rows=await stagedSummaries(env,job.id);if(rows.length!==job.part_count)fail('Publication evidence is incomplete.');
- const digest=await hash(canonicalPublicationJSON({snapshotId:frozen.snapshotId,sourceRevision:job.source_revision,parts:rows.map(({id,entryId,hash})=>({id,entryId,hash}))}));if(digest!==fields.digest)fail('Publication evidence changed. Start a new review.');
+ const digest=await hash(canonicalPublicationJSON({snapshotId:frozen.snapshotId,sourceRevision:job.source_revision,parts:rows.map(({id,entryId,hash})=>({id,entryId,hash}))}));if(digest!==fields.digest)fail('Something changed. Start a new review.');
  const loaded=await loadRound(env.DB,ctx.state,{eventId,roundId:job.round_id});if(!loaded)fail('This round is unavailable.');
  const at=now(),publication={at,actorId:user.id,revision:job.source_revision,snapshotId:frozen.snapshotId},round:Round={...frozen.round,status:'closed',sealedAt:frozen.round.sealedAt??at,publication},event:Event={...ctx.event.body,status:'review'};
  const rounds=await bounded<Round>(env,ctx,'rounds','AND event_id=?',[eventId],200);

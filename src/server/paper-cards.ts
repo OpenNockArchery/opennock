@@ -99,7 +99,7 @@ async function authorize(env:Env,state:Site,user:User,card:PaperCard,parts:Paper
   if(exactSourceVersion&&source.version!==part.originalVersion)deny('The paper source changed. Reload it before saving.');
   if(fileSharingPaused(privacy,evidence,adminView?user.id:undefined))deny('A paper source is unavailable.',403);
   const subject=unrestricted?undefined:privacy.get(evidence.hash);
-  if(!adminView&&(subject===null||subject!==undefined&&subject!==card.entryId||!canSeeEvidence(user,evidence,data)||!canReviewEvidence(user,evidence,data)))deny('Current access to every original page is required.',403);
+  if(!adminView&&(subject===null||subject!==undefined&&subject!==card.entryId||!canSeeEvidence(user,evidence,data)||!canReviewEvidence(user,evidence,data)))deny('You need access to every page of this card.',403);
   if(checkBinding&&(!['pending','bound','split'].includes(page.status)||evidence.entryId!==null&&evidence.entryId!==card.entryId||evidence.slot!==null&&evidence.slot!==card.slot||page.entryId!==undefined&&page.entryId!==card.entryId))deny('The paper page belongs to a different record.');
  }
  // The site fence catches edited grants; time can advance without a mutation.
@@ -164,13 +164,13 @@ async function paperCardCursorKey(env:Env):Promise<Uint8Array>{
  return new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${PAPER_CARD_CURSOR_ISSUER}\0${secret}`)));
 }
 async function decodePaperCardCursor(key:Uint8Array,token:string,user:User,state:Site,filter:Omit<PaperCardListFilter,'cursor'>):Promise<string>{
- if(typeof token!=='string'||!token||token.length>4096)deny('The paper-card cursor is invalid. Restart the list.',400);
+ if(typeof token!=='string'||!token||token.length>4096)deny('This list is out of date. Reload it.',400);
  try{
   const {payload}=await jwtDecrypt(token,key,{issuer:PAPER_CARD_CURSOR_ISSUER,audience:PAPER_CARD_CURSOR_AUDIENCE,requiredClaims:['exp'],keyManagementAlgorithms:['dir'],contentEncryptionAlgorithms:['A256GCM']});
   const sourceId=filter.sourceId??null;
-  if(payload.sub!==user.id||payload.siteId!==state.site_id||payload.generation!==state.generation||payload.eventId!==filter.eventId||payload.roundId!==filter.roundId||payload.sourceId!==sourceId||typeof payload.lastId!=='string'||!payload.lastId||payload.lastId.length>200)deny('The paper-card cursor does not match this list. Restart the list.',400);
+  if(payload.sub!==user.id||payload.siteId!==state.site_id||payload.generation!==state.generation||payload.eventId!==filter.eventId||payload.roundId!==filter.roundId||payload.sourceId!==sourceId||typeof payload.lastId!=='string'||!payload.lastId||payload.lastId.length>200)deny('This list is out of date. Reload it.',400);
   return payload.lastId;
- }catch(error){if(error instanceof HTTPException)throw error;deny('The paper-card cursor is invalid or expired. Restart the list.',400);}
+ }catch(error){if(error instanceof HTTPException)throw error;deny('This list is out of date. Reload it.',400);}
 }
 async function encodePaperCardCursor(key:Uint8Array,user:User,state:Site,filter:Omit<PaperCardListFilter,'cursor'>,lastId:string):Promise<string>{
  return new EncryptJWT({siteId:state.site_id,generation:state.generation,eventId:filter.eventId,roundId:filter.roundId,sourceId:filter.sourceId??null,lastId})
@@ -187,7 +187,7 @@ async function roundListAuthority(env:Env,state:Site,user:User,eventId:string,ro
  const at=Date.now(),active=scope.filter(grant=>grant.userId===user.id&&activeGrant(grant,at)),scoring=scope.filter(grant=>scoringParticipant(grant,user,at));
  if(hasRole(user,'admin')&&!scoring.length)return {scope,active,eligible:undefined};
  const eligible=active.filter(grant=>scoring.length?grantAllows(grant,'score'):grantAllows(grant,'score')||grantAllows(grant,'correct'));
- if(!eligible.length)deny('Current access to this paper round is required.',403);
+ if(!eligible.length)deny('You don’t have access to this round’s paper cards.',403);
  return {scope,active,eligible:eligible.map(grant=>{
   const allowed=scopedPaperAssignment(grant,scope,at);
   // Only partially restricted assignments need an entry list in the query.

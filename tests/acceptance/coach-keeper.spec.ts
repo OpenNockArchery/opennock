@@ -184,7 +184,7 @@ for(const ends of [1,3])test('coach scoring record A sees only the current recei
    const original=await received(page.request);
    expect(original.map(score=>score.slot).sort()).toEqual(['A','B']);
    await press(page.locator('.connection'));
-   await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+   await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
    await press(button('Close device status'));
    await coaching();
    await pair();
@@ -195,7 +195,7 @@ for(const ends of [1,3])test('coach scoring record A sees only the current recei
     await press(button('Remove arrow'));
     await expect(saved(page)).toContainText('2 of 3 arrows · Saved on this device');
     await nav('Results');
-    await expect(page.getByText('Sync your changes to see results.',{exact:true})).toBeVisible();
+    await expect(page.getByText('Send your scores to see results.',{exact:true})).toBeVisible();
     await expect(page.locator('.result-standings')).toHaveCount(0);
     await hidden();
     await signIn(page,a,true);

@@ -31,7 +31,7 @@ export function MyShooting({choice,choose,local,cards,profiles,ready,failed,more
    </select></Field>}
    {!rows.length?<div className="panel stack">
      <h2>{more?'No matching cards on this page':'No saved cards yet'}</h2>
-     <p>{subject?'Choose this archer when you keep a scorecard or use a link code.':'Choose Me in Quick practice. Finish the practice to keep your own card here, even when you score friends too.'}</p>
+     <p>{subject?'Choose this archer when you keep a scorecard or use a link code.':'In Quick practice, choose Me. Your card appears here after you finish.'}</p>
     </div>:<>
     <dl className="private-totals">
      <div><dt>Scorecards</dt><dd>{rows.length}</dd></div>
@@ -40,7 +40,7 @@ export function MyShooting({choice,choose,local,cards,profiles,ready,failed,more
     </dl>
     <div className="panel stack shooting-history">
      <h2>Practice history</h2>
-     <p className="muted">Newest first. Bars show points per recorded arrow out of 10. Misses count as zero.</p>
+     <p className="muted">Bars show average points per arrow, out of 10.</p>
      <div className="private-history">
       {rows.map(({receipt,points,count,planned,average,label})=>
        <button key={receipt.id} className="private-entry" onClick={()=>open(receipt)}>

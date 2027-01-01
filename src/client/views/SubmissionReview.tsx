@@ -68,10 +68,10 @@ export function SubmissionReview(props:Props){
  // Keep an open decision on screen even if the list moves on underneath it.
  const items=view?.items??[],shown=open&&!items.some(item=>item.id===open.item.id)?[open.item,...items]:items;
  return <section className="stack late-scores" aria-label="Unaccepted scores">
-  <div className="section-header"><p className="muted">These scores arrived but couldn’t be used, for example because the round was closed or the scorer’s assignment had ended. Accept each one or dismiss it.</p><button type="button" className="btn" disabled={loading||cooldown.seconds>0} onClick={()=>void load()}>Refresh unaccepted scores</button></div>
+  <div className="section-header"><p className="muted">These scores arrived but couldn’t be used. Accept or dismiss each one.</p><button type="button" className="btn" disabled={loading||cooldown.seconds>0} onClick={()=>void load()}>Refresh unaccepted scores</button></div>
   {loading&&!view&&<p role="status">Loading unaccepted scores…</p>}
   {error&&<p className="notice error" role="alert">{error}</p>}{notice&&<p className="notice" role="status">{notice}</p>}
-  {view?.scoring&&<p className="notice">You’re scoring in this event. Scores for your own archers aren’t listed here. Another official can review them, or you can when your scoring ends.</p>}
+  {view?.scoring&&<p className="notice">Scores for archers you’re scoring aren’t listed. Another official can review them, or you can when your scoring ends.</p>}
   {view&&!shown.length&&<p>No unaccepted scores.</p>}
   {shown.map(item=>{
    const active=open?.item.id===item.id?open.outcome:undefined;

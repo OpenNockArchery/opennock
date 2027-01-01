@@ -22,16 +22,16 @@ export function startingLaneRoutes(app:Hono<AppEnv>){
     const entry=before.body,event=data.events.find(e=>e.id===entry.eventId);
     if(!event)deny('Event not found.',404);
     const grants=actionGrants(user,entry,data.grants,'assign-lane').filter(grant=>!grant.roundId||grant.roundId===entry.eventId);
-    if(!user.roles.includes('admin')&&!grants.length)deny('An explicit lane assignment is required.',403);
+    if(!user.roles.includes('admin')&&!grants.length)deny('You don’t have permission to assign this lane.',403);
     if(before.version!==values.expectedVersion){
       const earlier=await earlierSave<Entry>(c.env.DB,state,user,'starting-lane-assigned',{collection:'entries',id:entry.id,expectedVersion:values.expectedVersion},(saved,reason)=>saved.laneId===values.laneId&&reason===values.reason);
       if(earlier)return c.json({entry:earlier});
     }
-    if(entry.groupId)deny('This entry inherits its starting lane. Manage its group instead.',409);
+    if(entry.groupId)deny('This archer’s lane comes from their group. Change the group instead.',409);
     if(before.version!==values.expectedVersion)deny('Entry changed. Refresh before assigning a lane.',409);
     if(['closed','published'].includes(event.status))deny('This event is locked.',409);
-    if(data.scores.some(s=>s.entryId===entry.id))deny('Scoring has started. This action changes starting lanes only; later movement needs an explicit lane visit.',409);
-    if(data.grants.some(g=>g.eventId===entry.eventId&&g.entryIds.includes(entry.id)&&(grantAllows(g,'score')||grantAllows(g,'correct'))))deny('Scoring access is already prepared. Its lane context is fixed; later movement needs an explicit round visit.',409);
+    if(data.scores.some(s=>s.entryId===entry.id))deny('Scoring has started. Use Groups & lanes to move this archer.',409);
+    if(data.grants.some(g=>g.eventId===entry.eventId&&g.entryIds.includes(entry.id)&&(grantAllows(g,'score')||grantAllows(g,'correct'))))deny('Scoring is already set up for this archer. Use Groups & lanes to move them.',409);
     const lane=data.lanes.find(l=>l.id===values.laneId);if(values.laneId&&!lane)deny('Lane not found.',404);
     if(entry.laneId===values.laneId)return c.json({entry:versioned(before)});
     const updated:Entry={...entry,laneId:values.laneId},changes:Change[]=[{collection:'entries',id:entry.id,before,body:updated}];

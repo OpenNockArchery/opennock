@@ -10,7 +10,7 @@ import './scoring.css';
 class ErrorBoundary extends React.Component<{children:React.ReactNode},{error:string}> {
   state={error:''};
   static getDerivedStateFromError(error:Error){return {error:error.message};}
-  render(){return this.state.error?<main className="loading"><h1>Open Nock needs to reopen</h1><p>Saved device records are retained. Reload to unlock them again.</p><button className="btn primary" onClick={()=>location.reload()}>Reload workspace</button></main>:this.props.children;}
+  render(){return this.state.error?<main className="loading"><h1>Open Nock needs to reopen</h1><p>Your saved work is still on this device. Reload to open it.</p><button className="btn primary" onClick={()=>location.reload()}>Reload</button></main>:this.props.children;}
 }
 const identityPage=location.pathname==='/account'||location.pathname.startsWith('/account/');
 createRoot(document.getElementById('root')!).render(<ErrorBoundary>{identityPage?<IdentityApp/>:<App/>}</ErrorBoundary>);

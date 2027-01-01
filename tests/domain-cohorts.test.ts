@@ -46,7 +46,7 @@ describe('effective cohort membership',()=>{
     expect(result.roster.find(row=>row.archerId==='a')?.membership).toBe('member');
     expect(result.included.find(item=>item.eventId==='r-25')?.membershipId).toBe('return');
     expect(result.roster.find(row=>row.archerId==='b')).toMatchObject({membership:'unknown'});
-    expect(result.excluded.find(row=>row.eventId==='r-20')?.reason).toContain('not a declared');
+    expect(result.excluded.find(row=>row.eventId==='r-20')?.reason).toContain('wasn’t in this team');
   });
   it('retains a full current roster with no eligible data and explains absent effective history',()=>{
     const d=data();d.cohortMemberships=[member('a',{member:false}),member('c',{effectiveOn:'2026-12-01'})];addRound(d,'r');
@@ -105,7 +105,7 @@ describe('auditable team comparison arithmetic',()=>{
     expect(run(d).included.map(item=>item.date)).toEqual(['2026-11-30','2026-11-01']);
     const ref={eventId:'2026-11-01',roundId:'2026-11-01',entryId:'entry-2026-11-01'},def=definition({selection:{kind:'explicit',rounds:[ref,{eventId:'unavailable',roundId:'unavailable',entryId:'unavailable'}]}});
     expect(run(d,def).included.map(item=>item.id)).toEqual([JSON.stringify(Object.values(ref))]);
-    expect(run(d,def).excluded.some(row=>row.reason.includes('unavailable in the permitted'))).toBe(true);
+    expect(run(d,def).excluded.some(row=>row.reason.includes('isn’t available for this selection'))).toBe(true);
     for(const change of [(d:CohortData)=>{d.laneVisits[1].distance=20;},(d:CohortData)=>{d.laneVisits[1].unit='yd';},(d:CohortData)=>{d.laneVisits[1].setup!.bow='Compound';},(d:CohortData)=>{d.laneVisits[1].face='60 cm';},(d:CohortData)=>{d.entries[1].status='withdrawn';},(d:CohortData)=>{d.rounds![1].presetVersion=2;}]){const copy=structuredClone(d);change(copy);expect(run(copy,def).included).toEqual([]);}
   });
   it('keeps unstarted entries on the roster without treating them as live scores',()=>{
@@ -171,7 +171,7 @@ describe('private selection and immutable view schemas',()=>{
   it('withholds restricted values before touching them, retaining independently permitted entries',()=>{
     const d=data();addRound(d,'hidden','a');addRound(d,'visible','b');d.coachingRestrictions=[{eventId:'hidden',roundId:'hidden',entryId:'entry-hidden',reason:'Private'}];
     Object.defineProperty(d.scores[0],'marks',{get(){throw new Error('Private marks were inspected');}});
-    const result=run(d);expect(result.included.map(item=>item.eventId)).toEqual(['visible']);expect(result.active).toEqual([]);expect(result.excluded[0].reason).toContain('privacy');expect(result.contributors.practice).toEqual(['b']);
+    const result=run(d);expect(result.included.map(item=>item.eventId)).toEqual(['visible']);expect(result.active).toEqual([]);expect(result.excluded[0].reason).toContain('both scorers');expect(result.contributors.practice).toEqual(['b']);
   });
   it('requires strict fields, real dates, unique selections and full author-owned head history',()=>{
     const def=definition(),view:ComparisonView={id:'view',name:'Season',authorId:'coach',authorName:'Coach',createdAt:at,updatedAt:at,revision:1,definition:def,history:[{id:'view-rev',version:1,name:'Season',at,actorId:'coach',actorName:'Coach',reason:'Saved comparison',requestHash:'hash',definition:def}]};

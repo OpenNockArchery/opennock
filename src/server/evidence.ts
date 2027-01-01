@@ -44,7 +44,7 @@ const currentHostedSession=`EXISTS(SELECT 1 FROM "session" s
     AND s.hostedLogoutVersion>=COALESCE(f.minimum_version,0))`;
 function readerSession(env:Env,user:User){
   const sessionId=(user as User&{sessionId?:string}).sessionId,hosted=hostedConfig(env);
-  if(hosted&&!sessionId)deny('Evidence is not available.',404);
+  if(hosted&&!sessionId)deny('This scan or photo isn’t available.',404);
   return {sessionId,hosted,condition:hosted?currentHostedSession:currentSession,
     values:sessionId?[...(hosted?[hosted.issuer]:[]),sessionId,user.id]:[]};
 }
@@ -63,14 +63,14 @@ function photoUploadLimit(data:Bootstrap,user:User,scope:{eventId:string;roundId
  * Fence the snapshot and reader together, then re-evaluate expiring grants. */
 async function confirmEvidenceReader(env:Env,user:User,data:Bootstrap){
   const {sessionId,hosted,condition,values}=readerSession(env,user);
-  if(hosted&&!await hostedBinding(env,hosted,user.id,undefined,undefined,sessionId))deny('Evidence is not available.',404);
+  if(hosted&&!await hostedBinding(env,hosted,user.id,undefined,undefined,sessionId))deny('This scan or photo isn’t available.',404);
   const current=await env.DB.prepare(`SELECT site_id,generation,revision,
     EXISTS(SELECT 1 FROM members WHERE user_id=? AND active=1 AND roles=?)${sessionId?' AND '+condition:''} AS allowed
     FROM site WHERE id=1`)
     .bind(user.id,JSON.stringify(user.roles),...values)
     .first<{site_id:string;generation:number;revision:number;allowed:number}>();
-  if(!current?.allowed||current.site_id!==data.siteId||current.generation!==data.generation)deny('Evidence is not available.',404);
-  if(current.revision!==data.revision)deny('Evidence access changed. Refresh before retrying.',409);
+  if(!current?.allowed||current.site_id!==data.siteId||current.generation!==data.generation)deny('This scan or photo isn’t available.',404);
+  if(current.revision!==data.revision)deny('Your access changed. Refresh and try again.',409);
 }
 const pauseSharingSchema=z.object({_version:z.number().int().positive().safe(),reason:z.literal('wrong-archer')}).strict();
 const stopSharingSchema=z.object({
@@ -122,7 +122,7 @@ async function boundedForm(request:Request):Promise<FormData>{
     catch(error){source.cancel().catch(()=>{});throw error;}
     finally{clearTimeout(timer);}
   };
-  try{if(reader)while(true){const {value,done}=await next(reader);if(done)break;size+=value.length;if(size>10_100_000){await reader.cancel();deny('Evidence files must be at most 10 MB.',413);}chunks.push(value);}}
+  try{if(reader)while(true){const {value,done}=await next(reader);if(done)break;size+=value.length;if(size>10_100_000){await reader.cancel();deny('Files can be up to 10 MB.',413);}chunks.push(value);}}
   finally{reader?.releaseLock();}
   const body=new Uint8Array(size);let offset=0;for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.length;}
   try{return await new Response(body,{headers:{'Content-Type':request.headers.get('Content-Type')??''}}).formData();}
@@ -136,11 +136,11 @@ async function mayUpload(db:D1Database,user:User){
 }
 const DAILY_UPLOAD_KB=2_000_000;
 export function evidenceRoutes(app:Hono<AppEnv>){
-  app.post('/api/evidence',async(c,next)=>{if(!await mayUpload(c.env.DB,c.get('user')))deny('Evidence must match your assigned record.',403);const release=acquireEvidenceUploadSlot();try{await admitOptionalWork(c.env.DB,c.get('user').id,'upload');await next();}finally{release();}},async c=>{
+  app.post('/api/evidence',async(c,next)=>{if(!await mayUpload(c.env.DB,c.get('user')))deny('You can only add files to a record you’re assigned to.',403);const release=acquireEvidenceUploadSlot();try{await admitOptionalWork(c.env.DB,c.get('user').id,'upload');await next();}finally{release();}},async c=>{
     const user=c.get('user'),initial=await site(c.env.DB),data=await rawBootstrap(c.env.DB,initial,user),state={...initial,revision:data.revision};
-    if(Number(c.req.header('content-length')??0)>10_100_000)deny('Evidence files must be at most 10 MB.',413);
+    if(Number(c.req.header('content-length')??0)>10_100_000)deny('Files can be up to 10 MB.',413);
     const form=await boundedForm(c.req.raw),file=form.get('file');
-    if(!(file instanceof File)||file.size===0||file.size>10_000_000)deny('Choose an evidence file up to 10 MB.',413);
+    if(!(file instanceof File)||file.size===0||file.size>10_000_000)deny('Files can be up to 10 MB.',413);
     const bytes=new Uint8Array(await file.arrayBuffer()),actualHash=await evidenceDigest(bytes),name=file.name.replace(/[\r\n]/g,' ').slice(0,200)||'evidence';
     const encodedCommand=form.get('command');let command:EvidenceUploadCommand|undefined;
     if(encodedCommand!==null){
@@ -166,10 +166,10 @@ export function evidenceRoutes(app:Hono<AppEnv>){
       const sourceVersion=(extractSource as (StoredEvidence&{_version?:number})|undefined)?._version;
       const previous=receivedExtractReplay&&data.evidence.find(value=>value.id===priorUpload?.evidenceId);
       if(!extractSource||extractSource.extract||extractSource.kind!=='scorecard'||extractSource.deletion||extractSource.hash!==extract.originalHash||(!receivedExtractReplay&&sourceVersion!==extract.originalVersion)||(receivedExtractReplay&&sourceVersion! < extract.originalVersion)||extract.page>extractSource.pageCount||extractSource.eventId!==eventId||roundIdOf(extractSource)!==context.round.id||extractSource.slot&&extractSource.slot!==slot||!sourcePage||!['pending','bound','split'].includes(sourcePage.status)||
-        !(previous&&mayConfirmExtract(user,extractSource,previous,data)||canSeeEvidence(user,extractSource,data)&&canReviewEvidence(user,extractSource,data)))deny('The original source is no longer available for this card extract.',403);
+        !(previous&&mayConfirmExtract(user,extractSource,previous,data)||canSeeEvidence(user,extractSource,data)&&canReviewEvidence(user,extractSource,data)))deny('The original scan is no longer available.',403);
       try{await validateCardRaster(bytes,extract.width,extract.height);}catch{deny('The card extract is not a valid flattened image.',400);}
-      if(data.evidence.some(value=>value.id!==extractSource!.id&&value.eventId===eventId&&roundIdOf(value)===context.round.id&&value.slot!==slot&&value.pages.some(page=>page.status==='bound'&&(value.extract?.originalHash??value.hash)===extract.originalHash&&(value.extract?.page??page.page)===extract.page&&page.entryId===entryId)))deny('The same original paper page cannot become both keeper records.');
-      if(await paperOriginWasUsed(c.env.DB,state.generation,extractSource,[{entryId,page:extract.page}],slot as 'A'|'B'))deny('The same original paper page cannot become both keeper records.');
+      if(data.evidence.some(value=>value.id!==extractSource!.id&&value.eventId===eventId&&roundIdOf(value)===context.round.id&&value.slot!==slot&&value.pages.some(page=>page.status==='bound'&&(value.extract?.originalHash??value.hash)===extract.originalHash&&(value.extract?.page??page.page)===extract.page&&page.entryId===entryId)))deny('One page can’t be used for both scorers’ records.');
+      if(await paperOriginWasUsed(c.env.DB,state.generation,extractSource,[{entryId,page:extract.page}],slot as 'A'|'B'))deny('One page can’t be used for both scorers’ records.');
       extractGuard=[{collection:'evidence',id:extractSource.id,version:sourceVersion!}];
     }
     let legacyPhotoReplay=false,grantLimit=Infinity;
@@ -199,7 +199,7 @@ export function evidenceRoutes(app:Hono<AppEnv>){
       const ownsEvent=data.grants.some(g=>g.eventId===eventId&&roundIdOf(g)===context.round.id&&scoringParticipant(g,user));
       if(!hasRole(user,'admin')||ownsEvent){
         const grants=entry&&assigned(data.grants,user,entry).filter(g=>roundIdOf(g)===context.round.id&&g.slot===slot&&canScoreEntry(g,entry.id,data.grants));
-        if(!grants?.length)deny('Evidence must match your assigned record.',403);
+        if(!grants?.length)deny('You can only add files to a record you’re assigned to.',403);
         grantLimit=grants.reduce((latest,g)=>Math.max(latest,Date.parse(g.expiresAt)),0);
       }
     }
@@ -217,8 +217,8 @@ export function evidenceRoutes(app:Hono<AppEnv>){
     const extract=command?.extract as CardExtract|undefined;
     const proposed:StoredUploadEvidence={id:proposedId,name:extract?'Card extract.png':name,mimeType:extract?'image/png':mimeType,bytes:file.size,hash:actualHash,eventId,roundId:context.round.id,entryId,slot:kind==='photo'?null:slot as 'A'|'B'|null,kind,...(extract?{extract}:{}),...(command?.cardPart?{cardPart:command.cardPart}:{}),...(command?.photoContext?{photoContext:command.photoContext}:{}),pageCount:kind==='photo'?0:extract?1:pageCount,pages:kind==='photo'?[]:extract?[{page:1,status:'bound',entryId:entryId!}]:Array.from({length:pageCount},(_,i)=>({page:i+1,status:'pending'})),createdAt:at,expiresAt:null,hold:false,keep:false,jobStatus:kind==='photo'||extract?'complete':'review',actorId:user.id,objectKey};
     const aliases=data.evidence.filter(item=>item.hash===proposed.hash);
-    if(aliases.length&&(!groupPhotoCopiesAgree([proposed,...aliases],data)||!canAccessPhotoSource(user,proposed,data)))deny('Evidence is not available.',404);
-    if(sharingPaused(proposed,data.evidence)||restrictedOriginal(proposed,data.evidence)&&!unrestrictedEvidenceAdmin(user,proposed,data))deny('Evidence is not available.',404);
+    if(aliases.length&&(!groupPhotoCopiesAgree([proposed,...aliases],data)||!canAccessPhotoSource(user,proposed,data)))deny('This scan or photo isn’t available.',404);
+    if(sharingPaused(proposed,data.evidence)||restrictedOriginal(proposed,data.evidence)&&!unrestrictedEvidenceAdmin(user,proposed,data))deny('This scan or photo isn’t available.',404);
     if(extract&&!receivedExtractReplay&&aliasIssue(proposed,data.evidence))deny('This page cannot be separated. Ask an organizer to review it.',409);
     if(extract&&!receivedExtractReplay){
       for(const other of data.evidence){
@@ -243,11 +243,11 @@ export function evidenceRoutes(app:Hono<AppEnv>){
       const currentData=await rawBootstrap(c.env.DB,current,user),currentReservation=await getEvidenceUpload(c.env,normalized.id);if(!currentReservation)throw new EvidenceUploadUnavailable();
       const saved=await get<StoredUploadEvidence>(c.env.DB,current.generation,'evidence',reservation.evidenceId);
       if(!saved)throw new EvidenceUploadUnavailable();
-      if(saved.body.extract){const source=currentData.evidence.find(value=>value.id===saved.body.extract!.originalId);if(!source||!mayConfirmExtract(user,source,saved.body,currentData))deny('The original source is no longer available for this card extract.',403);}
+      if(saved.body.extract){const source=currentData.evidence.find(value=>value.id===saved.body.extract!.originalId);if(!source||!mayConfirmExtract(user,source,saved.body,currentData))deny('The original scan is no longer available.',403);}
       await confirmEvidenceReader(c.env,user,currentData);
       // A pending uploader can confirm their own reviewable metadata without
       // receiving the bytes of an original whose pages are not yet bound.
-      const visible=visibleEvidence(user,saved.body,currentData);if(!visible)deny('Evidence is not available.',404);
+      const visible=visibleEvidence(user,saved.body,currentData);if(!visible)deny('This scan or photo isn’t available.',404);
       const receipt=parseUploadReceipt(currentReservation,normalized);
       return c.json({evidence:{...visible,_version:saved.version},receipt});
     };
@@ -284,7 +284,7 @@ export function evidenceRoutes(app:Hono<AppEnv>){
         }
         const latestOwnsEvent=latestData.grants.some(g=>g.eventId===eventId&&roundIdOf(g)===context.round.id&&scoringParticipant(g,user));
         const latestEntry=latestData.entries.find(e=>e.id===entryId);
-        if(!latestData.events.some(e=>e.id===eventId)||!latestContext||entryId&&latestEntry?.eventId!==eventId||((!hasRole(user,'admin')||latestOwnsEvent)&&(!latestEntry||!assigned(latestData.grants,user,latestEntry).some(g=>roundIdOf(g)===context.round.id&&g.slot===slot&&canScoreEntry(g,latestEntry.id,latestData.grants)))))deny('Upload authority changed while the file was being received. Refresh before retrying.',409);
+        if(!latestData.events.some(e=>e.id===eventId)||!latestContext||entryId&&latestEntry?.eventId!==eventId||((!hasRole(user,'admin')||latestOwnsEvent)&&(!latestEntry||!assigned(latestData.grants,user,latestEntry).some(g=>roundIdOf(g)===context.round.id&&g.slot===slot&&canScoreEntry(g,latestEntry.id,latestData.grants)))))deny('Your access changed during the upload. Refresh and try again.',409);
         throw new EvidenceUploadBusy();
       }
     }catch(error){
@@ -298,10 +298,10 @@ export function evidenceRoutes(app:Hono<AppEnv>){
   });
   app.get('/api/evidence/:id/file',async c=>{
     const user=c.get('user'),state=await site(c.env.DB),data=await rawBootstrap(c.env.DB,state,user),evidence=data.evidence.find(item=>item.id===c.req.param('id')) as StoredEvidence|undefined;
-    if(!evidence||evidence.deletion||!canSeeEvidence(user,evidence,data))deny('Evidence is not available.',404);
-    const object=await c.env.EVIDENCE.get(evidence.objectKey);if(!object)deny('Evidence bytes are unavailable.',404);
+    if(!evidence||evidence.deletion||!canSeeEvidence(user,evidence,data))deny('This scan or photo isn’t available.',404);
+    const object=await c.env.EVIDENCE.get(evidence.objectKey);if(!object)deny('This file is missing.',404);
     await confirmEvidenceReader(c.env,user,data);
-    if(!canSeeEvidence(user,evidence,data))deny('Evidence is not available.',404);
+    if(!canSeeEvidence(user,evidence,data))deny('This scan or photo isn’t available.',404);
     return new Response(object.body,{headers:{'Content-Type':evidence.mimeType,'Content-Disposition':`inline; filename*=UTF-8''${encodeURIComponent(evidence.name)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
   });
   app.post('/api/evidence/:id/pause-sharing',settledSave(async c=>{
@@ -371,46 +371,46 @@ export function evidenceRoutes(app:Hono<AppEnv>){
   }));
   app.post('/api/evidence/:id',settledSave(async c=>{
     const user=c.get('user'),initial=await site(c.env.DB),data=await rawBootstrap(c.env.DB,initial,user),state={...initial,revision:data.revision},before=await get<StoredEvidence>(c.env.DB,state.generation,'evidence',c.req.param('id')!);
-    if(!before)deny('Evidence is not available.',404);
+    if(!before)deny('This scan or photo isn’t available.',404);
     if(before.body.withdrawal)deny('Sharing has stopped for this copy.',404);
-    if(!canReviewEvidence(user,before.body,data))deny('An active record assignment or administrator review authority is required.',403);
+    if(!canReviewEvidence(user,before.body,data))deny('You don’t have permission to review this file.',403);
     const context=await loadRound(c.env.DB,state,before.body);if(!context)deny('The evidence round is unavailable.',409);
     const parsed=reviewSchema.safeParse(await readJson(c.req.raw,500_000));if(!parsed.success)deny('Invalid evidence review.');const input=parsed.data;
-    if(input._version!==before.version)deny('This evidence changed; refresh before reviewing.',409);
+    if(input._version!==before.version)deny('This file changed. Refresh before reviewing it.',409);
     if(before.body.kind==='photo'){
       if(before.body.deletion)deny('This photo is pending deletion and cannot be changed.',409);
-      if(input.entryId!==undefined&&input.entryId!==before.body.entryId||input.slot!==undefined&&input.slot!==before.body.slot||input.pages!==undefined&&JSON.stringify(input.pages)!==JSON.stringify(before.body.pages))deny('Photo context is immutable after upload.',409);
+      if(input.entryId!==undefined&&input.entryId!==before.body.entryId||input.slot!==undefined&&input.slot!==before.body.slot||input.pages!==undefined&&JSON.stringify(input.pages)!==JSON.stringify(before.body.pages))deny('You can’t change a photo’s details after upload.',409);
     }
     const item:StoredEvidence={...before.body,...input};delete (item as StoredEvidence&{_version?:number})._version;
     // Hidden review metadata is omitted, not erased, by a scoped editor's projection.
     if(!canSeeEvidence(user,before.body,data))item.pages=item.pages.map(page=>{const old=before.body.pages.find(p=>p.page===page.page);return page.status!=='bound'&&old?{...page,...(page.entryId===undefined&&old.entryId?{entryId:old.entryId}:{}),...(page.note===undefined&&old.note!==undefined?{note:old.note}:{})}:page;});
-    if(item.pages.length!==item.pageCount||new Set(item.pages.map(p=>p.page)).size!==item.pageCount||item.pages.some(p=>p.page>item.pageCount))deny('Account for every original page exactly once.');
+    if(item.pages.length!==item.pageCount||new Set(item.pages.map(p=>p.page)).size!==item.pageCount||item.pages.some(p=>p.page>item.pageCount))deny('Review every page once.');
     if(item.entryId&&!data.entries.some(e=>e.id===item.entryId&&e.eventId===item.eventId))deny('Entry does not belong to the evidence event.');
-    if(item.pages.some(p=>p.status==='bound'&&(!p.entryId||!data.entries.some(e=>e.id===p.entryId&&e.eventId===item.eventId))))deny('Bind each page to an entry in this event.');
+    if(item.pages.some(p=>p.status==='bound'&&(!p.entryId||!data.entries.some(e=>e.id===p.entryId&&e.eventId===item.eventId))))deny('Choose an archer in this event for each page.');
     if(item.pages.some(p=>p.status==='split')||before.body.pages.some(p=>p.status==='split')){
       if(!unrestrictedEvidenceAdmin(user,before.body,data))deny('An administrator must review the shared original.',403);
       const issue=splitReviewIssue(before.body,item,before.version,data.evidence,new Map(data.entries.map(entry=>[entry.id,entry.eventId])));
       if(issue)deny(issue,409);
     }
-    if(!canReviewEvidence(user,item,data))deny('The review would move evidence outside your assignment.',403);
-    if(!hasRole(user,'admin')&&(input.hold!==undefined||input.keep!==undefined)&& (item.hold!==before.body.hold||item.keep!==before.body.keep))deny('Only an administrator can change retention.',403);
+    if(!canReviewEvidence(user,item,data))deny('You can’t move this page outside your assignment.',403);
+    if(!hasRole(user,'admin')&&(input.hold!==undefined||input.keep!==undefined)&& (item.hold!==before.body.hold||item.keep!==before.body.keep))deny('Only an administrator can change how long this is kept.',403);
     const authorization=await checkPageReview(c.env.DB,data,user,before.body,item,before.version+1);
     const referenced=await retainedEvidencePages(c.env.DB,state.generation,item.id);
     if(referenced.length&&(item.entryId!==before.body.entryId||item.slot!==before.body.slot||referenced.some(page=>{
       const old=before.body.pages.find(p=>p.page===page),next=item.pages.find(p=>p.page===page);
       return !old||!next||old.status!==next.status||old.entryId!==next.entryId;
-    })))deny('A received record retains this original association. An attributable association correction is required.',409);
+    })))deny('Scores already use this page, so its archer can’t be changed here.',409);
     if(item.kind==='scorecard'&&!item.extract&&item.entryId!==null&&(input.entryId!==undefined||input.pages!==undefined)
       &&item.pages.some(page=>page.status==='bound'&&page.entryId!==item.entryId)){
       deny('Match each page to the file’s archer or choose “Shared or unassigned”.',409);
     }
-    if(item.slot&&await paperOriginWasUsed(c.env.DB,state.generation,item,item.pages.filter(p=>p.status==='bound').map(p=>({entryId:p.entryId!,page:p.page})),item.slot))deny('The same original paper page cannot become both keeper records.');
-    if(before.body.extract&&(input.entryId!==undefined&&input.entryId!==before.body.entryId||input.slot!==undefined&&input.slot!==before.body.slot||input.pages!==undefined&&JSON.stringify(input.pages)!==JSON.stringify(before.body.pages)))deny('A card extract keeps its original entry and record copy.',409);
+    if(item.slot&&await paperOriginWasUsed(c.env.DB,state.generation,item,item.pages.filter(p=>p.status==='bound').map(p=>({entryId:p.entryId!,page:p.page})),item.slot))deny('One page can’t be used for both scorers’ records.');
+    if(before.body.extract&&(input.entryId!==undefined&&input.entryId!==before.body.entryId||input.slot!==undefined&&input.slot!==before.body.slot||input.pages!==undefined&&JSON.stringify(input.pages)!==JSON.stringify(before.body.pages)))deny('A card copy stays with its original archer and scorer.',409);
     if(data.evidence.some(e=>e.id!==item.id&&e.eventId===item.eventId&&roundIdOf(e)===roundIdOf(item)&&e.slot!==item.slot&&e.pages.some(p=>{
       if(p.status!=='bound')return false;
       const ep=e.extract?.page??p.page,eh=e.extract?.originalHash??e.hash;
       return item.pages.some(q=>{if(q.status!=='bound'||q.entryId!==p.entryId)return false;const qp=item.extract?.page??q.page,qh=item.extract?.originalHash??item.hash;return qp===ep&&qh===eh;});
-    })))deny('The same original paper page cannot become both keeper records.');
+    })))deny('One page can’t be used for both scorers’ records.');
     item.jobStatus=item.pages.some(p=>p.status==='pending')?'review':'complete';
     if(!await commit(c.env.DB,state,user,[...pinRound(context),{collection:'evidence',id:item.id,before,body:item}],{kind:'evidence-reviewed',entryId:item.entryId??undefined,before:before.body,after:item},roundGuards(context),undefined,state.revision,[],authorization))deny('This review changed. Refresh and try again.',409);
     return c.json({evidence:{...visibleEvidence(user,item,data),_version:before.version+1}});

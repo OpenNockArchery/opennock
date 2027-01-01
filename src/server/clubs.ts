@@ -33,7 +33,7 @@ const summarySelect="id,version,json_remove(body,'$.history') AS body,json_array
 const sessionExpiry=`CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER) WHEN typeof(s.expiresAt)='text' THEN julianday(s.expiresAt)>julianday('now') ELSE 0 END`;
 function fail(message:string,status:400|401|403|409|413|503=400):never{throw new HTTPException(status,{message});}
 function parse<T>(schema:z.ZodType<T>,input:unknown):T{const result=schema.safeParse(input);if(!result.success)fail('Some club fields have an invalid format.');return result.data;}
-function denied():never{return fail('Current permission is required for this club resource.',403);}
+function denied():never{return fail('You don’t have permission to do this in this club.',403);}
 function conflict():never{return fail('The club, account, or permissions changed. Reload and review before saving.',409);}
 function sessionId(user:User){return (user as User&{sessionId?:string}).sessionId;}
 function summary<T extends ClubHead>(head:T){const {history,...rest}=head;return {...rest,historyCount:history.length};}
@@ -50,7 +50,7 @@ function cursor(value:unknown){return value===undefined?'':parse(key,value);}
 function verifiedAccountClause(env:Env){return hostedConfig(env)?' AND u.emailVerified=1':'';}
 
 async function principal(db:D1Database,user:User,requireSession=false){
- const sid=sessionId(user);if(requireSession&&!sid)fail('A current signed-in session is required.',401);
+ const sid=sessionId(user);if(requireSession&&!sid)fail('Sign in again to continue.',401);
  const row=await db.prepare(`SELECT u.id,u.name,u.email,m.roles,${ownPerson} FROM "user" u JOIN members m ON m.user_id=u.id WHERE u.id=? AND m.active=1${sid?` AND EXISTS(SELECT 1 FROM "session" s WHERE s.id=? AND s.userId=u.id AND ${sessionExpiry})`:''}`).bind(user.id,...(sid?[sid]:[])).first<AccountRow>();
  if(!row||row.roles!==JSON.stringify(user.roles))denied();
  return accountUser(row,sid);
@@ -128,7 +128,7 @@ export async function clubValueGuard(db:D1Database,state:Site,clubId:string,pers
  const held=rosterEditor?await context(db,state,rosterEditor,clubId):null;
  if(held)needs(held,'roster');
  const club=await activeClub(db,state,clubId);
- if(!club)fail('This field’s club is not an active club on this site. Stored values are kept, but it cannot take new ones.',409);
+ if(!club)fail('This field’s club isn’t active, so it can’t take new values.',409);
  const membership=await currentClubMembership(db,state,clubId,personId);
  if(!membership)fail(`Only current members of ${club.body.name} can have a value for this field.`,403);
  const guard=contextGuard(held??{state,club,authority:null},true);
@@ -278,7 +278,7 @@ async function commitClub(env:Env,ctx:Context,kind:ClubKind,value:Command,finger
  statements.push(env.DB.prepare(`INSERT INTO audit(id,mutation_id,generation,kind,actor_id,at,before_json,after_json,reason) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM mutations WHERE id=?)`).bind(crypto.randomUUID(),marker,state.generation,`club-${kind}-saved`,user.id,at,changed.before?JSON.stringify(changed.before.body):null,JSON.stringify(changed.body),value.reason,marker));
  statements.push(env.DB.prepare(`INSERT INTO journal(mutation_id,generation,collection,entity_id,version,body,deleted,at) SELECT ?,?,'_commits',?,1,?,0,? WHERE EXISTS(SELECT 1 FROM mutations WHERE id=?)`).bind(marker,state.generation,value.commandId,JSON.stringify({actorId:user.id,kind:`club-${kind}-saved`,clubCommand:{kind,id:value.id,clubId:ctx.club?.id??value.id,requestHash:fingerprint}}),at,marker));
  statements.push(env.DB.prepare('UPDATE site SET revision=(SELECT MAX(seq) FROM journal) WHERE id=1 AND EXISTS(SELECT 1 FROM mutations WHERE id=?)').bind(marker));
- const results=await env.DB.batch(statements);if(results.length!==statements.length||results.some(result=>(result as {success?:boolean}).success===false))fail('The club change could not be confirmed. Retry the same command.',503);
+ const results=await env.DB.batch(statements);if(results.length!==statements.length||results.some(result=>(result as {success?:boolean}).success===false))fail('We couldn’t confirm this change was saved. Try again.',503);
  return (results[0].meta.changes??0)>0;
 }
 async function save(env:Env,user:User,kind:ClubKind,clubId:string|undefined,input:unknown,join?:Join):Promise<ClubReceipt>{
@@ -293,11 +293,11 @@ async function save(env:Env,user:User,kind:ClubKind,clubId:string|undefined,inpu
  const prior=await replay(env,ctx,kind,value,fingerprint);if(prior)return prior;
  if((before?.version??0)!==value.expectedVersion)conflict();
  if(before)parse(schemaFor(kind),before.body);
- if(kind==='club'&&!before){const existing=await env.DB.prepare("SELECT id FROM aggregates WHERE generation=? AND collection='clubs' AND deleted=0 ORDER BY id LIMIT ?").bind(state.generation,CLUB_LIMIT).all();if(existing.results.length>=CLUB_LIMIT)fail('This workspace has reached its supported limit of 200 clubs.',413);}
+ if(kind==='club'&&!before){const existing=await env.DB.prepare("SELECT id FROM aggregates WHERE generation=? AND collection='clubs' AND deleted=0 ORDER BY id LIMIT ?").bind(state.generation,CLUB_LIMIT).all();if(existing.results.length>=CLUB_LIMIT)fail('You can have up to 200 clubs.',413);}
  const changes:Change[]=[];let target:{id:string;active:boolean}|undefined;
  if(kind==='membership'){
   const membership=value as z.infer<typeof clubMembershipCommandSchema>,existing=await env.DB.prepare(`SELECT id FROM aggregates WHERE generation=? AND collection='clubMemberships' AND deleted=0 AND json_extract(body,'$.clubId')=? AND json_extract(body,'$.personId')=? LIMIT 1`).bind(state.generation,scope,membership.definition.personId).first<{id:string}>();
-  if(existing&&existing.id!==value.id)fail('This club and person already have a membership timeline.',409);
+  if(existing&&existing.id!==value.id)fail('This person is already on the club’s roster.',409);
   if(!ctx.admin&&!existing&&!membership.newPerson&&!join)denied();
   if(join&&(membership.definition.personId!==join.profile||!ctx.club?.body.active))denied();
   if(membership.newPerson){if(before||membership.newPerson.id!==membership.definition.personId)denied();const person=await get(env.DB,state.generation,'people',membership.newPerson.id);if(person)denied();changes.push({collection:'people',id:membership.newPerson.id,before:null,body:{...membership.newPerson,fields:{},coachIds:[],guardianIds:join?[join.account]:[]} satisfies Person});}
@@ -314,7 +314,7 @@ async function save(env:Env,user:User,kind:ClubKind,clubId:string|undefined,inpu
  if(kind==='authority'){
   const authority=value as z.infer<typeof clubAuthorityCommandSchema>,previous=before?.body as ClubAuthority|undefined;
   const existing=await env.DB.prepare(`SELECT id FROM aggregates WHERE generation=? AND collection='clubAuthorities' AND deleted=0 AND json_extract(body,'$.clubId')=? AND json_extract(body,'$.userId')=? LIMIT 1`).bind(state.generation,scope,authority.definition.userId).first<{id:string}>();
-  if(existing&&existing.id!==value.id)fail('This club and account already have an authority record.',409);
+  if(existing&&existing.id!==value.id)fail('This account already has an access record for this club.',409);
   if(!ctx.admin){
    if(!previous||previous.userId!==authority.definition.userId||previous.revoked&&!authority.definition.revoked)denied();
    if(authority.definition.actions.some(action=>!previous.actions.includes(action))||!authority.definition.revoked&&authority.definition.actions.some(action=>!ctx.actions.includes(action)))denied();
@@ -331,10 +331,10 @@ async function save(env:Env,user:User,kind:ClubKind,clubId:string|undefined,inpu
  const version=(before?.version??0)+1,history=before?.body.history??[],record=parse(schemaFor(kind),{id:value.id,...definition,revision:version,history:[...history,{id:value.commandId,version,...(history.length?{previousId:history.at(-1)!.id}:{}),at:now(),actorId:ctx.user.id,actorName:ctx.user.name,reason:value.reason,commandId:value.commandId,requestHash:fingerprint,definition}]});
  if(before&&validateClubAppend(before.body,record).length)fail('Club history or immutable scope cannot be replaced.');
  changes.push({collection:collections[kind],id:value.id,before,body:record});
- let saved=false;try{saved=await commitClub(env,ctx,kind,value,fingerprint,changes,target,join);}catch(error){if(error instanceof HTTPException)throw error;const latest=await site(env.DB);if(latest.generation===state.generation){const fresh=await context(env.DB,latest,user,kind==='club'&&!before?undefined:scope,true);const receipt=await replay(env,fresh,kind,value,fingerprint);if(receipt)return receipt;}fail('The club change could not be confirmed. Retry the same command.',503);}
+ let saved=false;try{saved=await commitClub(env,ctx,kind,value,fingerprint,changes,target,join);}catch(error){if(error instanceof HTTPException)throw error;const latest=await site(env.DB);if(latest.generation===state.generation){const fresh=await context(env.DB,latest,user,kind==='club'&&!before?undefined:scope,true);const receipt=await replay(env,fresh,kind,value,fingerprint);if(receipt)return receipt;}fail('We couldn’t confirm this change was saved. Try again.',503);}
  if(!saved){const latest=await site(env.DB);if(latest.generation!==state.generation)conflict();const fresh=await context(env.DB,latest,user,kind==='club'&&!before?undefined:scope,true),receipt=await replay(env,fresh,kind,value,fingerprint);if(receipt)return receipt;conflict();}
  // Read the original durable journal sequence, never a later workspace watermark.
- const receipt=await replay(env,ctx,kind,value,fingerprint,false);if(!receipt)fail('The club change could not be confirmed. Retry the same command.',503);return receipt;
+ const receipt=await replay(env,ctx,kind,value,fingerprint,false);if(!receipt)fail('We couldn’t confirm this change was saved. Try again.',503);return receipt;
 }
 export const saveClub=(env:Env,user:User,input:unknown)=>save(env,user,'club',undefined,input);
 export const saveClubMembership=(env:Env,user:User,clubId:string,input:unknown)=>save(env,user,'membership',clubId,input);

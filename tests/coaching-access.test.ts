@@ -62,7 +62,7 @@ describe('private coaching relationship and independent keeper boundaries',()=>{
     expect(analyzeRound(filtered.scores,preset,options).eligible).toBe(true); // A filtered array cannot prove that an independent copy is absent.
     const restricted=analyzeRound(data.scores,preset,{...options,restricted:true});
     expect(restricted).toMatchObject({restricted:true,eligible:false,total:0,knownArrows:0,arrowMean:null,context:{comparable:false,segments:[]},orderSources:[],recovery:{opportunities:0,successes:0,rate:null}});
-    expect(aggregateRounds([restricted],{includeProvisional:true})).toMatchObject({rounds:0,activeRounds:0,excludedRounds:1,meanScore:null,arrows:0,reason:expect.stringContaining('Restricted')});
+    expect(aggregateRounds([restricted],{includeProvisional:true})).toMatchObject({rounds:0,activeRounds:0,excludedRounds:1,meanScore:null,arrows:0,reason:expect.stringContaining('can’t see yet')});
     expect(compareRoundSets([restricted],[restricted],{includeProvisional:true}).difference.meanScore).toBeNull();
     grant.revoked=true;expect(canReadCoachingScope(user,data,scope)).toBe(true);expect(filterBootstrap(data,user).coachingRestrictions).toEqual([]);
   });

@@ -38,10 +38,10 @@ export async function planRoster(env:RosterEnv,value:unknown):Promise<Plan>{
   const decisions:RosterDecision[]=await Promise.all(validated.decisions.map(async decision=>{
     if(decision.action==='rejected')return decision;
     const row=byRow.get(decision.row)!,matches=existing.get(row.externalId)??[];
-    if(matches.length>1)return {...decision,action:'rejected' as const,reasons:['This source and stable ID already identify multiple people. Resolve those identities before importing.']};
-    if(matches[0]?.deleted)return {...decision,action:'rejected' as const,reasons:['This source and stable ID belong to an archived person. Restore that person explicitly before importing.']};
+    if(matches.length>1)return {...decision,action:'rejected' as const,reasons:['Several people already have this ID. Fix that before importing.']};
+    if(matches[0]?.deleted)return {...decision,action:'rejected' as const,reasons:['This ID belongs to an archived person. Restore them before importing.']};
     const before=matches[0],personId=before?.id??`import:${(await hash(`${input.source}\u0000${row.externalId}`)).slice(0,40)}`;
-    if(!before&&people.some(person=>person.id===personId))return {...decision,action:'rejected' as const,reasons:['The generated identity is already in use by another person. Ask an administrator to resolve it.']};
+    if(!before&&people.some(person=>person.id===personId))return {...decision,action:'rejected' as const,reasons:['Another person already uses this ID. Ask an administrator to fix it.']};
     const body=rosterPerson(row,input.source,personId,before?.body);
     const action=before?(sameRosterPerson(before.body,body)?'unchanged':'updated'):'created';
     if(action!=='unchanged')mutations.push({id:personId,version:(before?.version??0)+1,body});
@@ -60,7 +60,7 @@ export async function previewRoster(env:RosterEnv,user:User,input:unknown):Promi
 }
 export async function commitRoster(env:RosterEnv,user:User,value:unknown):Promise<RosterSummary>{
   requireAdmin(user);const input=parseInput(value);
-  if(!input.approval)deny('Review the server preview before importing.');
+  if(!input.approval)deny('Review the preview before importing.');
   let claims:Awaited<ReturnType<typeof jwtVerify>>['payload'];
   try{claims=(await jwtVerify(input.approval,new TextEncoder().encode(env.BETTER_AUTH_SECRET),{issuer:'opennock-roster',algorithms:['HS256']})).payload;}
   catch{return deny('The roster review expired or is invalid. Prepare a new review.',409);}
@@ -80,7 +80,7 @@ export async function commitRoster(env:RosterEnv,user:User,value:unknown):Promis
       if(raced.body.actorId!==user.id||raced.body.fingerprint!==fingerprint)deny('This import receipt belongs to another request.',403);
       return raced.body.result;
     }
-    if(plan.state.generation!==current.generation||plan.planHash!==claims.planHash)deny('The affected roster changed after review. Prepare a new review before importing.',409);
+    if(plan.state.generation!==current.generation||plan.planHash!==claims.planHash)deny('The roster changed after your review. Review it again before importing.',409);
     const receipt:ImportReceipt={id:claims.jti,actorId:user.id,fingerprint,result:plan.summary};
     const rows=JSON.stringify(plan.mutations);
     const saved=await commit(env.DB,plan.state,user,[{collection:'rosterImports',id:claims.jti,before:null,body:receipt}],
@@ -97,7 +97,7 @@ export async function commitRoster(env:RosterEnv,user:User,value:unknown):Promis
       ]:[],plan.state.revision);
     if(saved)return plan.summary;
   }
-  deny('Other work changed the site during import. Retry this reviewed import; no partial roster was committed.',409);
+  deny('Something changed during the import. Nothing was imported. Try again.',409);
 }
 export function rosterRoutes(app:Hono<AppEnv>){
   app.post('/api/admin/import/preview',async c=>{requireAdmin(c.get('user'));return c.json(await previewRoster(c.env,c.get('user'),await readJson(c.req.raw)));});

@@ -139,7 +139,7 @@ test('reconnect an offline group, keep both edits and resolve just the disputed 
    await expect(page.locator('.archer-option')).toHaveCount(8);
    await score(0);
    await device();
-   await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+   await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
    await press(button('Close device status'));
    for(const value of ['10','9','8'])await press(key(value));
    await expect(status).toContainText('Complete · Received by server');

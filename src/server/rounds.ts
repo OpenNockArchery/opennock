@@ -59,7 +59,7 @@ export async function planSaveRound(env:Env,state:Site,user:User,input:unknown):
   const existing=await loadRound(env.DB,state,{eventId:value.eventId,roundId:value.id});
   if(await get(env.DB,state.generation,'rounds',value.id)&&!existing)deny('This round belongs to another event.');
   if((existing?.stored?.version??0)!==value.expectedVersion)deny('This round changed. Refresh before saving.',409);
-  if(existing&&(existing.round.sealedAt||existing.round.status!=='draft'))deny('Prepared round rules are pinned. Create a new round or record a policy ruling.',409);
+  if(existing&&(existing.round.sealedAt||existing.round.status!=='draft'))deny('This round’s rules are already set. Create a new round to change them.',409);
   const ordinal=await env.DB.prepare("SELECT MAX(CAST(json_extract(body,'$.ordinal') AS INTEGER)) AS maximum,COUNT(*) AS count FROM aggregates WHERE generation=? AND collection='rounds' AND event_id=? AND deleted=0").bind(state.generation,value.eventId).first<{maximum:number|null;count:number}>();if(!existing&&(ordinal?.count??0)+1+(value.id!==event.id&&!await get(env.DB,state.generation,'rounds',event.id)?1:0)>200)deny('This event has reached the round limit.',409);const at=now();
   const declaration={id:id(),policy:value.recordPolicy,kind:'initial' as const,effectiveAt:at,actorId:user.id,scope:'whole-round' as const};
   const declarations=existing?[...existing.round.policyDeclarations]:[declaration];
@@ -100,7 +100,7 @@ export async function planChangeRound(env:Env,state:Site,user:User,roundId:strin
   const at=now(),round:Round={...context.round},changes:Change[]=[];
   let reason:string|undefined,kind=`round-${action}`;
   if(policyValue){
-    if(roundPolicy(round)===policyValue.policy)deny('The selected policy is already current.');
+    if(roundPolicy(round)===policyValue.policy)deny('This round already uses that policy.');
     if(round.policyDeclarations.length>=200)deny('This round has reached its policy history limit.',409);
     reason=policyValue.reason;const ruling=!!round.sealedAt||round.status!=='draft';
     kind=ruling?'round-policy-ruling':'round-policy-override';
@@ -110,7 +110,7 @@ export async function planChangeRound(env:Env,state:Site,user:User,roundId:strin
   }else if(action==='open'){
     if(round.status==='open')deny('This round is already open.',409);
     if(round.status==='closed'){
-      if(!value.reason)deny('Reopening a closed round requires a reason.');
+      if(!value.reason)deny('Give a reason for reopening this round.');
       reason=value.reason;kind='round-reopened';delete round.publication;
       if(['published','closed'].includes(context.event.body.status))changes.push({collection:'events',id:eventId,before:context.event,body:{...context.event.body,status:'review',publication:undefined}});
     }

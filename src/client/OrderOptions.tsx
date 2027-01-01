@@ -26,8 +26,8 @@ export function OrderOptions({vault,assignments,entries,end,onClose,onSaving,onS
    const known=firstEnd===undefined?preference.enabled:orderDeclarationAt(record,firstEnd)?.enabled??false;
    return <label className="check-label order-option" key={entry.id}><span><strong>{entry.name}</strong><small className="muted">{firstEnd?`From end ${firstEnd}`:'Future rounds'}</small>{entries.some(other=>other.id!==entry.id&&other.archerId===entry.archerId)&&<small className="muted">{entry.bow} · #{entry.archerNumber}</small>}</span><input type="checkbox" aria-label={`Scores entered in shooting order for ${entry.name} #${entry.archerNumber} · ${entry.bow}`} checked={known} disabled={saving||!record} onChange={event=>void change(entry,event.target.checked)}/></label>;
   })}</div>
-  <p className="hint">Changes apply to unscored ends and future rounds. Recorded ends keep their original setting.</p>
-  {entries.some(entry=>{const grant=assignments.get(entry.id);return !grant||!effectiveOrderRecord(vault.state,grant,entry.id);})&&<p className="hint">Connect once to prepare shooting order settings for this assignment.</p>}
+  <p className="hint">Ends you’ve already scored won’t change.</p>
+  {entries.some(entry=>{const grant=assignments.get(entry.id);return !grant||!effectiveOrderRecord(vault.state,grant,entry.id);})&&<p className="hint">Go online once to change these settings.</p>}
   {error&&<p className="notice error" role="alert">{error}</p>}
  </section>;
 }

@@ -50,7 +50,7 @@ test('four decisions on a five-page upload survive a reload, a partial review an
    const open=async()=>{await f.nav('Paper & photos');await box('Event').selectOption(f.event.id);};
    await page.goto('/');await f.enter(true);await open();
    await press(page.getByText('Upload a score sheet or photo',{exact:true}));
-   await box('Entry (optional for shared pages)').selectOption('');
+   await box('Archer (optional for shared pages)').selectOption('');
    await box('Record copy').selectOption('B');
    await page.getByLabel('Original file',{exact:true}).setInputFiles({name,mimeType:'application/pdf',buffer});
    const saved=page.waitForResponse(res=>res.url()===origin+'/api/evidence'&&res.request().method()==='POST');
@@ -73,7 +73,7 @@ test('four decisions on a five-page upload survive a reload, a partial review an
    await press(button('Next to review'));
    await expect(combo('Review page')).toHaveValue('2');
    await decide(2,'duplicate');
-   const save=button('Save evidence review');
+   const save=button('Save page review');
    await expect(save).toBeDisabled();
    const maya=combo('Original page').getByRole('option',{name:/winter-indoor.pdf.*Maya Reed/});
    await expect(maya).toHaveCount(1);
@@ -93,14 +93,14 @@ test('four decisions on a five-page upload survive a reload, a partial review an
    const commit=async()=>{
     const saving=page.waitForResponse(r=>r.url()===origin+'/api/evidence/'+source.id&&r.request().method()==='POST');
     await press(save);const reply=await saving;expect(reply.status()).toBe(200);
-    await expect(review.getByText('Evidence review saved.',{exact:true})).toBeVisible();
+    await expect(review.getByText('Page review saved.',{exact:true})).toBeVisible();
     return (await reply.json()).evidence as Evidence;
    };
    const partial=await commit();
    expect(partial.jobStatus).toBe('review');
    expect(partial.pages[1].linkedPage).toEqual({evidenceId:f.evidenceId,page:1,version:f.evidenceVersion});
    await expect(batch).toContainText('3 of 6 reviewed');
-   await step(4);await decide(4,'bound');await combo('Page 4 entry').selectOption(entry.id);
+   await step(4);await decide(4,'bound');await combo('Page 4 archer').selectOption(entry.id);
    await step(3);await decide(3,'replaced');await expect(save).toBeDisabled();
    const clear=combo('Replacement page').getByRole('option',{name:/This file.*Page 4.*Avery Chen/});
    await combo('Replacement page').selectOption({label:(await clear.innerText()).trim()});
@@ -110,7 +110,7 @@ test('four decisions on a five-page upload survive a reload, a partial review an
    await f.capture('76-replacement-page',review);
    await step(5);await decide(5,'excluded');
    await step(4);await decide(4,'pending');await expect(save).toBeDisabled();
-   await decide(4,'bound');await combo('Page 4 entry').selectOption(entry.id);
+   await decide(4,'bound');await combo('Page 4 archer').selectOption(entry.id);
    await expect(save).toBeEnabled();
    const done=await commit();
    expect(done.jobStatus).toBe('complete');

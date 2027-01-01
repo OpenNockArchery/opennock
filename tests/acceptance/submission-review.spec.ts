@@ -182,7 +182,7 @@ test('an organizer reviews scores that arrived after access ended and the scorer
     if(left)await screenshot(cards.first(),'124-close-score');
     await press(button('Confirm close',cards.first()));await expect(cards).toHaveCount(left);
    }
-   await expect(saved.getByText('Nothing waiting to sync.',{exact:true})).toBeVisible();
+   await expect(saved.getByText('Nothing waiting to send.',{exact:true})).toBeVisible();
 
    // Closing survives a reload and the exact work stays on the phone.
    await device.reload();await expect(device.locator('.topbar')).toBeVisible();

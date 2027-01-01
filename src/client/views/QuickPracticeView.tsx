@@ -95,7 +95,7 @@ export function QuickPracticeView({personal,initial,openHistory,vault,sync,onUns
  if(id)return <div className="quick scoring stack">
   {notice}
   {!d?<>{back}<p role="alert">This practice expired or is unavailable.</p></>:<>
-   {d.problem==='conflict'&&<section className="notice stack" role="alert"><p>This practice changed on another device. Preserve these scores separately to keep both versions.</p>
+   {d.problem==='conflict'&&<section className="notice stack" role="alert"><p>This practice also changed on another device. Keep both so no scores are lost.</p>
     <button disabled={busy} onClick={()=>void run(async()=>{show(await preserveCopy(vault,id));void sync();})}>Keep both practices</button></section>}
    {(d.problem==='rejected'||d.problem==='full')&&<p role="alert" className="notice error">Only saved on this device. {d.problem==='full'?'There’s no room for it online until older practices expire. ':'Check your device clock and '}<button onClick={()=>void run(async()=>{
     await vault.mutate(state=>{const local=localPractice(state,id);if(local)delete local.problem;});void sync();

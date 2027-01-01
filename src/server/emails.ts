@@ -23,5 +23,5 @@ export function verificationEmail(to:string,url:string):Email{
   before:['Hi,',`Confirm this email address to use your Open Nock account at ${new URL(url).host}:`],
   key:{text:url,html:`<p style="margin:0 0 16px;text-align:center"><a href="${href}" style="display:inline-block;padding:14px 24px;background:#2855d0;border-radius:8px;color:#fff;font-weight:700;text-decoration:none">Confirm email</a></p><p style="margin:0 0 16px;font-size:14px;overflow-wrap:anywhere;word-break:break-word">If the button doesn’t work, open this link:<br><a href="${href}" style="color:#2855d0">${href}</a></p>`},
   after:`This link expires in ${VERIFICATION_MINUTES} minutes.`,
-  ignore:'If you didn’t create this account, you can ignore this email. The account can’t be used until this address is confirmed.'});
+  ignore:'If you didn’t create this account, ignore this email.'});
 }

@@ -137,7 +137,7 @@ describe('original evidence integrity and private review',()=>{
     await f.save([{collection:'scores',id:score.id,before:null,body:score}]);
     const split={_version:1,entryId:null,pages:[{page:1,status:'split',areas:{count:2,copyIds:['copy-0','copy-1']}}]};
     const blocked=await f.post(source.id,split);
-    expect(blocked.status).toBe(409);expect(await blocked.text()).toContain('retains this original');
+    expect(blocked.status).toBe(409);expect(await blocked.text()).toContain('Scores already use this page');
     await f.save([{collection:'grants',id:f.grant.id,before:await get(f.db,1,'grants',f.grant.id),body:{...f.grant,userId:f.owner.id}}]);
     expect((await f.post(source.id,split)).status).toBe(403);
     expect((await get(f.db,1,'evidence',source.id))!.body).toEqual(source);

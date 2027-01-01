@@ -56,7 +56,7 @@ test('a participant scores themselves with an existing archer and a same-name gu
   const before=await boot(admin);
   const library=(client:APIRequestContext,account:string)=>api<PracticeLibrary>(client,'/quick-practice',{action:'library',offset:0,actor:account,siteId:before.siteId,generation:before.generation});
   await page.goto(origin+'/');await login();
-  await press(page.locator('.connection'));await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+  await press(page.locator('.connection'));await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
   await press(button('Close device status'));
   await nav('Quick practice');
   await expect(page.locator('.quick')).toContainText('Always private');
@@ -81,12 +81,12 @@ test('a participant scores themselves with an existing archer and a same-name gu
   await press(button('Next Archer'));await score('7','8','9');
   await press(button('Next Archer'));await score('3','4','5');
   await finish();
-  await expect(page.getByText(/Your card will appear in My shooting/)).toBeVisible();
+  await expect(page.getByText(/Your card appears in My shooting/)).toBeVisible();
   await press(page.getByRole('group',{name:'Choose a scorecard'}).getByRole('button').nth(1));
-  await expect(page.getByText('Sharing will be available after this practice syncs.')).toBeVisible();
+  await expect(page.getByText('You can share once this practice is sent.')).toBeVisible();
   await reloadOffline(page);await login(true);await nav('Quick practice');
   await press(page.getByRole('button',{name:/Jordan.*Review/}));
-  await expect(page.getByText(/Your card will appear in My shooting/)).toBeVisible();
+  await expect(page.getByText(/Your card appears in My shooting/)).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText('Saved to My shooting')).toBeVisible({timeout:30000});
   await expect(button('Share scorecard')).toHaveCount(0);

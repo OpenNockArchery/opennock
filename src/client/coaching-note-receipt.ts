@@ -7,7 +7,7 @@ export type ReceivedNote=Note&{_version:number};
 
 /** Replays may return a newer head, but must contain this exact committed revision. */
 export function checkedNoteReceipt(value:unknown,request:NoteCommand,authorId:string):{note:ReceivedNote}{
- const fail=()=>{throw new Error('The note receipt could not be verified. The original command remains saved for retry.');};
+ const fail=()=>{throw new Error('We couldn’t confirm your note was saved. It’s still on this device. Try again.');};
  if(!value||typeof value!=='object'||!('note' in value))return fail();
  const note=(value as {note:ReceivedNote}).note;
  if(!note||typeof note!=='object'||note.id!==request.id||note.authorId!==authorId||note.entryId!==request.entryId||note.eventId!==request.eventId||roundIdOf(note)!==request.roundId||note.end!==request.end||note.kind!==request.kind||request.side&&(note.side??'coach')!==request.side||!Array.isArray(note.history)||!Number.isSafeInteger(note._version)||note._version!==note.revision)return fail();

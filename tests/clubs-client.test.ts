@@ -22,7 +22,7 @@ describe('club read projections bind current permitted scope',()=>{
   const list=checkedClubList({...scope,revision:20,canCreate:false,clubs:[{club:{id:clubId,name:'North',active:true,revision:1},actions:['roster']}]},scope);
   expect(list.clubs[0].actions).toEqual(['roster']);expect(checkedClubDetail(detail(),scope,clubId).people[0]).toEqual({id:'young-archer',name:'Young Archer',bowTypes:['Recurve']});
  });
- it.each(['siteId','generation','clubId'] as const)('rejects a detail response for another %s',field=>{const value=detail();(value as Record<string,unknown>)[field]=field==='generation'?4:'foreign';expect(()=>checkedClubDetail(value,scope,clubId)).toThrow('could not be verified');});
+ it.each(['siteId','generation','clubId'] as const)('rejects a detail response for another %s',field=>{const value=detail();(value as Record<string,unknown>)[field]=field==='generation'?4:'foreign';expect(()=>checkedClubDetail(value,scope,clubId)).toThrow('Couldn’t confirm this');});
  it.each(['coachIds','guardianIds','email','fields'])('rejects unintended private person field %s',field=>{const value=detail();Object.assign(value.people[0],{[field]:field==='fields'?{private:'text'}:['private-id']});expect(()=>checkedClubDetail(value,scope,clubId)).toThrow();});
  it('rejects unrelated authority and roster scope, duplicate IDs, unbounded pages and phantom capabilities',()=>{
   for(const mutate of [(v:ReturnType<typeof detail>)=>{Object.assign(v.memberships[0],{clubId:'south'});},(v:ReturnType<typeof detail>)=>{v.people.push(v.people[0]);},(v:ReturnType<typeof detail>)=>{v.memberships=Array.from({length:26},()=>current('membership'));},(v:ReturnType<typeof detail>)=>{v.actions=['metadata'];},(v:ReturnType<typeof detail>)=>{v.club.historyCount=2;}]){const value=detail();mutate(value);expect(()=>checkedClubDetail(value,scope,clubId)).toThrow();}
@@ -32,8 +32,8 @@ describe('club read projections bind current permitted scope',()=>{
  it('merges same-snapshot pages without duplicates and refuses stale or foreign page composition',()=>{
   const first=checkedClubDetail(detail(),scope,clubId),second=checkedClubDetail({...detail(),people:[...detail().people,{id:'second',name:'Second permitted person',bowTypes:[]}],peopleNext:'second'},scope,clubId);
   expect(mergeClubPage(first,second,'people').people.map(value=>value.id)).toEqual(['young-archer','second']);
-  expect(()=>mergeClubPage(first,{...second,revision:21},'people')).toThrow('data changed');expect(()=>mergeClubPage(first,{...second,generation:4},'people')).toThrow('data changed');
-  expect(()=>mergeClubPage(first,{...second,people:[{...second.people[0],name:'Contradictory same revision'}]},'people')).toThrow('could not be verified');
+  expect(()=>mergeClubPage(first,{...second,revision:21},'people')).toThrow('This club changed');expect(()=>mergeClubPage(first,{...second,generation:4},'people')).toThrow('This club changed');
+  expect(()=>mergeClubPage(first,{...second,people:[{...second.people[0],name:'Contradictory same revision'}]},'people')).toThrow('Couldn’t confirm this');
  });
  it('resolves an exact off-page relationship and distinguishes verified absence from a wrong target',()=>{
   const value={...scope,revision:20,clubId,kind:'membership',targetId:'young-archer',record:current('membership')};expect(checkedClubRelationship(value,scope,clubId,'membership','young-archer').record?.revision).toBe(1);
@@ -57,7 +57,7 @@ describe('club commands and receipts',()=>{
   const command=request('membership'),draft:ClubDraft={commandId:command.commandId,id:command.id,expectedVersion:0,definition:command.definition,reason:command.reason,newPerson:{id:'young-archer',name:' Young Archer ',bowTypes:[' Recurve ']}};
   const body=clubRequest('membership',draft,scope);expect(body.newPerson).toEqual({id:'young-archer',name:'Young Archer',bowTypes:['Recurve']});
   const value={...receipt('membership',body),person:body.newPerson};expect(checkedClubReceipt(value,scope,'membership',body,actorId).person).toEqual(body.newPerson);
-  expect(()=>clubRequest('membership',{...draft,newPerson:{...draft.newPerson!,bowTypes:[]}},scope)).toThrow('bow capability');
+  expect(()=>clubRequest('membership',{...draft,newPerson:{...draft.newPerson!,bowTypes:[]}},scope)).toThrow('Choose a bow');
   expect(()=>clubRequest('membership',{...draft,newPerson:{...draft.newPerson!,id:'another-person'}},scope)).toThrow();
   expect(()=>checkedClubReceipt({...value,person:{...body.newPerson,guardianIds:['inferred-adult']}},scope,'membership',body,actorId)).toThrow();
   expect(()=>checkedClubReceipt({...value,person:undefined},scope,'membership',body,actorId)).toThrow();
@@ -106,7 +106,7 @@ describe('encrypted club command recovery',()=>{
  });
  it.each(['club','membership'] as const)('retains uncertain new %s commands, and known rejection drafts when create permission or existing IDs conflict',async kind=>{
   const base:ClubDraft={commandId:crypto.randomUUID(),id:kind==='club'?'new-club':'new-timeline',expectedVersion:0,definition:kind==='club'?definitions.club:{...definitions.membership,personId:'new-person-id'},reason:'Reviewed create',...(kind==='membership'?{newPerson:{id:'new-person-id',name:'New unclaimed archer',bowTypes:['Recurve']}}:{})},save=vi.fn(async()=>{}),controller=new CoachingDraft({readDraft:()=>undefined,saveDraft:save},'create',()=>base);
-  await expect(controller.send(value=>clubRequest(kind,value,scope) as unknown as Record<string,unknown>,async()=>{throw new Error('Lost response');},()=>base)).rejects.toThrow('Lost response');const uncertain=controller.snapshot().value,read=vi.fn();await expect(reviewClubDraft(controller,kind,scope,read)).rejects.toThrow('outcome is uncertain');expect(read).not.toHaveBeenCalled();expect(controller.snapshot().value).toBe(uncertain);
+  await expect(controller.send(value=>clubRequest(kind,value,scope) as unknown as Record<string,unknown>,async()=>{throw new Error('Lost response');},()=>base)).rejects.toThrow('Lost response');const uncertain=controller.snapshot().value,read=vi.fn();await expect(reviewClubDraft(controller,kind,scope,read)).rejects.toThrow('can’t tell if your last change was saved');expect(read).not.toHaveBeenCalled();expect(controller.snapshot().value).toBe(uncertain);
   await expect(controller.send(value=>clubRequest(kind,value,scope) as unknown as Record<string,unknown>,async()=>{throw new ApiFailure('Known rejection',409);},()=>base)).rejects.toThrow('Known rejection');save.mockClear();const rejected=controller.snapshot().value;
   const values=kind==='club'?[{...scope,revision:21,canCreate:false,clubs:[]},{...scope,revision:21,canCreate:true,clubs:[{club:{id:base.id,name:'Already recorded',active:true,revision:1},actions:['metadata']}]}]:[{...detail(),canCreatePerson:false},{...detail(),people:[...detail().people,{id:'new-person-id',name:'Existing person',bowTypes:['Recurve']}]},{...detail(),memberships:[{...current('membership'),id:base.id,personId:'new-person-id'}]}];
   for(const value of values){await expect(reviewClubDraft(controller,kind,scope,async()=>value)).rejects.toThrow();expect(controller.snapshot().value).toBe(rejected);expect(save).not.toHaveBeenCalled();}
@@ -117,7 +117,7 @@ describe('encrypted club command recovery',()=>{
   await expect(controller.send(value=>clubRequest('club',value,f.data) as unknown as Record<string,unknown>,send,fresh)).rejects.toThrow('Lost');await f.vault.lock();
   const reopened=await Vault.unlock(f.data.user.email,f.password),restored=new CoachingDraft(reopened,key,fresh);expect(restored.snapshot().value.submitted).toEqual(original);
   const result={...receipt('club',original!),siteId:f.data.siteId,record:{...receipt('club',original!).record,history:[{...receipt('club',original!).record.history[0],actorId:f.data.user.id}]}};
-  await expect(restored.send(()=>({wrong:true}),async body=>checkedClubReceipt({...result,commandId:crypto.randomUUID()},f.data,'club',body as unknown as ClubCommand,f.data.user.id),fresh)).rejects.toThrow('could not be verified');expect(reopened.readDraft<ClubDraft>(key)?.submitted).toEqual(original);
+  await expect(restored.send(()=>({wrong:true}),async body=>checkedClubReceipt({...result,commandId:crypto.randomUUID()},f.data,'club',body as unknown as ClubCommand,f.data.user.id),fresh)).rejects.toThrow('Couldn’t confirm this');expect(reopened.readDraft<ClubDraft>(key)?.submitted).toEqual(original);
   const create=vi.fn(()=>({wrong:true}));await restored.send(create,async body=>{expect(body).toEqual(original);return checkedClubReceipt(result,f.data,'club',body as unknown as ClubCommand,f.data.user.id);},fresh);expect(create).not.toHaveBeenCalled();expect(reopened.readDraft(key)).toBeUndefined();await reopened.lock();
  });
  it('does not transmit after local draft failure and retains confirmed command after clear failure',async()=>{

@@ -91,7 +91,7 @@ function SpectatorCode({data,enabled,show}:{data:AudienceResults;enabled:boolean
    }
    const image=await QRCode.toDataURL(audienceUrl(location.origin,token,'spectator'),{margin:4,width:384});
    if(!request.signal.aborted)show({image,token});
-  }catch{setError('Unable to verify this spectator link.');}
+  }catch{setError('Couldn’t check this link. Try again.');}
   finally{clearTimeout(timer);setBusy(false);}
  }
  return enabled?<button onClick={()=>show(undefined)}>Remove spectator QR</button>:
@@ -176,7 +176,7 @@ export function VenueDisplay({data,round,onRound,refresh,checking,checkedAt,dela
    <div className="venue-brand"><b>OPEN NOCK</b><span>{data.mode==='published'?'Published':data.event.hold?holdStateLabels[data.event.hold.state]:eventState(data.event.status)}</span></div>
   </header>
   <HoldNotice hold={data.event.hold} className="venue-hold"/>
-  {error?<p className="venue-issue" role="alert">{error} Check the last update — it may be stale.</p>:
+  {error?<p className="venue-issue" role="alert">{error} These scores may be out of date.</p>:
    delayed&&<p className="venue-issue" role="status" aria-label="Audience connection">{online?'Updates delayed':'Offline'} · Last checked {checkedAt&&clock(checkedAt)}</p>}
   <section aria-label="Venue rotation">
    <div role="status" aria-label="Venue rotation" className="venue-progress">
@@ -184,7 +184,7 @@ export function VenueDisplay({data,round,onRound,refresh,checking,checkedAt,dela
     {info&&<span>Page {info.page} of {info.pages}</span>}
     {arrows&&<span>Arrows low to high</span>}
     <span className="venue-update">{timestamp?'Updated '+clock(timestamp):'Waiting for scores'}</span>
-    <span className="venue-accessible">{name} · {data.rows.length} permitted entries</span>
+    <span className="venue-accessible">{name} · {data.rows.length} entries</span>
    </div>
    <div className={'venue-content'+(arrows?' with-arrows':'')}>
     <Rankings rows={rows}/>

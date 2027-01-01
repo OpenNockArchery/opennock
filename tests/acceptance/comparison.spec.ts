@@ -116,7 +116,7 @@ test('private comparisons from actual rounds, team trends, incomplete records, d
  await page.getByLabel('Compare from',{exact:true}).fill('2026-11-12');
  await page.getByLabel('Compare through',{exact:true}).fill('2026-11-17');
  await expect(counts).toHaveText(['0','0','0','0']);
- await expect(result).toContainText('No permitted club members overlap these dates');
+ await expect(result).toContainText('No club members to show for these dates');
  await saved.selectOption('');
  await group.selectOption('team:'+cohortId);
  await box('Team setup').selectOption(JSON.stringify([preset.id,1,'Recurve',18,'m','40 cm']));
@@ -171,7 +171,7 @@ test('private comparisons from actual rounds, team trends, incomplete records, d
  await expect(cup).toHaveAttribute('aria-current','true');
  await expect(counts).toHaveText(['4','2','5','1']);
  await expect(result.getByRole('article',{name:'Round details'})).toContainText('Autumn cup');
- await press(page.locator('.connection'));await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+ await press(page.locator('.connection'));await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
  await press(button('Close device status'));
  await context.setOffline(true);await reloadOffline(page);await enter(true);await nav('Coaching');await box('Archer').selectOption(people[0].id);
  await openSection(page,'Compare');await expect(row('Mean round total')).toHaveText(['246.00','241.50','-4.50 points']);await openSection(page,'Team tracker');

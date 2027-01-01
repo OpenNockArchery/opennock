@@ -19,7 +19,7 @@ import {readJson} from './request';
 import {staticResponse} from './static-response';
 import {HTTPException} from 'hono/http-exception';
 
-const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Account services are temporarily unavailable. Your saved workspace records are unchanged.');
+const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Accounts aren’t available right now. Try again shortly.');
 function origin(value:unknown,local:boolean):value is string{
  if(typeof value!=='string')return false;
  try{const url=new URL(value);return url.origin===value&&!url.username&&!url.password&&(url.protocol==='https:'||local&&url.protocol==='http:');}catch{return false;}
@@ -63,7 +63,7 @@ async function destinations(env:Env,records:DirectoryReservation[]):Promise<Work
  return result;
 }
 const invitationRequest=z.object({workspaceId:z.string().min(1).max(200),token:z.string().regex(/^[a-f0-9]{64}$/)}).strict();
-const invalidInvitation=()=>new HostedEnrollmentError(403,'identity-required','This invitation is unavailable for this account. Check the original link and sign in with its intended verified account.');
+const invalidInvitation=()=>new HostedEnrollmentError(403,'identity-required','This invitation doesn’t work for this account. Sign in with the email address it was made for, or ask for a new link.');
 /** Only the immutable operator catalog chooses a binding. The browser supplies
  * an ID to validate, never a hostname, database binding or account identity. */
 async function invitationWorkspace(env:Env,identity:IdentityProviderContext,workspaceId:string){
@@ -126,17 +126,17 @@ export async function transferWorkspaceOwnership(env:Env,user:User,input:unknown
  let record=await readHostedOwnership(context,actor,value.commandId);
  if(record){
   const r=record.reservation;
-  if(r.workspaceId!==config.workspaceId||r.siteId!==config.siteId||r.fromUserId!==user.id||r.toUserId!==value.userId||r.generation!==value.expectedGeneration||r.expectedRevision!==value.expectedRevision||r.expectedOwnerEpoch!==value.expectedOwnerEpoch||r.expectedTargetEpoch!==value.expectedTargetEpoch||r.reviewHash!==value.reviewHash||r.reason!==value.reason)throw new HostedEnrollmentError(409,'command-conflict','This ownership command already identifies a different review. Open account transfer recovery to check its result.');
+  if(r.workspaceId!==config.workspaceId||r.siteId!==config.siteId||r.fromUserId!==user.id||r.toUserId!==value.userId||r.generation!==value.expectedGeneration||r.expectedRevision!==value.expectedRevision||r.expectedOwnerEpoch!==value.expectedOwnerEpoch||r.expectedTargetEpoch!==value.expectedTargetEpoch||r.reviewHash!==value.reviewHash||r.reason!==value.reason)throw new HostedEnrollmentError(409,'command-conflict','This transfer was already started. Open account transfer recovery to check its result.');
  }else{
   const current=await reviewHostedOwnership(env,user,value.userId),review=current.review;
-  if(review.generation!==value.expectedGeneration||review.revision!==value.expectedRevision||review.reviewHash!==value.reviewHash||current.from.epoch!==value.expectedOwnerEpoch||current.to.epoch!==value.expectedTargetEpoch||current.from.subject!==actor.subject||current.from.issuer!==actor.issuer||current.to.issuer!==actor.issuer)throw new HostedEnrollmentError(409,'command-conflict','Ownership or membership changed. Review the intended new owner again.');
+  if(review.generation!==value.expectedGeneration||review.revision!==value.expectedRevision||review.reviewHash!==value.reviewHash||current.from.epoch!==value.expectedOwnerEpoch||current.to.epoch!==value.expectedTargetEpoch||current.from.subject!==actor.subject||current.from.issuer!==actor.issuer||current.to.issuer!==actor.issuer)throw new HostedEnrollmentError(409,'command-conflict','Something changed. Review the new owner again.');
   record=await reserveHostedOwnership(context,actor,{commandId:value.commandId,workspaceId:config.workspaceId,siteId:config.siteId,generation:review.generation,fromUserId:user.id,toSubject:current.to.subject,toUserId:current.to.userId,expectedOwnerEpoch:current.from.epoch,expectedTargetEpoch:current.to.epoch,expectedRevision:review.revision,reviewHash:review.reviewHash,reason:value.reason});
  }
  if(record.status!=='reserved')return ownershipResult(record);
  // Recovery reads the original reservation. It must never manufacture another
  // transfer or release quota based on an absent receipt while one may commit.
  let outcome=await readHostedOwnershipOutcome(env,record.reservation);
- if(!outcome){try{outcome={status:'transferred',receipt:await transferHostedOwner(env,user,record.reservation)};}catch(error){if(error instanceof HostedEnrollmentError&&error.status===409)throw new HostedEnrollmentError(409,'command-conflict','Ownership changed during this review. Open account transfer recovery to check or cancel the original transfer before starting another.');throw error;}}
+ if(!outcome){try{outcome={status:'transferred',receipt:await transferHostedOwner(env,user,record.reservation)};}catch(error){if(error instanceof HostedEnrollmentError&&error.status===409)throw new HostedEnrollmentError(409,'command-conflict','Ownership changed while you were reviewing. Open account transfer recovery to check or cancel this transfer before you start another.');throw error;}}
  return ownershipResult(await completeHostedOwnership(context,actor,record.reservation.id,outcome));
 }
 
@@ -276,7 +276,7 @@ async function identityRoute(request:Request,env:Env,identity:IdentityProviderCo
   await sweepWorkspaces(env,identity,revocation);
   return createIdentityProvider(identity).api.signOut({headers:request.headers,asResponse:true});
  }
- const actor=await accountActor(identity,request);if(!actor)return Response.json({error:'Sign in with a verified account to continue.'},{status:401});
+ const actor=await accountActor(identity,request);if(!actor)return Response.json({error:'Confirm your email address, then sign in again.'},{status:401});
  if(path==='/api/hosted/ownership'&&request.method==='GET'){
   const [pending,recent]=await Promise.all([listHostedOwnership(context,actor),listRecentHostedOwnership(context,actor)]);
   // A completion between the two reads may appear in both. Prefer its durable
@@ -293,7 +293,7 @@ async function identityRoute(request:Request,env:Env,identity:IdentityProviderCo
   const commandId=z.uuid().safeParse(ownershipAction[1]),body=z.object({}).strict().safeParse(await readJson(request,16_384));
   if(!commandId.success||!body.success)throw new HostedEnrollmentError(400,'invalid-request','The ownership recovery request is invalid.');
   let record=await readHostedOwnership(context,actor,commandId.data);
-  if(!record)throw new HostedEnrollmentError(403,'identity-required','This ownership transfer is unavailable for this account.');
+  if(!record)throw new HostedEnrollmentError(403,'identity-required','This account didn’t start that ownership transfer.');
   if(record.status==='reserved'){
    const target=await invitationWorkspace(env,identity,record.reservation.workspaceId);
    const outcome=ownershipAction[2]==='cancel'?await cancelHostedOwnership(target.selected,record.reservation):await readHostedOwnershipOutcome(target.selected,record.reservation);
@@ -317,7 +317,7 @@ async function identityRoute(request:Request,env:Env,identity:IdentityProviderCo
  }
  if(path==='/api/hosted/workspaces'&&request.method==='POST'){
   const eligible=await identity.db.prepare('SELECT 1 FROM identity_customers WHERE user_id=? AND active=1').bind(actor.subject).first();
-  if(!eligible)return Response.json({error:'This account needs a hosted workspace invitation before it can create a workspace.'},{status:403});
+  if(!eligible)return Response.json({error:'This account can’t create a workspace yet. You need an invitation first.'},{status:403});
   const input=await readJson(request,16_384);
   const record=await provisionWorkspace(context,actor,input as {commandId:string;name:string},async reservation=>{
    const selected=await resolveWorkspaceEnv(new Request(new URL('/api/session',reservation.origin)),env),config=hostedConfig(selected);

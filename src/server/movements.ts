@@ -54,16 +54,16 @@ async function executeMovement(env:Env,user:User,value:Input,requestHash:string)
   if(!context)deny('Round not found.',404);
   // Ask for permission before anything that depends on the round's records, so a refusal says nothing about them.
   if(!user.roles.includes('admin')&&value.entries.some(entry=>!laneGrants(user,data.grants,value.eventId,value.roundId,entry.entryId).length))deny('You need permission to change these assignments.',403);
-  if(context.round.status==='closed'||['published','closed'].includes(context.event.body.status))deny('This round is closed. Reopen it through the authorized review flow before changing future assignments.',409);
+  if(context.round.status==='closed'||['published','closed'].includes(context.event.body.status))deny('This round is closed. Reopen it before moving archers.',409);
   const preset=roundPreset(data,context.round);if(!preset)deny('Pinned round rules are unavailable.',409);
-  if(value.firstEnd>preset.ends)deny('Choose an effective end in this round.');
+  if(value.firstEnd>preset.ends)deny('Choose an end in this round.');
   const entries=data.entries.filter(entry=>entry.eventId===value.eventId),group=value.groupId?data.groups.find(group=>group.id===value.groupId&&group.eventId===value.eventId):undefined;
   if(value.groupId&&!group)deny('Choose a group in this event.');
   if(value.laneId&&!data.lanes.some(lane=>lane.id===value.laneId))deny('Choose an existing lane.');
   const scope={eventId:value.eventId,roundId:value.roundId,end:value.firstEnd};
   const resolution=(entry:Entry)=>assignmentAt(data,{...scope,entryId:entry.id});
   const hasHistory=(entry:Entry)=>data.laneVisits.some(visit=>visit.eventId===value.eventId&&roundIdOf(visit)===value.roundId&&visit.entryId===entry.id);
-  const effectiveGroup=(entry:Entry):string|null=>{const result=resolution(entry);if(result.status==='ambiguous'||result.status==='missing'&&hasHistory(entry))deny('An entry has missing or conflicting assignment history. Review it before moving the group.',409);return result.status==='resolved'?result.visit.groupId:entry.groupId;};
+  const effectiveGroup=(entry:Entry):string|null=>{const result=resolution(entry);if(result.status==='ambiguous'||result.status==='missing'&&hasHistory(entry))deny('An archer’s lane history is unclear. Review it before moving the group.',409);return result.status==='resolved'?result.visit.groupId:entry.groupId;};
   const groupMembers=(groupId:string)=>entries.filter(entry=>{
     // An unrelated entry with damaged history cannot change this group's
     // membership. A possible past/present member still requires resolution.
@@ -72,24 +72,24 @@ async function executeMovement(env:Env,user:User,value:Input,requestHash:string)
   });
   let affected:Entry[];
   if(value.kind==='group-move'){
-    if(!group||value.entryId)deny('Choose one group for this movement.');
+    if(!group||value.entryId)deny('Choose one group to move.');
     affected=groupMembers(group.id);
   }else{
     if(!value.entryId)deny('Choose one entry for this change.');
     const entry=entries.find(entry=>entry.id===value.entryId);if(!entry)deny('Entry not found.',404);affected=[entry];
-    if(value.kind==='entry-assignment'&&!Object.hasOwn(value,'groupId'))deny('Explicitly choose a group or leave this entry ungrouped.');
+    if(value.kind==='entry-assignment'&&!Object.hasOwn(value,'groupId'))deny('Choose a group or leave this archer ungrouped.');
   }
-  if(!sameSet(value.entries.map(entry=>entry.entryId),affected.map(entry=>entry.id)))deny('Group membership or the selected entries changed. Review every affected entry before applying.',409);
+  if(!sameSet(value.entries.map(entry=>entry.entryId),affected.map(entry=>entry.id)))deny('The group changed. Review the archers before applying.',409);
   const assignments=new Map(affected.map(entry=>[entry.id,resolution(entry)]));
   const sourceVisits:LaneVisit[]=[],guards:Guard[]=[...roundGuards(context)],guardedGrants=new Set<string>();
   for(const entry of affected){
     const expected=value.entries.find(item=>item.entryId===entry.id)!,resolved=assignments.get(entry.id)!;
     if(resolved.status==='ambiguous'||resolved.status==='missing'&&hasHistory(entry))deny('Assignment history is missing or ambiguous. Keep the original records and review this entry.',409);
     const current=resolved.status==='resolved'?resolved.visit:undefined;
-    if((current?.id??null)!==expected.expectedVisitId)deny('An assignment changed. Refresh the movement preview before applying.',409);
+    if((current?.id??null)!==expected.expectedVisitId)deny('An assignment changed. Preview the move again.',409);
     const history=data.laneVisits.filter(visit=>visit.eventId===value.eventId&&roundIdOf(visit)===value.roundId&&visit.entryId===entry.id);
-    if(history.some(visit=>!visit.supersededAt&&visit.firstEnd>value.firstEnd))deny('A later assignment is already scheduled. Changes must follow the existing end sequence.',409);
-    if(data.scores.some(score=>score.eventId===value.eventId&&roundIdOf(score)===value.roundId&&score.entryId===entry.id&&score.receivedAt&&score.end>=value.firstEnd))deny('Received scores already use this end or a later end. Choose a future end or apply an attributable context correction.',409);
+    if(history.some(visit=>!visit.supersededAt&&visit.firstEnd>value.firstEnd))deny('A later move is already planned. Choose an end after it.',409);
+    if(data.scores.some(score=>score.eventId===value.eventId&&roundIdOf(score)===value.roundId&&score.entryId===entry.id&&score.receivedAt&&score.end>=value.firstEnd))deny('This end or a later one already has scores. Choose a later end.',409);
     if(!user.roles.includes('admin')){
       const authority=laneGrants(user,data.grants,value.eventId,value.roundId,entry.id);
       if(!authority.length)deny('You need permission to change these assignments.',403);
@@ -106,12 +106,12 @@ async function executeMovement(env:Env,user:User,value:Input,requestHash:string)
   const currentGroup=singleCurrent.status==='resolved'?singleCurrent.visit.groupId:single.groupId;
   const currentLane=singleCurrent.status==='resolved'?singleCurrent.visit.laneId:currentGroup?data.groups.find(group=>group.id===currentGroup)?.laneId??null:single.laneId;
   const targetGroup=value.kind==='group-move'?group!.id:value.kind==='entry-setup'?currentGroup:value.groupId??null;
-  if(value.kind==='entry-setup'&&((Object.hasOwn(value,'groupId')&&value.groupId!==currentGroup)||value.laneId!==currentLane))deny('Setup changes retain the current group and lane. Use an explicit assignment change to move this entry.');
+  if(value.kind==='entry-setup'&&((Object.hasOwn(value,'groupId')&&value.groupId!==currentGroup)||value.laneId!==currentLane))deny('A setup change can’t move an archer. Change their group or lane separately.');
   if(value.kind==='entry-assignment'&&group){
     const members=groupMembers(group.id),lanes=new Set(members.map(entry=>{const current=resolution(entry);return current.status==='resolved'?current.visit.laneId:group.laneId;}));
     const inherited=members.length?[...lanes][0]:group.laneId;
-    if(lanes.size>1)deny('The destination group has conflicting lane assignments. Review the group before joining.',409);
-    if(value.laneId!==inherited)deny('Joining this group must inherit its effective lane. Review the destination before applying.');
+    if(lanes.size>1)deny('Archers in this group are on different lanes. Review the group before joining.',409);
+    if(value.laneId!==inherited)deny('Archers in this group use its lane. Review the group first.');
   }
   const at=now(),visits:LaneVisit[]=affected.map(entry=>{
     const setup=value.entries.find(item=>item.entryId===entry.id)!,resolved=assignments.get(entry.id)!,previous=resolved.status==='resolved'?resolved.visit:undefined;
@@ -126,7 +126,7 @@ async function executeMovement(env:Env,user:User,value:Input,requestHash:string)
     const mine=assignmentAt(nextData,{...scope,entryId:entry.id});
     if(mine.status!=='resolved')deny('The proposed movement would create ambiguous history.',409);
     const prior=assignments.get(entry.id)!,before=prior.status==='resolved'?prior.visit:undefined,after=mine.visit;
-    if(!before?.setup||before.setup.bow!==after.setup!.bow||capturedDivision(entry,before.setup.division)!==capturedDivision(entry,after.setup!.division)||before.distance!==after.distance||before.unit!==after.unit||before.face!==after.face)warnings.add(`Archer #${entry.archerNumber} has a changed or newly recorded setup. Equipment readiness needs review; prior checks do not confirm this setup.`);
+    if(!before?.setup||before.setup.bow!==after.setup!.bow||capturedDivision(entry,before.setup.division)!==capturedDivision(entry,after.setup!.division)||before.distance!==after.distance||before.unit!==after.unit||before.face!==after.face)warnings.add(`Archer #${entry.archerNumber} has a new or changed setup. Check their equipment again.`);
     const others=entries.filter(other=>other.id!==entry.id&&other.archerId===entry.archerId&&other.status==='accepted').flatMap(placement);
     // One conflict, one warning: a different lane already says they are apart.
     if(others.some(other=>after.laneId&&other.laneId&&after.laneId!==other.laneId))warnings.add(`Archer #${entry.archerNumber} has another entry on a different lane for this end.`);
@@ -141,11 +141,11 @@ async function executeMovement(env:Env,user:User,value:Input,requestHash:string)
   let saved:boolean;
   try{saved=await commit(env.DB,state,user,[...pinRound(context),{collection:'movements',id:movement.id,before:null,body:movement}],{kind:'round-movement',before:auditBefore,after:movement,reason:value.reason},guards,marker=>appendVisits(env.DB,state,visits,marker),state.revision);}
   catch(error){const raced=await get<Movement>(env.DB,state.generation,'movements',value.id);if(raced)return replay(env,state,user,raced.body,requestHash);throw error;}
-  if(!saved){const raced=await get<Movement>(env.DB,state.generation,'movements',value.id);if(raced)return replay(env,state,user,raced.body,requestHash);deny('Assignments, scores or authority changed during this movement. Refresh and review before applying.',409);}
+  if(!saved){const raced=await get<Movement>(env.DB,state.generation,'movements',value.id);if(raced)return replay(env,state,user,raced.body,requestHash);deny('Something changed during this move. Refresh and review it.',409);}
   return {movement,visits,warnings:movement.warnings};
 }
 export async function saveMovement(env:Env,user:User,input:unknown){
-  const parsed=schema.safeParse(input);if(!parsed.success)deny('Choose a round, effective end, assignment and actual setup for every affected entry.');
+  const parsed=schema.safeParse(input);if(!parsed.success)deny('Choose a round, end, lane and setup for each archer.');
   const requestHash=await hash(JSON.stringify(parsed.data));
   try{return await executeMovement(env,user,parsed.data,requestHash);}
   catch(error){

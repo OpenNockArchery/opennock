@@ -64,11 +64,11 @@ function RoundChoice({history,scope,setup,preset,data,vault,onReview}:Props&{his
    <span>{rounds.length} selected · {result.included.length} included</span>
    {!!rounds.length&&<button onClick={()=>{patch({rounds:[]});setChoosing(true);}}>Clear selection</button>}
   </div>
-  {problem&&<p role="alert">Could not remember these choices on this device. Your scores are unchanged.</p>}
+  {problem&&<p role="alert">Couldn’t save these choices on this device.</p>}
   {result.issues.map(issue=><p role="alert" className="notice" key={issue}>{issue}</p>)}
   {candidates&&<section className="comparison-picker" aria-label="Choose individual rounds">
    <h3>Choose rounds</h3>
-   <p>Only rounds you select are compared. The selection stays on this device.</p>
+   
    {scope.mode!=='double'&&<label className="comparison-check"><input type="checkbox" checked={includeProvisional} onChange={e=>patch({includeProvisional:e.target.checked})}/>Include complete provisional records</label>}
    <div className="comparison-choices">
     {(['practice','competition'] as const).map(type=>{
@@ -96,7 +96,7 @@ function RoundChoice({history,scope,setup,preset,data,vault,onReview}:Props&{his
   {!!absent.length&&<div role="status" className="notice">
    {absent.map(r=><p key={r.id}>{history.rows.find(h=>h.id===r.id)?.roundName??'Selected round'} · {r.reason} <button onClick={()=>patch({rounds:rounds.filter(x=>roundIdentity(x)!==r.id)})}>Remove from selection</button></p>)}
   </div>}
-  {result.active.map(r=><p key={r.id} className="notice">{r.eventName} · {r.roundName} is now incomplete and is excluded.</p>)}
+  {result.active.map(r=><p key={r.id} className="notice">{r.eventName} · {r.roundName} isn’t complete, so it’s left out.</p>)}
   {!!rounds.length&&result.status==='ready'&&<ComparisonWorksheet individual data={data} result={result} definition={definition} population={history.person.name} onReview={onReview}/>}
   <MetricEditor metrics={metrics} preset={preset} onChange={metrics=>patch({metrics})}/>
  </>;

@@ -80,7 +80,7 @@ test('season trend, evidence, drill-down, dates, correction and protected device
  await expect(assignments).not.toContainText(/unassigned|no lane|lane unknown|unknown lane/i);
  await press(button('Back to progress'));
  await box('Scoring mode').selectOption('double');
- await expect(overview).toContainText('No qualifying scores');await expect(overview).toContainText('No qualifying evidence');
+ await expect(overview).toContainText('No qualifying scores');await expect(overview).toContainText('Nothing counted yet');
  await expect(overview).toContainText('6 of 8 complete');await expect(chart).toHaveCount(0);
  await box('Scoring mode').selectOption('all');
  await box('Season').selectOption('custom');
@@ -91,7 +91,7 @@ test('season trend, evidence, drill-down, dates, correction and protected device
  await expect(box('Individual round')).toHaveValue(rounds[4]);await expect(review).toContainText('Selected end 1');
  await press(button('Back to progress'));
  await press(overview.locator('.season-goal').filter({hasText:'Indoor score'}).getByRole('button',{name:'Review goal'}));
- await expect(box('Goal to create or revise')).toHaveValue(scoreId);await openSection(page,'Season');
+ await expect(box('Choose a goal')).toHaveValue(scoreId);await openSection(page,'Season');
  const current=(await snapshot()).scores.find(r=>r.entryId===entry.id&&r.roundId===rounds[5]&&r.end===1)!;
  await send('/corrections',{operationId:uuid(),scoreId:current.id,expectedRevision:current.revision,marks:current.marks.map(m=>({...m,symbol:'4'})),orderKnown:false,outOfOrder:false,reason:'Confirmed from the original end sheet.'});
  await expect(overview.locator('.season-best')).toContainText('161 / 300');
@@ -101,7 +101,7 @@ test('season trend, evidence, drill-down, dates, correction and protected device
  await openSection(page,'Goals');await expect(page.getByRole('region',{name:'Goal progress'})).toContainText('161 / 200 points');
  await openSection(page,'Season');
  await expect(overview).toContainText('Keep the same anchor');
- await press(page.locator('.connection'));await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+ await press(page.locator('.connection'));await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
  await press(button('Close device status'));
  await context.setOffline(true);await reloadOffline(page);await enter(true);await nav('Coaching');await box('Archer').selectOption(person.id);
  await expect(page.getByLabel('Season starts',{exact:true})).toHaveValue('2026-11-07');await expect(chart).toContainText('of 3');
@@ -229,6 +229,6 @@ test('authorized round overview separates confirmed totals, partial ends and rec
  await capture('10-diagnostics',diagnostics);
  await press(pairs.getByRole('button',{name:/Below target/}));await expect(page.locator('#end-detail select').first()).toHaveValue('9');
  await expect(worksheet.getByRole('button',{name:'End 9',exact:true})).toBeInViewport();
- await press(diagnostics.getByRole('button',{name:'Edit definitions'}));
- await expect(page.getByRole('form',{name:'Individual diagnostic definitions'})).toBeVisible();
+ await press(diagnostics.getByRole('button',{name:'Edit settings'}));
+ await expect(page.getByRole('form',{name:'Analysis settings'})).toBeVisible();
 });

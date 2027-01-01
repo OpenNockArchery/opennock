@@ -1,7 +1,7 @@
 import {useSyncExternalStore} from 'react';
 
 export type ShellState = {status:'preparing'|'repairing'|'ready'|'update-ready'|'unavailable'|'failed';message:string;canRepair:boolean};
-let state:ShellState={status:'preparing',message:'Preparing this app for offline reopening…',canRepair:false};
+let state:ShellState={status:'preparing',message:'Getting ready to work offline…',canRepair:false};
 const listeners=new Set<()=>void>();
 const subscribe=(listener:()=>void)=>{listeners.add(listener);return()=>listeners.delete(listener);};
 const snapshot=()=>state;
@@ -63,9 +63,9 @@ function waitForActivation(worker:ServiceWorker,timeoutMs=10000):Promise<boolean
 }
 function showReady(){
   const waiting=registration?.waiting;
-  if(waiting&&waiting===incompleteUpdate)update({status:'failed',message:'The update is incomplete. Keep this window open until your scores sync. Reopen while online.',canRepair:false});
-  else if(waiting?.state==='installed')update({status:'update-ready',message:'Offline app prepared. An update is waiting. Sync your scores before reopening.',canRepair:false});
-  else update({status:'ready',message:'Offline app prepared on this browser. Keep this device’s unlock password available.',canRepair:false});
+  if(waiting&&waiting===incompleteUpdate)update({status:'failed',message:'The update didn’t finish. Keep this page open until your scores are sent, then reopen it while online.',canRepair:false});
+  else if(waiting?.state==='installed')update({status:'update-ready',message:'Ready to work offline. An update is waiting. Send your scores before you reopen the app.',canRepair:false});
+  else update({status:'ready',message:'Ready to work offline. You’ll need your password to sign in.',canRepair:false});
 }
 async function refresh(){
   if(repairInFlight)return;
@@ -73,10 +73,10 @@ async function refresh(){
   if(active?.state==='activated'){
     const reply=await messageWorker(active,'OPENNOCK_SHELL_STATUS',3000).catch(()=>null);
     if(ticket!==revision||activeWorker()!==active||active.state!=='activated')return;
-    if(!reply?.ready){update({status:'failed',message:'Cached app assets are incomplete or could not be verified. Keep this page open and reconnect to repair them. Saved device scores are separate.',canRepair:true});return;}
+    if(!reply?.ready){update({status:'failed',message:'This app may not open offline. Keep this page open, go online, then repair it. Your saved scores aren’t affected.',canRepair:true});return;}
     showReady();
-  }else if(active?.state==='activating'||registration?.installing||registration?.waiting?.state==='installed')update({status:'preparing',message:'Preparing this app for offline reopening…',canRepair:false});
-  else update({status:'failed',message:'Offline preparation did not finish. Keep this page open and reconnect before relying on an offline restart.',canRepair:false});
+  }else if(active?.state==='activating'||registration?.installing||registration?.waiting?.state==='installed')update({status:'preparing',message:'Getting ready to work offline…',canRepair:false});
+  else update({status:'failed',message:'This app may not open offline yet. Keep this page open and go online to finish.',canRepair:false});
 }
 
 /** Explicitly repair only the current build's public cached assets; no score data is changed. */
@@ -86,16 +86,16 @@ export function repairOfflineShell():Promise<boolean>{
   const worker=activeWorker();
   if(worker?.state!=='activated')return Promise.resolve(false);
   const ticket=++revision;
-  update({status:'repairing',message:'Repairing cached app assets for this version… Saved device scores are unchanged.',canRepair:true});
+  update({status:'repairing',message:'Repairing the offline app…',canRepair:true});
   repairInFlight=(async()=>{
     const reply=await messageWorker(worker,'OPENNOCK_SHELL_REPAIR',35000);
     if(ticket!==revision||activeWorker()!==worker||worker.state!=='activated')return false;
     if(reply?.ready){showReady();return true;}
     const message=reply?.error==='build-mismatch'
-      ? 'This version’s cached app assets are no longer available from the server. Keep this page open, sync saved scores, then close all app windows and reopen for the update. Saved device scores are unchanged.'
-      : 'Cached app assets could not be repaired. Keep this page open and retry with a working connection. Saved device scores are unchanged.';
+      ? 'This version of the app is out of date. Keep this page open until your scores are sent. Then close every Open Nock window and open it again.'
+      : 'The repair didn’t work. Keep this page open, check your connection and try again.';
     update({status:'failed',message,canRepair:true});return false;
-  })().catch(()=>{if(ticket===revision)update({status:'failed',message:'Cached app assets could not be repaired. Keep this page open and retry with a working connection. Saved device scores are unchanged.',canRepair:true});return false;})
+  })().catch(()=>{if(ticket===revision)update({status:'failed',message:'The repair didn’t work. Keep this page open, check your connection and try again.',canRepair:true});return false;})
     .finally(()=>{repairInFlight=null;if(activeWorker()!==worker||worker.state!=='activated')void refresh();});
   return repairInFlight;
 }
@@ -105,7 +105,7 @@ export async function activateOfflineUpdateWhenSafe(stillSafe:()=>boolean=()=>tr
   const waiting=registration?.waiting;
   if(!waiting||waiting.state!=='installed'||activationRequested||!navigator.onLine||!stillSafe())return false;
   activationRequested=true;
-  update({status:'preparing',message:'Applying the prepared app update…',canRepair:false});
+  update({status:'preparing',message:'Updating the app…',canRepair:false});
   const result=await requestSafeActivation(waiting);
   if(result!=='accepted'){
     if(result==='incomplete')incompleteUpdate=waiting;
@@ -122,7 +122,7 @@ export async function activateOfflineUpdateWhenSafe(stillSafe:()=>boolean=()=>tr
 /** The service worker activates only after every versioned asset has been verified. */
 export async function prepareOfflineShell(){
   if(!import.meta.env.PROD){update({status:'unavailable',message:'Offline reopening requires the built local app. Live development mode does not prepare an offline shell.',canRepair:false});return;}
-  if(!('serviceWorker' in navigator)||!window.isSecureContext){update({status:'unavailable',message:'This browser needs localhost or trusted HTTPS to prepare offline reopening.',canRepair:false});return;}
+  if(!('serviceWorker' in navigator)||!window.isSecureContext){update({status:'unavailable',message:'This browser can’t open the app offline.',canRepair:false});return;}
   try{
     registration=await navigator.serviceWorker.register('/sw.js');
     const watched=new WeakSet<ServiceWorker>();
@@ -139,5 +139,5 @@ export async function prepareOfflineShell(){
     window.addEventListener('online',checkForUpdate);
     void registration.update().catch(()=>{});
     watch();
-  }catch{update({status:'failed',message:'Offline preparation failed. Saved device scores remain separate; reconnect and reopen before relying on an offline restart.',canRepair:false});}
+  }catch{update({status:'failed',message:'This app may not open offline. Go online and reopen it first. Your saved scores aren’t affected.',canRepair:false});}
 }

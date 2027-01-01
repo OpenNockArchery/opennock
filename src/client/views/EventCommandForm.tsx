@@ -9,7 +9,7 @@ import {Field} from './shared';
 
 export interface EventDraftBase extends CoachingCommandDraft {id:string;expectedVersion:number;reason:string}
 export const eventDraftKey=(data:Pick<Bootstrap,'siteId'|'generation'|'user'>,scope:readonly string[])=>'event-command:'+JSON.stringify([data.siteId,data.generation,data.user.id,...scope]);
-const message=(error:unknown)=>error instanceof Error?error.message:'The event request could not be completed.';
+const message=(error:unknown)=>error instanceof Error?error.message:'Something went wrong. Try again.';
 
 /** Keep one controller alive through bootstrap changes; only untouched defaults rebase. */
 export function useEventEditor<T extends EventDraftBase,R>({data,vault,scope,currentVersion,fresh,build,send,after,review,onReceived,onDenied}:{
@@ -38,11 +38,11 @@ export function useEventEditor<T extends EventDraftBase,R>({data,vault,scope,cur
   const controller=new AbortController();request.current=controller;setBusy('review');setError('');setNotice('');setReviewed(false);
   try{
    const original=draft.controller.snapshot().value;
-   if(original.submitted&&!original.rejection)throw new Error('Retry the original command to confirm its receipt before starting another review.');
+   if(original.submitted&&!original.rejection)throw new Error('We can’t tell if your last change was saved. Retry it first.');
    const result=await review(original,controller.signal);controller.signal.throwIfAborted();
-   if(draft.controller.snapshot().value!==original)throw new Error('The draft changed during review. Review the current record again.');
+   if(draft.controller.snapshot().value!==original)throw new Error('This changed while it was being checked. Try again.');
    await draft.controller.persist({...result.value,submitted:undefined,rejection:undefined,commandId:crypto.randomUUID()});
-   if(controller.signal.aborted)return;setReviewVersion(result.value.expectedVersion);setReviewDescription(result.description);setNotice('Current record checked. Review your retained changes before applying them.');
+   if(controller.signal.aborted)return;setReviewVersion(result.value.expectedVersion);setReviewDescription(result.description);setNotice('Check your changes before saving.');
   }catch(cause){if(!controller.signal.aborted){cooldown.failed(cause);setError(message(cause));if(cause instanceof ApiFailure&&cause.status===401)onDenied();}}
   finally{if(request.current===controller)request.current=null;if(!controller.signal.aborted)setBusy(null);}
  }
@@ -56,9 +56,9 @@ export function EventCommandForm<T extends EventDraftBase>({editor:e,label,child
  return <form className={'panel stack event-form'+(compact?' entry-request':'')} aria-label={label} onSubmit={event=>{event.preventDefault();if(canSubmit||e.pending)void e.submit(event,requireReason?undefined:submitLabel+'.');}}>
   <fieldset className="stack" disabled={e.disabled}><legend>{label}</legend>{children}{requireReason&&<Field label="Reason"><textarea required maxLength={2000} value={e.value.reason} onChange={event=>void e.edit({reason:event.target.value} as Partial<T>)}/></Field>}</fieldset>
   {e.draft.error&&<p className="notice error" role="alert">{e.draft.error}</p>}
-  {e.stale&&<p className="notice">This record changed since your draft began. Your changes are retained. Review the current record before applying them.</p>}
+  {e.stale&&<p className="notice">This changed since you started. Your draft is still here. Review the current record before saving.</p>}
   {e.value.rejection&&<p className="notice error" role="alert">{e.value.rejection}</p>}
-  {e.reviewDescription&&<details><summary>Record reviewed for this change</summary><p>{e.reviewDescription}</p></details>}
+  {e.reviewDescription&&<details><summary>Latest details</summary><p>{e.reviewDescription}</p></details>}
   {e.error&&e.error!==e.value.rejection&&<p className="notice error" role="alert">{e.error}</p>}{e.notice&&<p className="notice" role="status">{e.notice}</p>}
   <div className="row"><button className="btn primary" disabled={!!e.busy||e.draft.saving||e.stale||!!e.value.rejection||requireReason&&!e.value.reason.trim()||!e.pending&&!canSubmit||e.cooldown.seconds>0}>{e.busy==='review'?'Reviewing current record…':e.busy==='send'?'Sending event change…':e.pending?'Retry event change':submitLabel}</button>{onCancel&&<button type="button" className="btn" disabled={!!e.busy} onClick={onCancel}>{e.pending?'Close':cancelLabel}</button>}{(e.stale||e.value.rejection)&&<button type="button" className="btn" disabled={!!e.busy||e.draft.saving||e.cooldown.seconds>0} onClick={()=>void e.reviewCurrent()}>Review current record</button>}</div>
   {e.cooldown.seconds>0&&<p className="hint">Try again in {e.cooldown.seconds} seconds.</p>}

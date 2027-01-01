@@ -110,10 +110,10 @@ describe('club-scoped participant fields',()=>{
   expect(await get(f.db,1,'fieldDefinitions','other@1')).toBeNull();
  });
  it('requires current membership and authority for the same club',async()=>{
-  const f=await fixture(),denied={status:403,message:'Current permission is required for this club resource.'};
+  const f=await fixture(),denied={status:403,message:'You don’t have permission to do this in this club.'};
   for(const actor of [f.unaffiliated,f.south,f.metadata])await expect(f.write(actor)).rejects.toMatchObject(denied);
   // Club access alone does not replace the coaching relationship.
-  await expect(f.write(f.stranger)).rejects.toMatchObject({status:403,message:'This field does not permit you to edit this profile.'});
+  await expect(f.write(f.stranger)).rejects.toMatchObject({status:403,message:'You can’t edit this field for this archer.'});
   for(const actor of [f.owner,f.north])await expect(f.write(actor,f.visitor.id)).rejects.toMatchObject({status:403,message:'Only current members of North Club can have a value for this field.'});
   await expect(f.write(f.outsideGuardian,f.visitor.id)).rejects.toMatchObject({status:403});
   await expect(f.write(f.outsideGuardian)).rejects.toMatchObject({status:403});
@@ -132,7 +132,7 @@ describe('club-scoped participant fields',()=>{
  });
  it('refuses new values for an inactive or unknown club without touching stored ones',async()=>{
   const f=await fixture();await f.write(f.owner);const {definition,value}=await f.legacy();
-  for(const actor of [f.owner,f.guardian])await expect(f.write(actor,f.member.id,'gold',1,definition.id)).rejects.toMatchObject({status:409,message:expect.stringContaining('not an active club')});
+  for(const actor of [f.owner,f.guardian])await expect(f.write(actor,f.member.id,'gold',1,definition.id)).rejects.toMatchObject({status:409,message:expect.stringContaining('club isn’t active')});
   await expect(f.write(f.north,f.member.id,'gold',1,definition.id)).rejects.toMatchObject({status:403});
   expect((await get<ProfileFieldValue>(f.db,1,'profileFieldValues',value.id))!.body).toEqual(value);
   await saveClub(f.env,f.owner,command('north',{name:'North Club',active:false},1));

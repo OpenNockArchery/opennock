@@ -17,7 +17,7 @@ const sameChecks=(a:Record<string,boolean>,b:Record<string,boolean>)=>Object.key
 function permission(user:User,entry:Entry,grants:Grant[]):Guard[]{
   if(user.roles.includes('admin'))return [];
   const grant=actionGrants(user,entry,grants,'check-in')[0] as (Grant&{_version:number})|undefined;
-  if(!grant)deny('An explicit check-in assignment is required for this entry.',403);
+  if(!grant)deny('You need a check-in assignment for this archer.',403);
   return [{collection:'grants',id:grant.id,version:grant._version}];
 }
 export async function saveArrival(env:Env,user:User,input:unknown){
@@ -26,7 +26,7 @@ export async function saveArrival(env:Env,user:User,input:unknown){
   const entries=(await list<Entry>(env.DB,state.generation,'entries')).filter(e=>e.eventId===values.eventId&&e.archerId===values.archerId);
   const grants=await list<Grant>(env.DB,state.generation,'grants');
   const entry=entries.find(e=>user.roles.includes('admin')||actionGrants(user,e,grants,'check-in').length);
-  if(!entry)deny('An explicit check-in assignment is required for this archer in this event.',403);
+  if(!entry)deny('You need a check-in assignment for this archer.',403);
   const guards=permission(user,entry,grants),key=arrivalKey(values.eventId,values.archerId),before=await get<Arrival>(env.DB,state.generation,'arrivals',key);
   const replay=()=>earlierSave<Arrival>(env.DB,state,user,'arrival-checked',{collection:'arrivals',id:key,expectedVersion:values.expectedVersion},
     saved=>saved.arrived===values.arrived&&saved.notes===values.notes);
@@ -60,7 +60,7 @@ export async function readCheckers(env:Env,user:User,eventId:string){
   const entries=event?(await read<Entry>('entries')).filter(entry=>admin||
     actionGrants(user,entry,grants,'check-in').length>0||actionGrants(user,entry,grants,'assign-lane').length>0):[];
   // An unknown event and an event without an assignment look the same.
-  if(!event||!admin&&!entries.length)deny('A check-in assignment is required for this event.',403);
+  if(!event||!admin&&!entries.length)deny('You need a check-in assignment for this event.',403);
   const archers=new Set(entries.map(entry=>entry.archerId));
   const ids=new Set((await read<Arrival>('arrivals')).filter(row=>archers.has(row.archerId)).map(row=>row.actorId));
   for(const entry of entries)if(entry.checkIn)ids.add(entry.checkIn.actorId);

@@ -31,7 +31,7 @@ export const ownerId=`(SELECT actor_id FROM audit WHERE kind IN ('owner-initiali
 const passwordAccount=(user:string)=>`EXISTS(SELECT 1 FROM account WHERE userId=${user} AND providerId='credential' AND password IS NOT NULL)`;
 
 function localOnly(env:Env){
- if(hostedConfig(env))fail('Hosted accounts recover their password at Open Nock sign-in.',403);
+ if(hostedConfig(env))fail('Use “Forgot your password?” at Open Nock sign-in.',403);
 }
 export class PasswordResetBusy extends HTTPException{
  constructor(status:429|503,message:string,readonly retryAfter:number){super(status,{message});}

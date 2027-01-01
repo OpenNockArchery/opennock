@@ -37,9 +37,9 @@ export function ResetPassword({token,onDone}:{token:string;onDone:()=>void}){
    setError((cause as Error).message);setState('form');
   }
  }
- if(state==='done')return <LoginFrame><h2>Password changed</h2><p>You’re signed out everywhere. Sign in with your new password.</p><p className="hint">A device with saved work may ask for your old password once.</p><button className="btn primary" onClick={onDone}>Go to sign in</button></LoginFrame>;
- if(state==='unknown')return <LoginFrame><h2>Check your new password</h2><p role="alert" className="notice">The reply didn’t arrive, so we can’t tell if your password changed. Try signing in with the new one. If it doesn’t work, come back and use the link again.</p><button className="btn primary" onClick={()=>setState('form')}>Try again</button><button className="btn" onClick={onDone}>Go to sign in</button></LoginFrame>;
- return <LoginFrame><h2>Choose a new password</h2><p className="muted">This signs you out on every device. If you use an authenticator, you’ll still need it.</p>
+ if(state==='done')return <LoginFrame><h2>Password changed</h2><p>You’re signed out everywhere. Sign in with your new password.</p><button className="btn primary" onClick={onDone}>Go to sign in</button></LoginFrame>;
+ if(state==='unknown')return <LoginFrame><h2>Check your new password</h2><p role="alert" className="notice">We can’t tell if your password changed. Try signing in with the new one. If that doesn’t work, use the link again.</p><button className="btn primary" onClick={()=>setState('form')}>Try again</button><button className="btn" onClick={onDone}>Go to sign in</button></LoginFrame>;
+ return <LoginFrame><h2>Choose a new password</h2><p className="muted">This signs you out on every device.</p>
   <form className="stack" onSubmit={submit}>
    <label className="field">New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={password} onChange={e=>setPassword(e.target.value)}/></label>
    <label className="field">New password again<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={repeat} onChange={e=>setRepeat(e.target.value)}/></label>
@@ -63,14 +63,14 @@ export function OldPasswordStep({onOpen,onSkip,onCancel}:{onOpen:(password:strin
   try{await action();}catch(cause){setError((cause as Error).message);setHeld(cause instanceof SavedWorkHeldError);setBusy(false);}
  }
  if(skipping)return <><h2 ref={heading} tabIndex={-1}>Continue without the saved work?</h2>
-  <p>The work saved here before your password changed will stay on this device, locked. Any scores in it that weren’t sent won’t be sent.</p>
-  {held?<p>It can’t be opened yet because the site was restored after it was saved. Don’t clear this browser’s data, and keep your old password. You’ll need both later.</p>:
-   <p>Nobody can read it without the old password, including your club owner. If you remember it, open <strong>Account security</strong> and try again. Don’t clear this browser’s data.</p>}
+  <p>It stays locked on this device. Any unsent scores in it won’t be sent.</p>
+  {held?<p>It can’t be opened yet because the site was restored. Keep your old password and don’t clear this browser’s data. You’ll need both later.</p>:
+   <p>If you remember the old password, open <strong>Account security</strong> to unlock it. Don’t clear this browser’s data.</p>}
   {error&&<p className="notice error" role="alert">{error}</p>}
-  <button className="btn primary" disabled={busy} onClick={()=>void run(onSkip)}>{busy?'Opening workspace…':'Continue without it'}</button>
+  <button className="btn primary" disabled={busy} onClick={()=>void run(onSkip)}>{busy?'Opening…':'Continue without it'}</button>
   <button className="btn" disabled={busy} onClick={()=>{setSkipping(false);setError('');}}>Back</button></>;
  return <><h2 ref={heading} tabIndex={-1}>Enter your old password</h2>
-  <p>You’re signed in, but the work saved on this device is still locked with your old password. Enter it once to open that work and send any scores that are waiting.</p>
+  <p>Work saved on this device still needs your old password. Enter it once to open it and send any waiting scores.</p>
   <form className="stack" onSubmit={event=>{event.preventDefault();void run(()=>onOpen(password));}}>
    <label className="field">Old password<input type="password" autoComplete="off" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
    {error&&<p className="notice error" role="alert">{error}</p>}
@@ -125,7 +125,7 @@ export function LockedWork({vault,onRecovered}:{vault:Vault;onRecovered:()=>void
  if(!count&&!opened)return null;
  return <section className="panel stack" aria-label="Earlier saved work"><h2>Earlier saved work</h2>
   {opened&&<p role="status">Your earlier work is open again. Unsent scores will be sent now.</p>}
-  {count>0&&<><p>Work from before your password changed is still locked on this device. It can only be opened with the password you used then.</p>
+  {count>0&&<><p>Work saved here before your password changed is still locked. Enter the password you used then.</p>
    <form className="stack" onSubmit={submit}><label className="field">Old password<input type="password" autoComplete="off" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
     {error&&<p className="notice error" role="alert">{error}</p>}
     <button className="btn primary" disabled={busy}>{busy?'Opening saved work…':'Open saved work'}</button></form></>}

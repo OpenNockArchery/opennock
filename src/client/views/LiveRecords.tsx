@@ -57,7 +57,7 @@ function RecordTools({record,props}:{record:LiveRecord;props:Details}){
   {history&&record.canInspect&&<div className="live-history">
    <h5>Record history</h5>
    {history.rows.map(item=><div key={item.revision}>
-    <strong>Revision {item.revision} · {item.symbols.map(display).join(' / ')||'No arrows'}</strong>
+    <strong>Version {item.revision} · {item.symbols.map(display).join(' / ')||'No arrows'}</strong>
     <p>{dateTime(item.at)} · {item.actor??'Unknown recorder'} · {item.sortedImport?'Sorted import':item.source==='paper'?'Paper':'Digital'}</p>
     {item.kind==='paper-check'&&<p>{item.checker&&item.checkedAt?`Paper checked by ${item.checker} · ${dateTime(item.checkedAt)}`:'Paper checked'}</p>}
     {item.reason&&<p>{item.reason}</p>}

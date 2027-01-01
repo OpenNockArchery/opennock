@@ -69,6 +69,6 @@ export function EventHoldControls({data,vault,detail,onChanged,onDenied}:{data:B
    <Field label="Public note (optional)"><textarea maxLength={HOLD_NOTE_MAX} value={value.note} onChange={change=>void editor.edit({note:change.target.value})}/></Field>
    <p className="hint">Archers, scorers and anyone with a results link can read this.</p>
   </>:value.action==='restore'?<p>The event goes back to normal and new entries can be added again.</p>:<p>The notice is removed for everyone.</p>}
-  {!asking&&(value.action==='cancel'||value.action==='restore')&&<p className="hint">The reason below is kept in the event record. Viewers don’t see it.</p>}
+  {!asking&&(value.action==='cancel'||value.action==='restore')&&<p className="hint">The reason is kept in the event history. Viewers don’t see it.</p>}
  </EventCommandForm>;
 }

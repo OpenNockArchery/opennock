@@ -11,7 +11,7 @@ export function buildReviewCommand(scope:EventScope,eventId:string,kind:string,c
  const envelope=z.object({commandId:z.uuid(),eventId:z.string().refine(isClubKey),expectedGeneration:z.number().int().positive().safe(),kind:z.enum(['correction','publish','publish-reviewed','audience-settings','audience-link'])}).strict().safeParse({commandId,eventId,expectedGeneration:scope.generation,kind});
  if(!envelope.success)throw new Error('The event command identity is invalid. Keep the original draft and review this event.');
  const schema=envelope.data.kind==='correction'?correctionInputSchema:envelope.data.kind==='publish'?publicationInputSchema:envelope.data.kind==='publish-reviewed'?reviewedPublicationInputSchema:envelope.data.kind==='audience-settings'?audienceOperationSettingsSchema:audienceOperationLinkSchema,fields=schema.safeParse(input);
- if(!fields.success)throw new Error('Review the event fields and enter a reason before submitting this change.');
+ if(!fields.success)throw new Error('Check the fields and enter a reason.');
  return {...envelope.data,input:fields.data};
 }
 export function buildSubmissionCommand(scope:EventScope,eventId:string,commandId:string,input:SubmissionInput){
@@ -20,7 +20,7 @@ export function buildSubmissionCommand(scope:EventScope,eventId:string,commandId
  return {commandId,eventId,expectedGeneration:scope.generation,kind:'submission' as const,input:checked.data};
 }
 export type ReviewReceipt=EventCommandReceipt<unknown,z.infer<typeof reviewScoreSchema>|z.infer<typeof publicationResultSchema>|z.infer<typeof audienceProjectionSchema>|SubmissionResult>;
-function fail():never{throw new Error('The event operation response could not be verified. Your original draft and command are retained.');}
+function fail():never{throw new Error('Couldn’t confirm the server’s reply. Your draft is still saved. Try again.');}
 function parse<T>(schema:z.ZodType<T>,input:unknown){const value=schema.safeParse(input);if(!value.success)return fail();return value.data;}
 function bound<T extends EventScope&{eventId:string}>(value:T,scope:EventScope,eventId:string){if(value.siteId!==scope.siteId||value.generation!==scope.generation||value.eventId!==eventId)fail();return value;}
 const unique=(rows:{id:string}[])=>new Set(rows.map(row=>row.id)).size===rows.length;

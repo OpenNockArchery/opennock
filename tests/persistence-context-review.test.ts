@@ -20,7 +20,7 @@ describe('local context review lifecycle',()=>{
     const received=structuredClone(vault.state.records[f.key].score),review={...received,contextReview:{expectedVisitId:'scheduled-visit',reason:'Original captured setup needs official review.'}};
     await vault.refresh({...f.data,revision:2,scores:[review]});
     expect(vault.state.records[f.key]).toMatchObject({status:'conflict',score:{laneVisitId:'captured-visit',contextReview:review.contextReview}});
-    await expect(vault.capture(f.context,f.initial,score=>score)).rejects.toThrow('Resolve this record');
+    await expect(vault.capture(f.context,f.initial,score=>score)).rejects.toThrow('This end needs review');
     const corrected={...received,revision:2,lastOperationId:'formal-context-correction',laneVisitId:'reviewed-visit',actorId:'official'};
     await vault.refresh({...f.data,revision:3,scores:[corrected]});
     expect(vault.state.records[f.key]).toMatchObject({status:'received',history:[],score:corrected});expect(vault.state.records[f.key].score.contextReview).toBeUndefined();expect(vault.state.records[f.key].reason).toBeUndefined();

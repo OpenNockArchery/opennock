@@ -5,7 +5,7 @@ export type ProjectionPressureReason=typeof projectionPressureReasons[number];
 export class ProjectionBusy extends HTTPException {
   readonly retryAfterSeconds=2;
   constructor(readonly reason:ProjectionPressureReason,readonly accessTag?:string,readonly clearAudience=false){
-    super(503,{message:'Results are busy updating. Your last received view is retained; refresh will retry shortly.'});
+    super(503,{message:'Results are busy updating. They’ll refresh shortly.'});
   }
 }
 export function projectionPressureMeasurement(value:string|null){

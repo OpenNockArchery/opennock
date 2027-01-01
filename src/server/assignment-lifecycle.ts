@@ -81,7 +81,7 @@ export async function independentKeepers(db:D1Database,state:Site,candidates:rea
       AND a.entry_id IN (SELECT value FROM json_each(?)) AND json_extract(j.body,'$.eventId')=?`)
     .bind(state.generation,JSON.stringify([...new Set(items.flatMap(item=>item.entryIds))]),eventId)
     .all<Pick<Grant,'keeperId'|'userId'|'slot'>&{entryId:string;roundId:string}>();
-  if(!moved.success)throw new HTTPException(503,{message:'Couldn’t check the keepers. Try again.'});
+  if(!moved.success)throw new HTTPException(503,{message:'Couldn’t check the scorekeepers. Try again.'});
   const records=(item:Grant)=>moved.results.filter(record=>record.roundId===roundIdOf(item)&&item.entryIds.includes(record.entryId));
   const people=new Set(items.flatMap(item=>[...[item,...grants.filter(sameRound(item))].filter(g=>g.mode==='paper'),...records(item)].map(g=>g.keeperId)));
   const owners=await profileOwners(db,state,[...people]);
@@ -93,11 +93,11 @@ export async function independentKeepers(db:D1Database,state:Site,candidates:rea
     const round=grants.filter(sameRound(item));
     for(const record of records(item)){
       if(record.slot===item.slot){
-        if(item.mode!=='paper'||record.keeperId!==item.keeperId)flag(item,'This paper record already has a keeper.');
+        if(item.mode!=='paper'||record.keeperId!==item.keeperId)flag(item,'This paper record already has a scorekeeper.');
       }else{
         const paper={...record,mode:'paper' as const};
         if(oppositeRolesConflict(item,paper)||oppositeRolesConflict(canonical(item),{...paper,keeperId:owners.get(paper.keeperId)??paper.keeperId}))
-          flag(item,'Each record needs a different keeper.');
+          flag(item,'Each record needs a different scorekeeper.');
       }
     }
     const conflict=scoringAssignmentError(item,round,'retained')??
@@ -116,7 +116,7 @@ export async function independentKeepers(db:D1Database,state:Site,candidates:rea
       WHERE (json_extract(j.body,'$.actions') IS NULL OR EXISTS(SELECT 1 FROM json_each(j.body,'$.actions') WHERE value='score'))
       AND EXISTS(SELECT 1 FROM json_each(j.body,'$.entryIds') WHERE value IN (SELECT value FROM json_each(w.value,'$[1]')))`)
       .bind(JSON.stringify(reserved.map(({item,opposite})=>[opposite,item.entryIds])),state.generation).all<{n:number}>();
-    for(const row of held.results)flag(reserved[row.n].item,'Each record needs a different keeper.');
+    for(const row of held.results)flag(reserved[row.n].item,'Each record needs a different scorekeeper.');
   }
   return {issues,guard:profileGuard(state,[...people],owners,prior)};
 }

@@ -1,9 +1,9 @@
 import {hash,id,now} from './db';
 import {HostedEnrollmentError,workspaceEnrollmentReceiptSchema,workspaceReservationSchema,type WorkspaceEnrollmentReceipt,type WorkspaceReservation} from './hosted-contract';
 
-const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Workspace enrollment is temporarily unavailable. Retry the same request.');
-const conflict=()=>new HostedEnrollmentError(409,'workspace-conflict','This workspace cannot accept that enrollment.');
-const commandConflict=()=>new HostedEnrollmentError(409,'command-conflict','This enrollment request does not match its original reservation.');
+const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Workspace setup isn’t available right now. Try again shortly.');
+const conflict=()=>new HostedEnrollmentError(409,'workspace-conflict','This workspace can’t be set up for this account.');
+const commandConflict=()=>new HostedEnrollmentError(409,'command-conflict','This workspace setup changed. Refresh your workspaces before you start another.');
 interface StoredReceipt {
   reservation_hash:string;workspace_id:string;site_id:string;generation:number;user_id:string;receipt:string;created_at:string;
   current_site_id:string;current_generation:number;

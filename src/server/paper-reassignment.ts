@@ -18,7 +18,7 @@ const kind='paper-reassignment';
 function reject(status:400|403|409|413,message:string):never{throw new HTTPException(status,{message});}
 function stale():never{return reject(409,'The card or the entries changed. Review them again.');}
 function denied():never{return reject(403,'Ask an administrator who isn’t scoring this round to change the archer.');}
-function occupied():never{return reject(409,'The other archer already has scores or a different keeper for this record.');}
+function occupied():never{return reject(409,'The other archer already has scores or a different scorekeeper for this record.');}
 function independent():never{return reject(409,'Choose an archer whose scores are kept independently of this card.');}
 
 function stored<T extends ScoreEnd|Evidence>(value:T,collection:string,generation:number):Aggregate<T>{

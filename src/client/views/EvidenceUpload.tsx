@@ -55,7 +55,7 @@ export function EvidenceUpload({data,vault,eventId,roundId,entryId,onEvent,onRou
         <option value="scorecard">Paper scorecard</option><option value="photo">Target photo</option>
        </select></Field>
        {options?<PhotoMode choice={choice} options={options} change={setChoice}/>:<>
-        <Field label="Entry (optional for shared pages)"><select value={entryId} onChange={event=>onEntry(event.target.value)}>
+        <Field label="Archer (optional for shared pages)"><select value={entryId} onChange={event=>onEntry(event.target.value)}>
          <option value="">Shared or unassigned</option>
          {entries.map(value=><option key={value.id} value={value.id}>{value.name} · #{value.archerNumber}</option>)}
         </select></Field>
@@ -83,9 +83,9 @@ export function PendingUploads({vault,retry,canRetry=true}:{vault:Vault;retry?:(
  const pending=pendingEvidenceUploads(vault),recovery=evidenceUploadsNeedingRecovery(vault),data=vault.state.bootstrap,action=useAction();
  return <>{pending.length+recovery.length>0&&<section className="stack" aria-label="Pending uploads">{pending.map(upload=>{
   const original=upload.command,wrongScope=original.siteId!==data.siteId||original.generation!==data.generation||original.actorId!==data.user.id;
-  return <article className="notice stack" key={original.id}><strong>{original.name}</strong><p role="status">{wrongScope?'This original needs recovery after the workspace changed.':upload.status==='blocked'?upload.error:navigator.onLine?'Uploading…':'Waiting for connection.'}</p><div className="row">
+  return <article className="notice stack" key={original.id}><strong>{original.name}</strong><p role="status">{wrongScope?'The club or account changed, so this file can’t upload. Download it to keep a copy.':upload.status==='blocked'?upload.error:navigator.onLine?'Uploading…':'Waiting for connection.'}</p><div className="row">
    {!wrongScope&&canRetry&&<button className="btn" type="button" disabled={action.busy} onClick={()=>void action.run(async()=>{await retryEvidenceUpload(vault,original.id);void retry?.();},'')}>Retry upload</button>}
    <button className="btn" type="button" disabled={action.busy} onClick={()=>void action.run(()=>downloadEvidenceUpload(vault,upload),'')}>Download original</button>
   </div></article>;
- })}{recovery.map(key=><article className="notice stack" key={key}><strong>Upload needs recovery</strong><p>This upload could not be resumed. Download the original for recovery.</p><button className="btn" type="button" disabled={action.busy} onClick={()=>void action.run(()=>downloadEvidenceRecovery(vault,key),'')}>Download original</button></article>)}</section>}<Feedback action={action}/></>;
+ })}{recovery.map(key=><article className="notice stack" key={key}><strong>Upload stopped</strong><p>This file can’t upload. Download it to keep a copy.</p><button className="btn" type="button" disabled={action.busy} onClick={()=>void action.run(()=>downloadEvidenceRecovery(vault,key),'')}>Download original</button></article>)}</section>}<Feedback action={action}/></>;
 }

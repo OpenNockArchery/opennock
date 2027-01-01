@@ -83,17 +83,17 @@ export function validateGoalDefinition(def:GoalDefinition):string[] {
   const errors:string[]=[];
   if(!def||typeof def!=='object')return ['A goal definition is required.'];
   if(!['score','activity','process'].includes(def.type))errors.push('Choose a score, activity, or process goal.');
-  if(!Number.isFinite(def.target)||def.target<=0||def.target>1e9)errors.push('The target must be a finite positive amount up to one billion.');
+  if(!Number.isFinite(def.target)||def.target<=0||def.target>1e9)errors.push('Enter a target above 0, up to 1 billion.');
   if(!isClassificationDate(def.startsOn)||!isClassificationDate(def.due))errors.push('Goal dates must be real calendar dates.');
-  else if(def.startsOn>def.due)errors.push('The due date cannot precede the start date.');
+  else if(def.startsOn>def.due)errors.push('The due date can’t be before the start date.');
   if(!boundedText(def.text,2000,true))errors.push('Goal text must be at most 2000 characters.');
   if(def.type==='score'){
     const c=def.criteria;
     if(!c)errors.push('A score goal requires explicit comparable shooting conditions.');
     else{
       if(!boundedText(c.presetId,200)||!Number.isSafeInteger(c.presetVersion)||c.presetVersion<1)errors.push('A pinned scoring preset is required.');
-      if(!boundedText(c.bow,200)||!boundedText(c.face,200)||!Number.isFinite(c.distance)||c.distance<=0||c.distance>1000||!['m','yd'].includes(c.unit))errors.push('A known bow, distance, unit, and face are required.');
-      if(!Array.isArray(c.environments)||!c.environments.length||c.environments.length>2||new Set(c.environments).size!==c.environments.length||c.environments.some(e=>e!=='practice'&&e!=='competition'))errors.push('Choose distinct practice or competition environments.');
+      if(!boundedText(c.bow,200)||!boundedText(c.face,200)||!Number.isFinite(c.distance)||c.distance<=0||c.distance>1000||!['m','yd'].includes(c.unit))errors.push('Enter the bow, distance and target face.');
+      if(!Array.isArray(c.environments)||!c.environments.length||c.environments.length>2||new Set(c.environments).size!==c.environments.length||c.environments.some(e=>e!=='practice'&&e!=='competition'))errors.push('Choose practice, competition or both.');
       if(typeof c.doubleOnly!=='boolean')errors.push('The double-scoring filter must be explicit.');
     }
     if(def.activitySource!==undefined)errors.push('Score goals cannot use activity evidence.');
@@ -101,7 +101,7 @@ export function validateGoalDefinition(def:GoalDefinition):string[] {
   }else if(def.type==='activity'||def.type==='process'){
     if(def.criteria!==undefined)errors.push('Activity and process goals do not derive evidence from scores.');
     if(def.activitySource!=='declared')errors.push('Activity and process goals require declared evidence.');
-    if(!boundedText(def.unit,80)||def.unit!==def.unit.trim())errors.push('Declare the activity unit.');
+    if(!boundedText(def.unit,80)||def.unit!==def.unit.trim())errors.push('Enter a unit without extra spaces.');
   }
   return errors;
 }
@@ -109,7 +109,7 @@ export function validateGoalDefinition(def:GoalDefinition):string[] {
 type ChainRecord={id:string;sequence:number;previousId?:string};
 /** Append order is explicit. Clock order and array order cannot resolve a fork. */
 function resolveChain<T extends ChainRecord>(records:readonly T[]):{status:'resolved';head:T}|{status:'missing'|'ambiguous';reason:string}{
-  if(!records.length)return {status:'missing',reason:'No declaration has been recorded.'};
+  if(!records.length)return {status:'missing',reason:'Not set as practice or competition.'};
   if(records.length>10000)return {status:'ambiguous',reason:'History exceeds the supported bound.'};
   const ordered=[...records].sort((a,b)=>a.sequence-b.sequence);
   const ids=new Set<string>();
@@ -142,7 +142,7 @@ export function latestGoalEvidence(evidence:readonly GoalEvidence[]):{resolved:G
 }
 
 function definitionHistoryIssue(goal:Goal):string|null {
-  if(!goal.history||goal.revision===undefined)return 'This legacy goal needs an explicit versioned definition before progress can be established.';
+  if(!goal.history||goal.revision===undefined)return 'This older goal has no requirements. Create a new goal to track progress.';
   if(goal.history.length<1||goal.history.length>200||goal.revision!==goal.history.length)return 'Goal revision history is incomplete.';
   const ids=new Set<string>(),first=goal.history[0].definition;
   for(let index=0;index<goal.history.length;index++){
@@ -207,30 +207,30 @@ export function progressRecords(data:CoachingData,archerId:string,goal?:Goal):Pr
         format:null,setup:null,completeEnds:null};
       rows.push(row);
       const exclude=(reason:string,uncertain=false)=>{row.reason=reason;row.uncertain=uncertain;};
-      if(hidden.has(id)){exclude('This round is restricted by independent-keeper privacy.',true);continue;}
+      if(hidden.has(id)){exclude('Waiting for both scorers to finish.',true);continue;}
       if(conflicts.has(key)){exclude('Conflicting copies of this entry require review.',true);continue;}
-      if(!event||!round){exclude('The event context is unavailable.',true);continue;}
+      if(!event||!round){exclude('This event isn’t available.',true);continue;}
       const activity=latestActivity(data.activityDeclarations??[],{eventId:event.id,roundId:round.id});
       if(activity.status!=='resolved'){exclude(activity.reason,true);continue;}
       const declaration=activity.declaration;
       row.occurredOn=declaration.occurredOn;row.environment=declaration.environment;
-      if(declaration.environment==='unknown'){exclude('The activity environment is unknown.',true);continue;}
+      if(declaration.environment==='unknown'){exclude('Not set as practice or competition.',true);continue;}
       const criteria=goal?.criteria;
-      if(criteria&&!criteria.environments.includes(declaration.environment)){exclude('The declared environment is outside this goal.');continue;}
-      if(goal&&(declaration.occurredOn<goal.startsOn!||declaration.occurredOn>goal.due)){exclude('The activity is outside this goal’s date range.');continue;}
+      if(criteria&&!criteria.environments.includes(declaration.environment)){exclude('This goal doesn’t count this type of round.');continue;}
+      if(goal&&(declaration.occurredOn<goal.startsOn!||declaration.occurredOn>goal.due)){exclude('This round is outside the goal’s dates.');continue;}
       if(entry.status!=='accepted'){exclude('This entry is not accepted.');continue;}
       const preset=roundPreset(data,round);
-      if(!preset){exclude('The pinned scoring format is unavailable.',true);continue;}
-      if(criteria&&(preset.id!==criteria.presetId||preset.version!==criteria.presetVersion)){exclude('The pinned scoring format does not match this goal.');continue;}
+      if(!preset){exclude('This round’s scoring format isn’t available.',true);continue;}
+      if(criteria&&(preset.id!==criteria.presetId||preset.version!==criteria.presetVersion)){exclude('This round uses a different scoring format.');continue;}
       row.format={name:preset.name,ends:preset.ends,arrowsPerEnd:preset.arrowsPerEnd,maximum:Math.max(...preset.marks.map(m=>m.points))*preset.ends*preset.arrowsPerEnd};
-      if(!round.policyDeclarations.length||round.legacyCaptureAmbiguous){exclude('The historical scoring requirements are unknown.',true);continue;}
+      if(!round.policyDeclarations.length||round.legacyCaptureAmbiguous){exclude('This round’s scoring rules are unknown.',true);continue;}
       const policy=row.policy=roundPolicy(round);
-      if(criteria?.doubleOnly&&policy!=='double'){exclude('This goal requires a fulfilled double-scoring policy.');continue;}
+      if(criteria?.doubleOnly&&policy!=='double'){exclude('This goal needs double scoring.');continue;}
       const raw=records.get(id)??[];
       if(scoreIdentityIssue(raw)){exclude('Conflicting score identities or revisions require review.',true);continue;}
       const scores=latestScores(raw);
       if(scores.some(score=>!score.policyDeclarationId||!round.policyDeclarations.some(item=>item.id===score.policyDeclarationId))){
-        exclude('The historical scoring requirements were not captured.',true);continue;
+        exclude('This round’s scoring rules are unknown.',true);continue;
       }
       const result=entryResult(entry,scores,preset,policy,round.id);
       row.completeEnds=result.completeEnds;
@@ -239,14 +239,14 @@ export function progressRecords(data:CoachingData,archerId:string,goal?:Goal):Pr
         const {bow,distance,unit,face}=projection.entry;
         row.setup={presetId:preset.id,presetVersion:preset.version,bow,distance,unit:unit!,face:face!};
       }
-      if(result.status!=='valid'||result.completeEnds!==preset.ends){exclude('The result is '+result.status+'; a complete valid result is required.');continue;}
-      if(!row.setup){exclude(projection.reason??'Historical shooting conditions are unresolved.',true);continue;}
-      if(criteria&&(['bow','distance','unit','face'] as const).some(k=>projection.entry[k]!==criteria[k])){exclude('Captured shooting conditions do not match this goal.');continue;}
+      if(result.status!=='valid'||result.completeEnds!==preset.ends){exclude('This round needs complete, valid scores.');continue;}
+      if(!row.setup){exclude(projection.reason??'The shooting setup needs review.',true);continue;}
+      if(criteria&&(['bow','distance','unit','face'] as const).some(k=>projection.entry[k]!==criteria[k])){exclude('This round uses a different setup.');continue;}
       if(round.classificationPolicy){
         const ranking=standings([entry],scores,preset,policy,round.id,data.laneVisits,{round,assignments:data.classificationAssignments??[],schemes:data.classificationSchemes??[]})[0];
-        if(ranking.classificationStatus!=='eligible'){exclude('The configured event eligibility is unresolved or not met.');continue;}
+        if(ranking.classificationStatus!=='eligible'){exclude('This archer has no eligible division in this round.');continue;}
       }
-      if(declaration.environment==='competition'&&(!round.publication||round.status!=='closed'||!round.publication.snapshotId)){exclude('Competition achievements require the current official round publication.');continue;}
+      if(declaration.environment==='competition'&&(!round.publication||round.status!=='closed'||!round.publication.snapshotId)){exclude('Competition results must be published to count.');continue;}
       row.achievement={id,label:[declaration.occurredOn,event.name,round.name].join(' · '),value:result.total,
         source:(declaration.environment==='practice'?'Completed practice':'Official competition')+' · '+(policy==='double'?'Double scoring':'Single record'),
         scoreRefs:scores.map(score=>({id:score.id,revision:score.revision})),activityDeclarationId:declaration.id,
@@ -268,10 +268,10 @@ export function evaluateGoal(goal:Goal,data:CoachingData):GoalProgress {
     uncertain=history.excluded.length>0;
     for(const item of history.resolved){
       const sourceValid=records.filter(record=>record.rootId===item.rootId).every(record=>{const source=goal.history!.find(revision=>revision.version===record.goalVersion)?.definition;return source&&source.type===goal.type&&source.unit===goal.unit&&source.activitySource==='declared';});
-      const reason=item.archerId!==goal.archerId?'Evidence belongs to another archer.':item.status==='retracted'?'Declared evidence was retracted.':!sourceValid?'The source goal definition or declared unit is unavailable.':item.kind!==goal.type||item.unit!==goal.unit?'The evidence kind or unit does not match this goal.':item.occurredOn<definition.startsOn||item.occurredOn>goal.due?'Evidence is outside this goal’s date range.':null;
+      const reason=item.archerId!==goal.archerId?'Evidence belongs to another archer.':item.status==='retracted'?'This was retracted.':!sourceValid?'The source goal definition or declared unit is unavailable.':item.kind!==goal.type||item.unit!==goal.unit?'The evidence kind or unit does not match this goal.':item.occurredOn<definition.startsOn||item.occurredOn>goal.due?'This is outside the goal’s dates.':null;
       if(!sourceValid)uncertain=true;
       if(reason)progress.excluded.push({id:item.rootId,reason});
-      else progress.included.push({id:item.rootId,label:`${item.occurredOn} · ${item.quantity} ${item.unit}`,value:item.quantity,source:`Declared ${item.kind} evidence · ${item.actorName}`});
+      else progress.included.push({id:item.rootId,label:`${item.occurredOn} · ${item.quantity} ${item.unit}`,value:item.quantity,source:`Logged by ${item.actorName}`});
     }
   }else{
     for(const row of progressRecords(data,goal.archerId,goal)){

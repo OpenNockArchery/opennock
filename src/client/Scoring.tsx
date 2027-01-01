@@ -186,17 +186,17 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
   function capture(edit:(score:ScoreEnd)=>Pick<ScoreEnd,'marks'|'orderKnown'|'outOfOrder'>,kind:ScoreOperation['kind']='marks',description='Change score',enteredTotal?:number){
     if(!score||!event||!round||!entry||!grant||!device||settingsBusy.current||changingRef.current||switchFailed)return;
     if(!assignmentActive(grant)){setError('This assignment ended. Ask the organizer for a new one.');return;}
-    if(score.source==='paper'){setError('This record belongs to an original paper scorecard. Continue in Paper & photos.');return;}
+    if(score.source==='paper'){setError('This end is on a paper scorecard. Continue in Paper & photos.');return;}
     if(ambiguous){setError('Ask the organizer to confirm the rules before scoring.');return;}
-    if(round.status==='closed'){setError('This round is closed. Existing saved work is retained; ask an official to reopen it before entering more arrows.');return;}
+    if(round.status==='closed'){setError('This round is closed. Ask the organizer to reopen it before you add arrows.');return;}
     setError('');
     const context={siteId:data.siteId,generation:data.generation,deviceId:device,grantId:grant.id,eventId:event.id,roundId:round.id,policyDeclarationId:grant.policyDeclarationId,entryId:entry.id,keeperId:grant.keeperId,keeperName:grant.keeperName,actorId:data.user.id,slot:grant.slot,end,source:'digital' as const,writtenTotal:enteredTotal??score.writtenTotal,orderDeclaration:score.orderDeclaration,laneVisitId:score.lastOperationId||score.marks.length?score.laneVisitId:assignment?.status==='resolved'?assignment.visit.id:undefined};
-    const scope=`${event.name} · ${round.name} · ${entry.name} #${entry.archerNumber} · Keeper ${grant.keeperName}, ${recordLabel(grant)} · End ${end}${laneName(context.laneVisitId)?' · '+laneName(context.laneVisitId):''}`;
+    const scope=`${event.name} · ${round.name} · ${entry.name} #${entry.archerNumber} · Scorer ${grant.keeperName}, ${recordLabel(grant)} · End ${end}${laneName(context.laneVisitId)?' · '+laneName(context.laneVisitId):''}`;
     captures.enqueue({context,initial:score,edit,kind,description,scope,validate:currentVault=>{
       const current=currentVault.state.bootstrap,currentGrant=current.grants.find(candidate=>candidate.id===context.grantId);
       const currentEvent=current.events.find(candidate=>candidate.id===context.eventId);
       const currentRound=currentEvent&&roundsForEvent(current,currentEvent).find(candidate=>candidate.id===context.roundId);
-      if(!currentGrant||!assignmentActive(currentGrant)||!grantAllows(currentGrant,'score')||currentGrant.mode==='paper'||currentGrant.userId!==context.actorId||currentGrant.keeperId!==context.keeperId||currentGrant.slot!==context.slot||currentGrant.eventId!==context.eventId||roundIdOf(currentGrant)!==context.roundId||currentGrant.policyDeclarationId!==context.policyDeclarationId||!currentGrant.entryIds.includes(context.entryId)||!current.entries.some(candidate=>candidate.id===context.entryId&&candidate.eventId===context.eventId&&candidate.status==='accepted')||!currentRound||currentRound.status==='closed')throw new Error('The original scoring assignment is no longer available for capture. Keep these intended changes for an official to review, or record them separately before discarding.');
+      if(!currentGrant||!assignmentActive(currentGrant)||!grantAllows(currentGrant,'score')||currentGrant.mode==='paper'||currentGrant.userId!==context.actorId||currentGrant.keeperId!==context.keeperId||currentGrant.slot!==context.slot||currentGrant.eventId!==context.eventId||roundIdOf(currentGrant)!==context.roundId||currentGrant.policyDeclarationId!==context.policyDeclarationId||!currentGrant.entryIds.includes(context.entryId)||!current.entries.some(candidate=>candidate.id===context.entryId&&candidate.eventId===context.eventId&&candidate.status==='accepted')||!currentRound||currentRound.status==='closed')throw new Error('This change wasn’t saved because the assignment or round changed. Write it down for the organizer before you discard it.');
     }});
   }
   function mark(symbol:string){
@@ -205,7 +205,7 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
     capture(current=>{
       let marks:Mark[];
       if(target){if(!current.marks.some(m=>m.id===target))throw new Error('The selected arrow changed. Select it again.');marks=current.marks.map(m=>m.id===target?{...m,symbol}:m);}
-      else{if(current.marks.length>=(preset?.arrowsPerEnd??0))throw new Error('This end is complete. The extra tap was not saved. Discard it, then select an arrow to correct it or choose another archer.');marks=[...current.marks,{id:newMarkId,symbol}];}
+      else{if(current.marks.length>=(preset?.arrowsPerEnd??0))throw new Error('This end is full, so the extra arrow wasn’t saved. Discard it, then tap an arrow to change it.');marks=[...current.marks,{id:newMarkId,symbol}];}
       return {...current,marks};
     },'marks',target?`Replace arrow ${(position??-1)+1} with ${symbol}`:`Add ${symbol}`);
   }
@@ -222,18 +222,18 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
     const target=selectedMarkRef.current;if(!target)return;
     capture(current=>{
       const from=current.marks.findIndex(mark=>mark.id===target),to=from+direction;
-      if(from<0||to<0||to>=current.marks.length)throw new Error('The selected arrow cannot move there. Review its entered position.');
+      if(from<0||to<0||to>=current.marks.length)throw new Error('That arrow can’t move there. Select it again.');
       const marks=[...current.marks];[marks[from],marks[to]]=[marks[to],marks[from]];
       return {...current,marks};
     },'sequence',`Move arrow ${selectedPosition+1} ${direction<0?'earlier':'later'} in entered order`);
   }
   const recoveryPanel=recovery.outstanding?<section className="panel stack" aria-label="Unsaved score changes">
-    <h2>{recovery.recovered?'Recovered UNSAVED score changes':recovery.error?'Score changes not saved':'Saving score changes'}</h2>
-    {recovery.recovered&&<p className="notice">This surviving page retained these unsaved actions while the device was locked. Nothing was retried automatically. Review the original archer, end, keeper and marks before retrying or discarding.</p>}
+    <h2>{recovery.recovered?'Unsaved score changes':recovery.error?'Score changes not saved':'Saving score changes'}</h2>
+    {recovery.recovered&&<p className="notice">Check the archer, end and arrows below before you retry or discard.</p>}
     {recovery.error?<p className="notice error" role="alert">{recovery.error}</p>:<p role="status">Saving {recovery.items.length} {recovery.items.length===1?'change':'changes'} on this device…</p>}
-    <p>Keep this page open. These changes are held only in this open page until saving succeeds. Closing, reloading, or losing this page can lose them.</p>
-    <ol>{recovery.items.map((item,index)=><li key={item.id}><strong>{item.description}</strong> · {index===0?(recovery.error?'Not saved':'Saving'):'Waiting to save'}<p className="muted">{item.scope}</p>{item.prepared&&<p>Intended marks in entered order: {item.prepared.marks.length?item.prepared.marks.map(mark=>mark.symbol||'?').join(' · '):'No marks'} · {item.prepared.orderKnown?'Shooting order known':'Shooting order unknown'}{item.prepared.outOfOrder?' · Out of order declared':''}</p>}</li>)}</ol>
-    {recovery.error&&<><p>Retry keeps the original archer, end, keeper, and shooting context. Before discarding, record any changes you need separately. Discard removes only these unsaved changes.</p><div className="row"><button ref={focus.retry} className="btn primary" disabled={recovery.saving} onClick={()=>{setError('');void captures.retry();}}>Retry saving score changes</button><button className="btn" disabled={recovery.saving} onClick={()=>{if(captures.discard()){selectedMarkRef.current=null;setSelectedMark(null);setError('');}}}>Discard unsaved score changes</button></div></>}
+    <p>Keep this page open. Closing or reloading it can lose these changes.</p>
+    <ol>{recovery.items.map((item,index)=><li key={item.id}><strong>{item.description}</strong> · {index===0?(recovery.error?'Not saved':'Saving'):'Waiting to save'}<p className="muted">{item.scope}</p>{item.prepared&&<p>Arrows as entered: {item.prepared.marks.length?item.prepared.marks.map(mark=>mark.symbol||'?').join(' · '):'No arrows'} · {item.prepared.orderKnown?'Shooting order known':'Shooting order unknown'}{item.prepared.outOfOrder?' · Out of order':''}</p>}</li>)}</ol>
+    {recovery.error&&<><p>Retry saves to the archer and end shown. Discard deletes these unsaved changes, so write down any you need first.</p><div className="row"><button ref={focus.retry} className="btn primary" disabled={recovery.saving} onClick={()=>{setError('');void captures.retry();}}>Retry saving score changes</button><button className="btn" disabled={recovery.saving} onClick={()=>{if(captures.discard()){selectedMarkRef.current=null;setSelectedMark(null);setError('');}}}>Discard unsaved score changes</button></div></>}
   </section>:null;
   // Never turn the next tap into an arrow for a different assignment when
   // the active one expires or the organizer removes this archer mid-end.
@@ -293,7 +293,7 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
   }
   const details=(saved:ScoreEnd)=>{
     const source=scoreContext(data,saved);
-    return source.status==='resolved'?[laneName(source.visit.id),source.setup.bow,source.setup.distance+source.setup.unit,source.setup.face].filter(Boolean).join(' · '):'Historical setup unknown';
+    return source.status==='resolved'?[laneName(source.visit.id),source.setup.bow,source.setup.distance+source.setup.unit,source.setup.face].filter(Boolean).join(' · '):'Setup unknown';
   };
   const normalized=query.trim().toLocaleLowerCase();
   const isMatch=(label:string)=>label.toLocaleLowerCase().includes(normalized);
@@ -336,10 +336,10 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
   return <div className="stack scoring">
     <ScoringHold hold={event.hold}/>
     {(recovery.error||recovery.outstanding&&recovery.recordKey!==key||!entry||!score)&&recoveryPanel}
-    {entry&&assignment?.status!=='resolved'&&!score?.lastOperationId&&<div className="notice">The shooting context is unavailable or ambiguous. Arrow scores remain saved on this device and require official context review when received.</div>}
+    {entry&&assignment?.status!=='resolved'&&!score?.lastOperationId&&<div className="notice">This archer’s shooting setup is unclear. Scores still save on this device, but the organizer must check the setup.</div>}
     {ambiguous&&<div className="notice">Ask the organizer to confirm the rules before scoring.</div>}
-    {round.status==='closed'&&<div className="notice">This round is closed. Saved records remain available for review.</div>}
-    {capturePolicy&&capturePolicy!==policy&&<div className="notice">An official changed this round’s record policy. Your assignment keeps its original {capturePolicy==='double'?'two-record':'single-record'} capture declaration; results use the recorded ruling.</div>}
+    {round.status==='closed'&&<div className="notice">This round is closed. You can still review scores.</div>}
+    {capturePolicy&&capturePolicy!==policy&&<div className="notice">The organizer changed this round to {policy==='double'?'two records':'one record'} per archer. Keep scoring as assigned.</div>}
     <h1 className="capture-heading">{event.name}</h1>
     <div className="scoring-tools">
     <header className="capture-bar">
@@ -398,7 +398,7 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
         onClick={()=>onRoundReview({archerId:entry.archerId,entryId:entry.id,roundId:round.id,end})}>Open round review <ChevronRight size={17}/></button>}
       <Scorecard rows={history} end={end} detail={details} disabled={navigationBlocked} onSelect={number=>go({end:number})}/>
     </ScoringSheet>}
-    {settingsNeedReview&&<div className="notice error">A shooting order setting needs review. Your saved scores are retained. <button className="btn" disabled={navigationBlocked} onClick={onReviewSavedWork}>Review saved work</button></div>}
+    {settingsNeedReview&&<div className="notice error">A shooting order setting needs review. Your saved scores are kept. <button className="btn" disabled={navigationBlocked} onClick={onReviewSavedWork}>Review saved work</button></div>}
     {options&&<OrderOptions vault={vault} assignments={byEntry} entries={options==='archer'&&entry?[entry]:groupEntries} end={end} onClose={()=>setOptions(null)} onSaving={savingSettings} onSaved={()=>void sync().catch(()=>{})}/>}
     {!entry||!score?<section className="panel empty">No assigned archers in this group.</section>:<div className="capture-grid">
       <aside className="keeper-roster" aria-label="Assigned archers">
@@ -443,7 +443,7 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
         </div>
         <div className={'sequence-line'+(score.outOfOrder?' exception':'')}>
           <span>{score.outOfOrder?'Out of order for this end':score.orderKnown?'Shooting order':'Order unknown'}</span>
-          <button type="button" disabled={editDisabled} aria-label={score.outOfOrder?'Out of order declared':'Out of order for this end'} aria-pressed={score.outOfOrder} onClick={e=>{focus.after(e);capture(s=>({...s,outOfOrder:!s.outOfOrder}),'order',score.outOfOrder?'Remove out-of-order declaration':'Declare this end out of order');}}>{score.outOfOrder?'Undo exception':'Out of order'}</button>
+          <button type="button" disabled={editDisabled} aria-label={score.outOfOrder?'Marked out of order':'Out of order for this end'} aria-pressed={score.outOfOrder} onClick={e=>{focus.after(e);capture(s=>({...s,outOfOrder:!s.outOfOrder}),'order',score.outOfOrder?'Remove out-of-order mark':'Mark this end out of order');}}>{score.outOfOrder?'Undo exception':'Out of order'}</button>
         </div>
         {orderSwitch}
         <div className="record-label"><span>Recorded arrows</span><span className="end-total">{validation?.complete?'End total ':validation?.knownCount?'Partial total ':'End total '}<strong>{validation?.knownCount?validation.total:'—'}</strong></span></div>
@@ -469,7 +469,7 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
           </div>:<button type="button" className="btn" disabled={editDisabled}
             onClick={e=>{focus.after(e,'move');setDisplayOrder('entered');}}>Edit entered order</button>}
         </div>}
-        {(recovery.error||recovery.outstanding&&recovery.recordKey!==key||selectedPosition>=0)&&<p className="edit-hint">{recovery.error?'Review the unsaved changes above.':recovery.outstanding?'Finish saving the original record first.':'Choose a new value for this arrow.'}</p>}
+        {(recovery.error||recovery.outstanding&&recovery.recordKey!==key||selectedPosition>=0)&&<p className="edit-hint">{recovery.error?'Review the unsaved changes above.':recovery.outstanding?'Wait for your last change to save.':'Choose a new value for this arrow.'}</p>}
         <div className="keypad" role="group" aria-label="Arrow value keypad">
           {[...preset.marks].sort((a,b)=>a.points-b.points||a.tieOrder-b.tieOrder).map(m=>
             <button key={m.symbol} className="score-key" disabled={changing||switchFailed||settingsSaving||!!recovery.error||recovery.outstanding&&recovery.recordKey!==key||blocked||!device||round.status==='closed'} onClick={e=>{focus.after(e);mark(m.symbol);}}>{m.symbol}</button>
@@ -477,7 +477,7 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
         </div>
         {current.wrongTotal&&<p role="status" className="keeper-total-error">Entered total {score.writtenTotal} · Arrows add up to {current.total}</p>}
         {current.differences&&!recovery.outstanding&&!blocked&&<ArrowDifferences records={current.differences}/>}
-        {score.source==='paper'&&<p className="notice">This is a paper record. Continue transcription in Paper & photos; its original evidence remains attached.</p>}{error&&<div className="notice error" role="alert">{error}</div>}{currentVisit&&assignment?.status==='resolved'&&currentVisit.id!==assignment.visit.id&&<p className="notice">This record retains its original shooting visit. The current assignment for this end is different.</p>}{score.contextReview&&<p className="notice error">{score.contextReview.reason} Original marks and lane context are retained. An official must review the shooting context in Evidence and review.</p>}{blocked&&local&&<div className="notice error">{local.reason||'This device and server have different versions.'} Your saved marks are retained. Review this end with an administrator before continuing.</div>}
+        {score.source==='paper'&&<p className="notice">This end is on a paper scorecard. Enter its scores in Paper & photos.</p>}{error&&<div className="notice error" role="alert">{error}</div>}{currentVisit&&assignment?.status==='resolved'&&currentVisit.id!==assignment.visit.id&&<p className="notice">This archer’s assignment changed. This end keeps its original lane and setup.</p>}{score.contextReview&&<p className="notice error">{score.contextReview.reason} Your arrows are kept. The organizer must check the shooting setup in Paper & photos.</p>}{blocked&&local&&<div className="notice error">{local.reason||'This device and the server have different versions of this end.'} Your arrows are still saved here. Check this end with the organizer before continuing.</div>}
       </section>
       <section className="recent-table" aria-label="Previous ends">
         <div className="recent-title"><h3><span>{entry.name} · </span>Recent ends</h3><button type="button" className="score-link" disabled={navigationBlocked} onClick={()=>openSheet('card')}>View full scorecard <ChevronRight size={15}/></button></div>
@@ -497,15 +497,15 @@ export function Scoring({vault,captures, sync, onUnsavedChange,onOpen,onReviewSa
       </div>
       <details className="entry-summary">
         <summary>Entry and shooting details</summary>
-        <p>#{currentVisit?.setup?.archerNumber??entry.archerNumber} · {shownSetup&&capturedDivision(entry,shownSetup.division)||'Unclassified'} · {shownSetup?.bow||'Historical bow unknown'}</p>
-        <p>{currentVisit?[data.groups.find(g=>g.id===currentVisit.groupId)?.name,laneName(currentVisit.id),currentVisit.distance+currentVisit.unit,currentVisit.face].filter(Boolean).join(' · '):'Historical shooting setup unknown'}</p>
+        <p>#{currentVisit?.setup?.archerNumber??entry.archerNumber} · {shownSetup&&capturedDivision(entry,shownSetup.division)||'Unclassified'} · {shownSetup?.bow||'Bow unknown'}</p>
+        <p>{currentVisit?[data.groups.find(g=>g.id===currentVisit.groupId)?.name,laneName(currentVisit.id),currentVisit.distance+currentVisit.unit,currentVisit.face].filter(Boolean).join(' · '):'Shooting setup unknown'}</p>
         <p>{preset.name} · {preset.ends} {preset.ends===1?'end':'ends'} × {preset.arrowsPerEnd} {preset.arrowsPerEnd===1?'arrow':'arrows'} · {policy==='double'?'Two independent records':'Single record'}</p>
-        <p>Keeper {grant.keeperName} · {recordLabel(grant)}</p>
+        <p>Scorer {grant.keeperName} · {recordLabel(grant)}</p>
         {score.source==='digital'&&(score.writtenTotal!==undefined?
          <p>Entered total {score.writtenTotal}{validation?.complete&&' · Calculated total '+validation.total}</p>:
          validation?.complete&&<EnteredTotal key={key} end={end} disabled={editDisabled}
           onRecord={total=>capture(current=>current,'marks','Record end total '+total,total)}/>)}
-        {policy==='double'&&<p>Both scorers see differences once both ends sync.</p>}
+        {policy==='double'&&<p>Both scorers see differences once both scores are sent.</p>}
       </details>
     </div>}
   </div>;

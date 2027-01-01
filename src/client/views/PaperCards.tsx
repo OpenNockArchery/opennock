@@ -55,7 +55,7 @@ export function PendingPaperCards({vault,retry,canRetry=true}:{vault:Vault;retry
    <p role="status">{item.status==='blocked'?cardError(item.error):navigator.onLine?'Saving card…':'Waiting for connection.'}</p>
    {canRetry&&<button className="btn" disabled={action.busy} onClick={()=>void action.run(async()=>{await retryPaperCardCommand(vault,item.command.commandId);void retry?.();},'')}>Retry card</button>}
   </article>)}
-  {recovery.map(key=><article className="notice" key={key}><strong>Paper card needs recovery</strong><p>Keep this browser’s data and ask an organizer to review the saved change.</p></article>)}
+  {recovery.map(key=><article className="notice" key={key}><strong>Couldn’t open a saved card change</strong><p>Don’t clear this browser’s data. Ask the organizer for help.</p></article>)}
   <Feedback action={action}/>
  </section>;
 }
@@ -150,13 +150,13 @@ export function PaperCards({data,vault,eventId,roundId,retry,retryUploads,canSha
  }
  async function submit(){
   const value=editorRef.current;if(!value)throw Error('Open a card first.');
-  if(!editorAllowed)throw Error('Current access to this card is required. The saved edit is retained.');
+  if(!editorAllowed)throw Error('Access to this card changed. Your edit is saved on this device.');
   if(stale)throw Error('The card changed. Reload it before saving.');
   const binding=value.mode==='replace'||value.mode==='review'?value.before!.card:{entryId:value.entryId||null,slot:value.entryId?value.slot:null,keeperId:value.entryId?value.keeperId||null:null};
   if(!admin&&!eligible.some(g=>g.entryIds.includes(binding.entryId??'')&&g.slot===binding.slot&&g.keeperId===binding.keeperId))throw Error('Choose your assigned archer, paper record and scorer.');
   for(const part of value.mode==='associate'?value.before!.capture.parts:value.parts){
    const source=originals.find(item=>item.id===part.originalId),page=source?.pages.find(item=>item.page===part.page);
-   if(!source||source.hash!==part.originalHash||!page||!['pending','bound'].includes(page.status)||source.entryId!==null&&source.entryId!==binding.entryId||source.slot!==null&&source.slot!==binding.slot||page.entryId!==undefined&&page.entryId!==binding.entryId)throw Error('The selected area belongs to a different paper record. Choose a matching source.');
+   if(!source||source.hash!==part.originalHash||!page||!['pending','bound'].includes(page.status)||source.entryId!==null&&source.entryId!==binding.entryId||source.slot!==null&&source.slot!==binding.slot||page.entryId!==undefined&&page.entryId!==binding.entryId)throw Error('One area belongs to a different card. Remove it or choose a matching file.');
   }
   const base={commandId:value.commandId,siteId:data.siteId,generation:data.generation,cardId:value.cardId};
   let command:PaperCardCommand;
@@ -206,7 +206,7 @@ export function PaperCards({data,vault,eventId,roundId,retry,retryUploads,canSha
  </p>;
  return <section className="panel stack paper-cards" aria-label="Paper cards">
   <div className="row spread"><h2>Cards</h2>{!editor&&!sharing&&<button className="btn primary" onClick={()=>start()} disabled={malformedEditor||denied||!originals.length}>Add card</button>}</div>
-  {malformedEditor&&<p role="alert" className="notice">A saved card edit could not be opened. Keep this browser’s data for recovery.</p>}
+  {malformedEditor&&<p role="alert" className="notice">Couldn’t open a saved card edit. Don’t clear this browser’s data.</p>}
   {sharing?selected&&recipient&&<PaperCardCopies key={sharing} value={selected} data={data} vault={vault}
     recipient={recipient} busy={busy} loading={loading} onSaving={copySaving} onDone={endSharing}
     retry={retryUploads} onUnavailable={revokeView}/>:editor&&(!editorAllowed||stale)?<div className="notice stack">

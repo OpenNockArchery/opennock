@@ -24,7 +24,7 @@ export function AudienceShare({audience,token,event,identity,live,published}:{au
  useEffect(()=>{
   let active=true;
   void QRCode.toDataURL(url,{width:320,margin:4}).then(image=>{if(active)setQr({url,image});})
-   .catch(()=>{if(active)setMessage('The QR image could not be generated. The readable link remains available.');});
+   .catch(()=>{if(active)setMessage('Couldn’t make the QR code. Use the link instead.');});
   return()=>{active=false;};
  },[url]);
  const image=qr.url===url?qr.image:'';

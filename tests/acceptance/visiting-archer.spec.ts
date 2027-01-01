@@ -335,9 +335,9 @@ test('a visiting archer shoots two bows and each result counts once while their 
    // Personal progress waits for the official results.
    await page.bringToFront();await page.reload();await expect(page.locator('.topbar')).toBeVisible();
    await nav(page,'Coaching');await box(page,'Archer').selectOption(nora.id);
-   await openSection(page,'Round setup');await box(page,'Declared activity environment').selectOption('competition');
-   await page.getByLabel('Activity occurred on',{exact:true}).fill(date);
-   await press(button(page,'Save activity declaration'));
+   await openSection(page,'Round setup');await box(page,'Activity type').selectOption('competition');
+   await page.getByLabel('Activity date',{exact:true}).fill(date);
+   await press(button(page,'Save activity type'));
    await expect(page.getByText('Competition · Dec 12, 2026',{exact:true})).toBeVisible();
    await openSection(page,'Season');
    const season=(view:Page)=>view.getByRole('region',{name:'Season progress'});
@@ -352,7 +352,7 @@ test('a visiting archer shoots two bows and each result counts once while their 
    await expect(standings.locator('tbody tr')).toHaveCount(3);
    await expect(page.getByText(/review before publication/)).toHaveCount(0);
    await press(button(page,'Publish official results'));
-   await expect(page.getByText(/^Official round snapshot published /)).toBeVisible();
+   await expect(page.getByText(/^Published /)).toBeVisible();
    for(const [card,rank] of [[visits[0],'1'],[visits[1],'1'],[home,'2']] as const){
     await expect(line(card)).toHaveCount(1);
     await expect(line(card).locator('td[data-label=Rank]')).toHaveText(rank);
@@ -369,7 +369,7 @@ test('a visiting archer shoots two bows and each result counts once while their 
    const sharing=page.getByRole('form',{name:'Event audience settings'});
    await tick(sharing.getByRole('group',{name:'Published results'}).getByRole('checkbox',{name:'Participants and guardians',exact:true}));
    await press(button(sharing,'Save audience settings'));
-   await expect(page.getByText('Event change received.',{exact:true})).toBeVisible();
+   await expect(page.getByText('Change saved.',{exact:true})).toBeVisible();
    const shared=(await read<Audience>(archer.request,results)).rows;
    expect(shared.map(row=>[row.identity,row.bow,row.total,row.rank,row.myEntry]).sort()).toEqual([
     [guest.name,'Compound',86,1,true],[guest.name,'Recurve',68,1,true],[member.name,'Recurve',55,2,false]
