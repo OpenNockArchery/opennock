@@ -261,7 +261,7 @@ export class Vault {
     return Vault.create(found.loginHash,bootstrap.user.email.trim().toLowerCase(),newPassword,bootstrap,found);
   }
   private static async locate(bootstrap:Bootstrap):Promise<StoredVault> {
-    if(bootstrap.auth?.mode==='hosted')throw new Error('Hosted workspaces keep their separate device password.');
+    if(bootstrap.auth?.mode==='hosted')throw new Error('Hosted clubs keep their separate device password.');
     const db=await database(),found=await db.getFromIndex('vaults','login',await hash(bootstrap.user.email.trim().toLowerCase()));
     if(!found||accountOf(found)!==bootstrap.user.id)throw new Error('This account’s saved work was not found on this device. Nothing was changed.');
     return found;

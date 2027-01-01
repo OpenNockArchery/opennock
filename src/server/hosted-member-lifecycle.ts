@@ -27,8 +27,8 @@ interface MemberRow {user_id:string;name:string;email:string;roles:string;active
 interface ScopeRow {collection:'people'|'grants'|'cohorts'|'identities'|'clubAuthorities'|'eventAuthorities';id:string;version:number;body:string}
 interface CommandRow {actor_id:string;target_id:string;action:string;generation:number;request_hash:string;receipt:string}
 const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Members aren’t available right now. Try again shortly.');
-const denied=()=>new HostedEnrollmentError(403,'identity-required','Only the workspace owner can do this.');
-const conflict=(message='Something changed in this workspace. Review it again before you try again.')=>new HostedEnrollmentError(409,'command-conflict',message);
+const denied=()=>new HostedEnrollmentError(403,'identity-required','Only the club owner can do this.');
+const conflict=(message='Something changed in this club. Review it again before you try again.')=>new HostedEnrollmentError(409,'command-conflict',message);
 function parse<T>(schema:z.ZodType<T>,input:unknown):T {const result=schema.safeParse(input);if(!result.success)throw new HostedEnrollmentError(400,'invalid-request','The membership request is invalid.');return result.data;}
 async function safe<T>(work:()=>Promise<T>):Promise<T>{try{return await work();}catch(error){if(error instanceof HostedEnrollmentError)throw error;throw unavailable();}}
 const markerGate='EXISTS(SELECT 1 FROM mutations WHERE id=?)';
@@ -152,7 +152,7 @@ export async function changeHostedMember(env:Env,user:User,input:unknown):Promis
   env.DB.prepare(`UPDATE site SET revision=(SELECT MAX(seq) FROM journal) WHERE id=1 AND ${markerGate}`).bind(mutation),
   env.DB.prepare(`INSERT INTO hosted_member_commands(command_id,actor_id,target_id,action,generation,request_hash,receipt,mutation_id,created_at) SELECT ?,?,?,?,?,?,json_set(?,'$.revision',(SELECT revision FROM site WHERE id=1)),?,? WHERE ${markerGate}`).bind(value.commandId,user.id,target.userId,value.action,state.generation,fingerprint,JSON.stringify(receipt),mutation,at,mutation)];
  const results=await env.DB.batch(statements);if(results.length!==statements.length||results.some(result=>result.success!==true)||![0,1].includes(results[0].meta.changes))throw unavailable();
- const saved=await readReceipt();if(saved)return verify(saved);throw conflict('Something changed in this workspace. Review it again before you try again.');
+ const saved=await readReceipt();if(saved)return verify(saved);throw conflict('Something changed in this club. Review it again before you try again.');
 });}
 
 export interface HostedOwnershipReservation {version:1;id:string;commandId:string;requestHash:string;workspaceId:string;siteId:string;generation:number;issuer:string;fromSubject:string;fromUserId:string;toSubject:string;toUserId:string;expectedOwnerEpoch:number;expectedTargetEpoch:number;expectedRevision:number;reviewHash:string;reason:string;createdAt:string}

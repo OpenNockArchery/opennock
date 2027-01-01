@@ -27,7 +27,7 @@ function fail(message:string,status:400|403|404|409):never{throw new HTTPExcepti
 
 function permitted(env:Env,user:User){
  if(!hasRole(user,'admin'))fail('An administrator is required.',403);
- if(hostedConfig(env))fail('Hosted workspaces manage members separately.',403);
+ if(hostedConfig(env))fail('Hosted clubs manage members separately.',403);
 }
 const select=`SELECT u.id,u.name,u.email,m.roles,m.active,${ownerId} AS owner_id,
   COALESCE((SELECT version FROM aggregates WHERE generation=? AND collection='identities' AND id=u.id),0) AS version

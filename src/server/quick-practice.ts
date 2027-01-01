@@ -165,7 +165,7 @@ export async function privatePractice(env:Env,user:User,input:unknown){
  const parsed=commandSchema.safeParse(input);
  if(!parsed.success)fail('Check the practice details.');
  const command=parsed.data,s=await site(env.DB);
- if(user.id!==command.actor||s.site_id!==command.siteId||s.generation!==command.generation)fail('Reopen this workspace before continuing.',403);
+ if(user.id!==command.actor||s.site_id!==command.siteId||s.generation!==command.generation)fail('Reopen Open Nock before continuing.',403);
  const links=['share','revoke','redeem'].includes(command.action);
  await limitAccount(env.DB,(links?'quick-links:':'quick-scores:')+user.id,links?30:300);
  switch(command.action){

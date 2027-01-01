@@ -16,7 +16,7 @@ async function initializeOwner(owner:APIRequestContext){
   await json(owner,state.initialized?'/login':'/setup',{name:'Local Test Owner',email:'owner@local-club.test',password});
 }
 async function signIn(page:Page,email:string,online=false){
-  await expect(page.getByRole('heading',{name:'Welcome back',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
   await page.goto('/');
   await page.getByLabel('Email',{exact:true}).fill(email);
   await page.getByLabel('Password',{exact:true}).fill(password);
@@ -66,7 +66,7 @@ test('invited account enrolls an authenticator and signs in with TOTP and one-us
     await page.getByRole('button',{name:'Lock and sign out',exact:true}).click();
     await expect(page.getByText('Device locked. Finishing sign-out…',{exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'Account security',exact:true})).not.toBeVisible();
-    await expect(page.getByRole('heading',{name:'Welcome back',exact:true})).not.toBeVisible();
+    await expect(page.getByRole('heading',{name:'Sign in',exact:true})).not.toBeVisible();
     releaseLogout();expect((await logoutResponse).ok()).toBe(true);
     await page.unroute('**/api/logout');
     await signIn(page,account.email);

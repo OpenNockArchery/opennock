@@ -7,7 +7,7 @@ import type {Bootstrap} from '../../src/domain/types';
 const password='Synthetic-mobile-test-password-83917';
 
 async function noOverflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);}
-async function returnHome(page:Page){await page.locator('.topbar .brand').tap();await expect(page.getByRole('heading',{name:'Home',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Welcome back',exact:true})).toHaveCount(0);}
+async function returnHome(page:Page){await page.locator('.topbar .brand').tap();await expect(page.getByRole('heading',{name:'Home',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toHaveCount(0);}
 
 test('owner home routes to club tasks without exposing them to a participant',async({page,emptyOrigin:origin},info)=>{
  test.setTimeout(120000);

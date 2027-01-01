@@ -206,7 +206,7 @@ async function startingPlan(env:Env,ctx:EventAccessContext,command:Extract<Comma
 }
 export async function saveEventPreparation(env:Env,user:User,eventId:string,input:unknown){
  const command=parse(input);if(command.eventId!==eventId)fail('This preparation command belongs to another event.',403);
- const state=await site(env.DB);if(command.expectedGeneration!==state.generation)fail('This preparation command belongs to another workspace generation.',409);
+ const state=await site(env.DB);if(command.expectedGeneration!==state.generation)fail('This was made before the club’s records were restored.',409);
  await anyAccess(env,state,user,eventId);
  const required=await requiredActions(env,state,command),ctx=await authorizeEventAction(env.DB,state,user,eventId,required);
  const prior=await replayEventCommand(env,ctx,command as EventCommand);if(prior)return prior;

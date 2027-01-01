@@ -34,7 +34,7 @@ describe('workspace navigation destinations',()=>{
   expect(checkedDestinations({workspaces:[]},'https://alpha.opennock.test')).toEqual([]);
  });
  it.each(['https://beta.opennock.test/','https://beta.opennock.test/path','https://beta.opennock.test?token=secret','https://beta.opennock.test#token','https://user:secret@beta.opennock.test','https://beta.opennock.test:443','https://BETA.opennock.test','http://beta.opennock.test','//attacker.test','javascript:alert(1)'])('rejects noncanonical or insecure destination %s',origin=>{
-  expect(()=>checkedDestinations({workspaces:[{...destination,origin}]},'https://alpha.opennock.test')).toThrow(/Couldn’t load your workspaces/);
+  expect(()=>checkedDestinations({workspaces:[{...destination,origin}]},'https://alpha.opennock.test')).toThrow(/Couldn’t load your clubs/);
  });
  it('supports exact local HTTP origins without enabling an HTTPS downgrade',()=>{
   const local={...destination,origin:'http://beta.localhost:4179'};

@@ -56,7 +56,7 @@ async function view(env:Env,ctx:EventAccessContext,job:Job):Promise<PublicationR
  await authorizeEventAction(env.DB,ctx.state,ctx.user,ctx.event.id,'publish');
  return publicationReviewViewSchema.parse({siteId:ctx.state.site_id,generation:ctx.state.generation,revision:ctx.state.revision,eventId:ctx.event.id,roundId:job.round_id,reviewId:job.id,status,after:status==='checking-access'?(job.check_version===current?job.check_after||null:null):job.after_id||null,preview});
 }
-async function context(env:Env,user:User,eventId:string,generation?:number){const ctx=await authorizeEventAction(env.DB,await site(env.DB),user,eventId,'publish');if(generation!==undefined&&generation!==ctx.state.generation)fail('This review belongs to another restored workspace generation.');return ctx;}
+async function context(env:Env,user:User,eventId:string,generation?:number){const ctx=await authorizeEventAction(env.DB,await site(env.DB),user,eventId,'publish');if(generation!==undefined&&generation!==ctx.state.generation)fail('This was made before the club’s records were restored.');return ctx;}
 export async function startPublicationReview(env:Env,user:User,eventId:string,input:unknown){
  const request=parse(startPublicationReviewSchema,input),ctx=await context(env,user,eventId,request.expectedGeneration),requestHash=await hash(canonicalPublicationJSON(request));
  const existing=await env.DB.prepare('SELECT id FROM publication_reviews WHERE id=?').bind(request.reviewId).first();

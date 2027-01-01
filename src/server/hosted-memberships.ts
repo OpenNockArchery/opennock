@@ -12,7 +12,7 @@ const requestSchema=z.object({workspaceId:key,existingUserId:key.optional()}).st
 const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Invitations aren’t available right now. Try again shortly.');
 const conflict=()=>new HostedEnrollmentError(409,'command-conflict','Your membership changed. Open the invitation link again to check it.');
 const denied=()=>new HostedEnrollmentError(403,'identity-required','Confirm your email address, then sign in again.');
-const invalid=()=>new HostedEnrollmentError(400,'invalid-request','The workspace membership request is invalid.');
+const invalid=()=>new HostedEnrollmentError(400,'invalid-request','The club membership request is invalid.');
 const capacity=()=>new HostedEnrollmentError(503,'capacity','You can’t be added right now. Try the invitation again later.');
 function origin(value:unknown,local:boolean):value is string{
  if(typeof value!=='string')return false;

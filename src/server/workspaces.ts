@@ -13,7 +13,7 @@ class WorkspaceError extends Error {
   constructor(readonly status:404|409|503,readonly reason:'configuration'|'unknown-origin'|'site-mismatch',message:string){super(message);}
 }
 const unavailable=()=>new WorkspaceError(503,'configuration','This club isn’t available right now. Nothing was received, so your unsent work is still on your device. Try again shortly.');
-const unknown=()=>new WorkspaceError(404,'unknown-origin','This workspace is not available.');
+const unknown=()=>new WorkspaceError(404,'unknown-origin','This club is not available.');
 const mismatch=()=>new WorkspaceError(409,'site-mismatch','Your saved work belongs to a different club. Open that club to send it.');
 const isLocal=(env:Env)=>(env.APP_ENV??env.ENVIRONMENT)==='local';
 const isApi=(request:Request)=>{const path=new URL(request.url).pathname;return path==='/api'||path.startsWith('/api/');};

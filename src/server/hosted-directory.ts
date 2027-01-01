@@ -8,10 +8,10 @@ import {HOSTED_PROVIDER_ID,HostedEnrollmentError,hostedActorSchema,workspaceRequ
 export interface DirectoryContext {db:D1Database;issuer:string;local:boolean;maxOwnedWorkspaces:number}
 const slotSchema=z.object({id:z.string().min(1).max(200),origin:z.string().max(300),siteId:z.string().min(1).max(200),generation:z.number().int().positive()}).strict();
 export type WorkspaceSlot=z.infer<typeof slotSchema>;
-const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Workspace setup isn’t available right now. Try again shortly.');
-const conflict=()=>new HostedEnrollmentError(409,'command-conflict','This workspace setup changed. Refresh your workspaces before you start another.');
-const invalid=()=>new HostedEnrollmentError(400,'invalid-request','The workspace request is invalid.');
-const capacity=()=>new HostedEnrollmentError(503,'capacity','We can’t set up a workspace right now. Try again later.');
+const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Club setup isn’t available right now. Try again shortly.');
+const conflict=()=>new HostedEnrollmentError(409,'command-conflict','This club setup changed. Refresh your clubs before you start another.');
+const invalid=()=>new HostedEnrollmentError(400,'invalid-request','The club request is invalid.');
+const capacity=()=>new HostedEnrollmentError(503,'capacity','We can’t set up a club right now. Try again later.');
 function trustedOrigin(value:string,local:boolean){
   try{
     const url=new URL(value);

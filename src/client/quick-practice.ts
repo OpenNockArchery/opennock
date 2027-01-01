@@ -23,7 +23,7 @@ export function prunePractices(vault:Vault){
 export function privateRequest<T>(vault:Vault,command:Record<string,unknown>,signal?:AbortSignal){
  const identity=scope(vault.state);
  return post<T>('/quick-practice',{...command,...identity},{signal}).then(response=>{
-  if(JSON.stringify(identity)!==JSON.stringify(scope(vault.state)))throw Error('Reopen this workspace.');
+  if(JSON.stringify(identity)!==JSON.stringify(scope(vault.state)))throw Error('Reopen Open Nock and try again.');
   return response;
  });
 }

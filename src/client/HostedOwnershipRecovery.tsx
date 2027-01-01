@@ -44,7 +44,7 @@ export function checkedOwnershipRecheck(input:unknown,expected:PendingOwnership|
  if('status'in expected&&(outcome.status!==expected.status||outcome.at!==expected.at||outcome.revision!==expected.revision))throw invalid();return outcome;
 }
 function Outcome({outcome}:{outcome:OwnershipOutcome}){
- return <p className="notice" role="status">{outcome.status==='transferred'?'Ownership transferred. Both owners need to sign in to the workspace again.':outcome.status==='cancelled'?'Transfer cancelled. It can’t go through later.':'The transfer hasn’t finished, but it still could. Check again, or cancel it.'}</p>;
+ return <p className="notice" role="status">{outcome.status==='transferred'?'Ownership transferred. Both owners need to sign in to the club again.':outcome.status==='cancelled'?'Transfer cancelled. It can’t go through later.':'The transfer hasn’t finished, but it still could. Check again, or cancel it.'}</p>;
 }
 
 export function HostedOwnershipRecovery({accountId,handoff={commandId:null,error:''}}:{accountId:string;handoff?:{commandId:string|null;error:string}}){

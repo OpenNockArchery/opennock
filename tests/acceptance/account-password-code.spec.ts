@@ -56,3 +56,10 @@ test('someone who hasn’t confirmed their email can ask for the link again',asy
  await expect(page.getByText('Open the link in your email to confirm your account')).toBeVisible();await press('Send the email again');await expect(page.getByText('look for a new email')).toBeVisible();await capture('account-confirm-sent');
  expect(asked).toEqual([{email},{email}]);
 });
+
+test('the shared account page opens the club’s own sign-in where shared sign-in is off',async({page})=>{
+ for(const path of ['/account','/account/sign-in','/account/security']){
+  await page.goto(path);await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
+  await expect(page.locator('.login-form h2')).toHaveText(/^(Sign in|Create your account)$/);
+ }
+});

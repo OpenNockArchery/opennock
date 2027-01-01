@@ -22,7 +22,7 @@ function canonical(value:unknown):string{
 function submitted<Input>(ctx:EventAccessContext,command:EventCommand<Input>):EventCommand<Input>{
  const parsed=envelope.safeParse(command);if(!parsed.success||!Object.hasOwn(command,'input')||command.input===undefined)fail('Invalid event command.',400);
  if(command.eventId!==ctx.event.id)fail('This command belongs to another event.',403);
- if(command.expectedGeneration!==ctx.state.generation)fail('This command belongs to another restored workspace generation.');
+ if(command.expectedGeneration!==ctx.state.generation)fail('This was made before the club’s records were restored.');
  const encoded=canonical(parsed.data);if(new TextEncoder().encode(encoded).byteLength>450_000)fail('This event command is too large.',413);
  return JSON.parse(encoded) as EventCommand<Input>;
 }
@@ -38,7 +38,7 @@ async function stored<Input,Result>(env:Env,ctx:EventAccessContext,value:EventCo
  // Restore preserves source journal bytes but prefixes every source mutation
  // with its new restore marker; imported command bodies can never prove a
  // local execution, even if their embedded actor/site/generation are forged.
- if(!z.uuid().safeParse(row.mutation_id).success||row.local_commit!==1)fail('This command is retained historical evidence, not a command issued by this account in the current workspace.');
+ if(!z.uuid().safeParse(row.mutation_id).success||row.local_commit!==1)fail('This command is retained historical evidence, not a command issued by this account in the current club.');
  if(row.mutation_actor!==ctx.user.id)fail('This event command belongs to another actor.',403);
  let retained:Stored<Input,Result>;try{retained=JSON.parse(row.body);}catch{return unavailable();}
  const operation=retained.eventOperation;

@@ -305,7 +305,7 @@ test('one sign-in action opens prepared scoring during server cooldown without r
  const before=await encryptedScores(page);
  const menu=page.getByRole('button',{name:'Toggle navigation'});if(await menu.isVisible())await menu.tap();
  await page.getByRole('button',{name:'Lock and sign out',exact:true}).tap();
- await expect(page.getByRole('heading',{name:'Welcome back',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
  gateway.setFault('/api/login','busy');
  const prior=gateway.requests('/api/login').length;
  await page.getByLabel('Email',{exact:true}).fill(fixture.email);await page.getByLabel('Password',{exact:true}).fill(password);
@@ -422,7 +422,7 @@ test('one sign-in action preserves scoring through connection loss, offline reop
  // screen, context reset or server receipt is introduced.
  gateway.setFault('*','offline');await context.setOffline(true);
  await expect(page.locator('.score-card h2')).toHaveText(fixture.entries[0].name);
- await expect(page.getByRole('heading',{name:'Welcome back'})).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'Sign in'})).toHaveCount(0);
  await page.getByRole('button',{name:'7',exact:true}).tap();await expect(page.getByRole('status',{name:'Current end save status'})).toContainText('Saved on this device');
  const saved=await encryptedScores(page);
  await page.reload();

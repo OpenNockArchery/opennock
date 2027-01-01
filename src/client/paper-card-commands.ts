@@ -124,7 +124,7 @@ export async function deliverPaperCardCommand(vault:DraftVault,signal:AbortSigna
   await vault.mutate(state=>{
    const current=parsePending(key,state.drafts?.[key]);
    if(!current||!matchesCommand(current,draft))throw new Error('The saved paper command changed while its receipt was being checked. Keep it for recovery.');
-   if(state.bootstrap.siteId!==draft.command.siteId||state.bootstrap.generation!==draft.command.generation||state.bootstrap.user.id!==draft.actorId)throw new Error('The current account or workspace changed while the receipt was being saved. Keep the command for recovery.');
+   if(state.bootstrap.siteId!==draft.command.siteId||state.bootstrap.generation!==draft.command.generation||state.bootstrap.user.id!==draft.actorId)throw new Error('The current account or club changed while the receipt was being saved. Keep the command for recovery.');
    state.drafts??={};state.drafts[receiptKey(overlay.receipt.id)]=overlay;delete state.drafts[key];
   });
   return true;

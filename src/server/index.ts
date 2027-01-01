@@ -152,7 +152,7 @@ app.get('/api/ready',async c=>{try{await c.env.DB.prepare('SELECT 1 FROM site').
 app.get('/api/access/reauth',c=>c.redirect('/',303));
 app.get('/api/session',async c=>{const demo=await demoConfig(c.env),state=await site(c.env.DB),user=state.initialized===1&&!browserLock(c)?await currentUser(c.env,c.req.raw):null;return c.json({user,initialized:state.initialized===1,setupAllowed:!demo&&!hostedConfig(c.env)&&(c.env.APP_ENV??c.env.ENVIRONMENT)==='local',...(!hostedConfig(c.env)&&passwordMailer(c.env)?{passwordEmail:true}:{}),...(demo?{demo:{accountLimit:demo.account_limit}}:{}),auth:await workspaceAuthContext(c.env,user)});});
 app.get('/api/hosted/sign-in',async c=>{
-  const config=hostedConfig(c.env);if(!config)fail('Hosted sign-in is unavailable for this workspace.',404);
+  const config=hostedConfig(c.env);if(!config)fail('Hosted sign-in is unavailable for this club.',404);
   const response=await hostedAuth(c.env,c.req.raw).api.signInSocial({headers:c.req.raw.headers,body:{provider:'opennock-hosted',callbackURL:'/'},asResponse:true});
   if(!response.ok)return response;
   const payload=await response.clone().json() as {url?:unknown};
@@ -162,8 +162,8 @@ app.get('/api/hosted/sign-in',async c=>{
 });
 
 app.post('/api/setup',async c=>{
-  if(await demoConfig(c.env))fail('Use the private owner invitation to open this workspace.',403);
-  if(hostedConfig(c.env))fail('Create this workspace through your hosted account.',403);
+  if(await demoConfig(c.env))fail('Use the owner’s private invitation to open this club.',403);
+  if(hostedConfig(c.env))fail('Create this club through your hosted account.',403);
   if((c.env.APP_ENV??c.env.ENVIRONMENT)!=='local')fail('First-owner setup is only enabled in the local environment.',403);
   const input=check(credentials,await readJson(c.req.raw));if(!input.name)fail('Owner name is required.');
   const claim=id();
@@ -190,7 +190,7 @@ app.post('/api/setup',async c=>{
 app.post('/api/archers/register',async c=>{
   const env=c.env,state=await site(env.DB);
   if((env.APP_ENV??env.ENVIRONMENT)!=='local'||!['localhost','127.0.0.1','[::1]'].includes(new URL(c.req.url).hostname)||
-   hostedConfig(env)||await demoConfig(env)||state.initialized!==1)fail('This workspace requires an invitation.',403);
+   hostedConfig(env)||await demoConfig(env)||state.initialized!==1)fail('You need an invitation to join this club.',403);
   const data=check(credentials.extend({name:z.string().trim().min(1).max(200),adult:z.literal(true)}).strict(),await readJson(c.req.raw,4096));
   if(await currentUser(env,c.req.raw))fail('Sign out first.',409);
   const created=await auth(env,c.req.raw,true).api.signUpEmail({body:{name:data.name,email:data.email,password:data.password},headers:c.req.raw.headers,asResponse:true});
@@ -254,7 +254,7 @@ app.post('/api/invites/accept',async c=>{
   if(demo){
     const candidate=await c.env.DB.prepare('SELECT id FROM invites WHERE id=? AND token_hash=?').bind(demo.owner_invite_id,await hash(token)).first();
     if(candidate){const owner=check(credentials,input);if(!owner.name)fail('Owner name is required.');return enrollDemoOwner(c.env,c.req.raw,demo,{token,email:owner.email,name:owner.name,password:owner.password});}
-    if((await site(c.env.DB)).initialized!==1)fail('This workspace is waiting for its owner.',403);
+    if((await site(c.env.DB)).initialized!==1)fail('This club is waiting for its owner.',403);
   }
   if(token.length<32 || token.length>200)fail('Invitation is invalid.');
   const fingerprint=await hash(token),claim=id();

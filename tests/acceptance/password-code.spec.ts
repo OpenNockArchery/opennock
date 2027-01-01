@@ -36,7 +36,7 @@ test('a member who forgot their password gets a code by email and keeps the scor
  for(const mark of ['9','8','7']){const key=keypad.getByRole('button',{name:mark,exact:true});await (touch?key.tap():key.click());}
  await expect(page.getByRole('status',{name:'Current end save status'})).toContainText('Saved on this device');
  await context.setOffline(false);await context.clearCookies();
- await page.reload();await expect(heading('Welcome back')).toBeVisible();
+ await page.reload();await expect(heading('Sign in')).toBeVisible();
 
  await field('Email').fill(member.email);await press('Forgot your password?');
  await expect(heading('Forgot your password?')).toBeFocused();await expect(field('Email')).toHaveValue(member.email);
