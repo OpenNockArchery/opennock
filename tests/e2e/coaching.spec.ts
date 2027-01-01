@@ -56,6 +56,7 @@ test('coaching drafts, revision history, declared goals and evidence retain scop
   await open();
   await expect(page.getByRole('region',{name:'Season progress'})).toHaveCount(0);
   await expect(page.getByRole('group',{name:'Score history'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Season unavailable',exact:true})).toBeVisible();
   const chosen=page.getByRole('combobox',{name:'Individual round',exact:true});
   await chosen.selectOption(event.id);
   await expect(page.getByRole('region',{name:'Round overview'})).toBeVisible();

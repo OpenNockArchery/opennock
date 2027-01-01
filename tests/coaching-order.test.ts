@@ -9,7 +9,7 @@ import type {Vault} from '../src/client/persistence';
 import {ArrowOrderButtons,arrowText,coachingSource,orderOptions,shotOrderLabel,viewArrows,type ArrowOrder} from '../src/client/views/CoachingOrder';
 import {RoundReview,SourceEvidence} from '../src/client/views/RoundReview';
 import {dateTime} from '../src/client/views/shared';
-import {HistoryCard} from '../src/client/views/SeasonOverview';
+import {HistoryCard,SeasonOverview} from '../src/client/views/SeasonOverview';
 
 const at='2026-11-21T10:00:00.000Z';
 const arrows=(...symbols:string[])=>symbols.map((symbol,i)=>({id:'arrow-'+i,symbol}));
@@ -114,5 +114,15 @@ describe('coaching arrow order',()=>{
   expect(heading).toContain('<strong>'+f.data.entries[0].name+'</strong> · '+f.data.events[0].name+' · Practice');
   expect(heading).toContain('Last received ');expect(heading).not.toContain(dateTime(at));
   expect(html).not.toMatch(/Card order|Entered order|First keeper|api\/evidence|9 · M · 9/);
+ });
+});
+
+describe('Season progress while two scorers are still scoring',()=>{
+ it('says why it is empty, and only while a score is held back',()=>{
+  const {data}=setup(),archerId=data.entries[0].archerId,vault={readDraft:()=>undefined} as unknown as Vault;
+  const season=()=>renderToStaticMarkup(createElement(SeasonOverview,{data,history:null,archerId,vault,onSeason:()=>{},openRound:()=>{},goals:()=>{}}));
+  expect(season()).toBe('');
+  data.coachingRestrictions=[{entryId:data.entries[0].id,eventId:data.events[0].id,roundId:data.rounds![0].id,reason:'Partner hidden'}];
+  expect(season()).toContain('Season scores will return when both scores are in.');
  });
 });

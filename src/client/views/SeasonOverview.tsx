@@ -3,7 +3,7 @@ import {shootingPlace} from '../shooting-place';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,X} from 'lucide-react';
 import {type Bootstrap,roundIdOf,type ScoreEnd} from '../../domain/types';
-import {initialSeason,type SeasonHistory,selectSeason,validSeason,yearRange,type SeasonReport,type SeasonRound,type SeasonSelection} from '../../domain/season';
+import {initialSeason,progressRestricted,type SeasonHistory,selectSeason,validSeason,yearRange,type SeasonReport,type SeasonRound,type SeasonSelection} from '../../domain/season';
 import type {ProgressRecord,ProgressSetup} from '../../domain/coaching';
 import {ArrowOrderButtons,OriginalCard,arrowText,coachingSource,orderOptions,shotOrderLabel,sourceLabel,viewArrows,type ArrowOrder} from './CoachingOrder';
 import {entryResult} from '../../domain/scoring';
@@ -36,7 +36,8 @@ export function SeasonOverview({onSeason,data,archerId,vault,openRound,goals,his
  useEffect(()=>{
   onSeason(selected&&result?.key?{archerId,from:selected.from,through:selected.through,mode:selected.mode,setup:result.key}:undefined);
  },[archerId,selected?.from,selected?.through,selected?.mode,result?.key,onSeason]);
- if(!history||!selected)return null;
+ if(!history||!selected)return progressRestricted(data,archerId)
+  ?<section className="panel"><h2>Season unavailable</h2><p className="notice">Season scores will return when both scores are in.</p></section>:null;
  const current=history.years.find(year=>yearRange(year).from===selected.from&&yearRange(year).through===selected.through);
  const change=(patch:Partial<SeasonSelection>)=>{
   const next={...selected,...patch},version=++turn.current;
