@@ -122,7 +122,7 @@ async function readPauses(db:D1Database,state:Pick<Site,'generation'|'revision'>
       state.generation,...siteValues(state.revision,arrows)).all<{parent:string|null;child:string}>();
   const graph=new SharingPauses();
   for(const {parent,child} of result.results)if(parent===null)graph.pause(child);else if(parent!=='keeper')graph.link(parent,child);
-  if('success'in result&&!result.success||!graph.blocked.size)throw new HTTPException(409,{message:'The workspace changed. Refresh and try again.'});
+  if('success'in result&&!result.success||!graph.blocked.size)throw new HTTPException(409,{message:'Something changed in this club. Refresh and try again.'});
   if(readerId)keeperVeto.set(index,{readerId,graph:graph.keeperFiles(result.results.filter(row=>row.parent==='keeper').map(row=>row.child))});
   return graph;
 }
@@ -228,7 +228,7 @@ export async function paperSources(db:D1Database,state:Pick<Site,'generation'|'r
     .all<{generation:number;current:number;hash:string|null;subject:string|null;retired:number|null;paused:number}>();
   const first=result.results[0];
   if('success' in result&&!result.success||!first||first.generation!==state.generation||!first.current)
-    throw new HTTPException(409,{message:'The workspace changed. Refresh and try again.'});
+    throw new HTTPException(409,{message:'Something changed in this club. Refresh and try again.'});
   const index=new Map<string,string|null>(),corrected=new Map<string,string|null>();
   for(const row of result.results)if(row.hash){
     index.set(row.hash,row.retired?null:row.subject);
@@ -271,7 +271,7 @@ export async function projectPaperMoves(db:D1Database,data:Bootstrap,arrows=fals
    .bind(data.generation,data.generation,...siteValues(data.revision,arrows))
    .all<{file:string|null;operation:string;score:string;revision:number}>();
  if('success' in result&&!result.success||!result.results.length)
-  throw new HTTPException(409,{message:'The workspace changed. Refresh and try again.'});
+  throw new HTTPException(409,{message:'Something changed in this club. Refresh and try again.'});
  if(!result.results[0]?.file)return;
  const files=new Set<string>(),last=new Map<string,{revision:number;operation:string}>();
  for(const row of result.results){

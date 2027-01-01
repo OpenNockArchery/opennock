@@ -341,7 +341,7 @@ async function audienceGate(env:Env,selector:AudienceSelector,user?:User|null):P
  .bind(selector.eventId??null,selector.eventId??null,selector.token??null,selector.token??null,selector.token??null,...parameters)
  .all<{site_id:string;generation:number;revision:number;event_body:string|null;event_version:number;budget_allowed:number;rounds:string;grants:string;participant:number;member_active:number|null;member_roles:string|null;session_active:number}>();
  const row=rows.results[0];if(!row)deny('View not found.',404);if(rows.results.length!==1)deny('The sharing link is ambiguous. Ask the organizer to replace it.',404);
- if(env.WORKSPACE_SITE_ID&&env.WORKSPACE_SITE_ID!==row.site_id)deny('This workspace is temporarily unavailable.',503);
+ if(env.WORKSPACE_SITE_ID&&env.WORKSPACE_SITE_ID!==row.site_id)deny('This club is temporarily unavailable.',503);
  if(user&&(row.member_active!==1||row.member_roles!==JSON.stringify(user.roles)||row.session_active!==1))deny('Current event access is required.',403);
  if(row.budget_allowed!==1||row.event_body===null)deny('This audience metadata exceeds its bounded read limit.',503);
  const event=JSON.parse(row.event_body) as Event,settings=audienceSettings(event);let audience:ResultsAudience;

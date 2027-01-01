@@ -36,7 +36,7 @@ async function viewAccess(env:Env,state:Site,user:User,data:Bootstrap,definition
 
 async function unchanged(env:Env,state:Site){
  const latest=await site(env.DB);
- if(latest.site_id!==state.site_id||latest.generation!==state.generation||latest.revision!==state.revision)fail('The workspace changed. Reload the comparison.',409);
+ if(latest.site_id!==state.site_id||latest.generation!==state.generation||latest.revision!==state.revision)fail('Something changed in this club. Reload the comparison.',409);
 }
 
 export async function saveCohort(env:Env,user:User,input:unknown){

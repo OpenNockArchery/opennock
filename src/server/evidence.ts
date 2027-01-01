@@ -148,7 +148,7 @@ export function evidenceRoutes(app:Hono<AppEnv>){
       let value:unknown;try{value=JSON.parse(encodedCommand);}catch{deny('The upload command is invalid.');}
       const parsed=evidenceUploadSchema.safeParse(value);if(!parsed.success)deny('The upload command is invalid.');command=parsed.data;
     if(command.actorId!==user.id)deny('The upload command belongs to another account.',403);
-      if(command.siteId!==state.site_id||command.generation!==state.generation)deny('The upload belongs to another workspace generation.',409);
+      if(command.siteId!==state.site_id||command.generation!==state.generation)deny('This was made before the club’s records were restored.',409);
       if(command.name!==name||command.bytes!==bytes.byteLength||command.hash!==actualHash)deny('The selected file does not match the saved upload command.',409);
     }
     const priorUpload=command?await getEvidenceUpload(c.env,command.id):null,receivedExtractReplay=!!command?.extract&&priorUpload?.status==='received';
@@ -212,7 +212,7 @@ export function evidenceRoutes(app:Hono<AppEnv>){
       id:'legacy-'+await evidenceDigest(new TextEncoder().encode(JSON.stringify([state.site_id,state.generation,user.id,eventId,context.round.id,entryId,slot,kind,name,file.size,actualHash]))),
       siteId:state.site_id,generation:state.generation,actorId:user.id,eventId,roundId:context.round.id,entryId,slot:slot as 'A'|'B'|null,kind,name,bytes:file.size,hash:actualHash,
     };
-    if(!uploadCommandBelongsTo(normalized,user,state.site_id,state.generation))deny('The upload command belongs to another account or workspace.',403);
+    if(!uploadCommandBelongsTo(normalized,user,state.site_id,state.generation))deny('This upload belongs to another account or club.',403);
     const proposedId=newEvidenceIdentity(),objectKey=`${state.site_id}/${state.generation}/${proposedId}`,at=now();
     const extract=command?.extract as CardExtract|undefined;
     const proposed:StoredUploadEvidence={id:proposedId,name:extract?'Card extract.png':name,mimeType:extract?'image/png':mimeType,bytes:file.size,hash:actualHash,eventId,roundId:context.round.id,entryId,slot:kind==='photo'?null:slot as 'A'|'B'|null,kind,...(extract?{extract}:{}),...(command?.cardPart?{cardPart:command.cardPart}:{}),...(command?.photoContext?{photoContext:command.photoContext}:{}),pageCount:kind==='photo'?0:extract?1:pageCount,pages:kind==='photo'?[]:extract?[{page:1,status:'bound',entryId:entryId!}]:Array.from({length:pageCount},(_,i)=>({page:i+1,status:'pending'})),createdAt:at,expiresAt:null,hold:false,keep:false,jobStatus:kind==='photo'||extract?'complete':'review',actorId:user.id,objectKey};
@@ -239,7 +239,7 @@ export function evidenceRoutes(app:Hono<AppEnv>){
     const reservation=await reserveEvidenceUpload(c.env,normalized,proposed),evidence=JSON.parse(reservation.evidenceBody) as StoredUploadEvidence;
     const response=async()=>{
       const current=await site(c.env.DB);
-      if(current.site_id!==normalized.siteId||current.generation!==normalized.generation)deny('The workspace changed while the upload was being confirmed. Refresh before retrying.',409);
+      if(current.site_id!==normalized.siteId||current.generation!==normalized.generation)deny('Something changed in this club while the upload was being confirmed. Refresh before retrying.',409);
       const currentData=await rawBootstrap(c.env.DB,current,user),currentReservation=await getEvidenceUpload(c.env,normalized.id);if(!currentReservation)throw new EvidenceUploadUnavailable();
       const saved=await get<StoredUploadEvidence>(c.env.DB,current.generation,'evidence',reservation.evidenceId);
       if(!saved)throw new EvidenceUploadUnavailable();
@@ -271,7 +271,7 @@ export function evidenceRoutes(app:Hono<AppEnv>){
         // queued, but let the caller refresh permissions instead of retrying
         // this now-stale commit as transient capacity pressure.
         const current=await site(c.env.DB);
-        if(current.generation!==state.generation)deny('The workspace changed during this upload. Refresh before retrying.',409);
+        if(current.generation!==state.generation)deny('Something changed in this club during the upload. Refresh before retrying.',409);
         if(current.revision===state.revision)deny('Upload access changed. Refresh before retrying.',409);
         const latestData=await rawBootstrap(c.env.DB,current,user),latestContext=await loadRound(c.env.DB,{...current,revision:latestData.revision},{eventId,roundId:context.round.id});
         if(evidence.photoContext?.kind==='group'){

@@ -317,7 +317,7 @@ async function identityRoute(request:Request,env:Env,identity:IdentityProviderCo
  }
  if(path==='/api/hosted/workspaces'&&request.method==='POST'){
   const eligible=await identity.db.prepare('SELECT 1 FROM identity_customers WHERE user_id=? AND active=1').bind(actor.subject).first();
-  if(!eligible)return Response.json({error:'This account can’t create a workspace yet. You need an invitation first.'},{status:403});
+  if(!eligible)return Response.json({error:'This account can’t create a club yet. You need an invitation first.'},{status:403});
   const input=await readJson(request,16_384);
   const record=await provisionWorkspace(context,actor,input as {commandId:string;name:string},async reservation=>{
    const selected=await resolveWorkspaceEnv(new Request(new URL('/api/session',reservation.origin)),env),config=hostedConfig(selected);

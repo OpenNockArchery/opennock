@@ -11,7 +11,7 @@ test('owner enrollment, explicit sample setup, actual scoring, offline restart a
   expect(reentry.headers()['cache-control']).toContain('no-store');
   const initialized=(await (await page.request.get('/api/session')).json()).initialized as boolean;
   await page.goto('/');
-  await expect(page.getByRole('heading',{name:initialized?'Welcome back':'Create your account'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:initialized?'Sign in':'Create your account'})).toBeVisible();
   if(!initialized)await page.getByLabel('Your name').fill('Local Test Owner');
   await page.getByLabel('Email',{exact:true}).fill(email);
   await page.getByLabel('Password',{exact:true}).fill(password);

@@ -29,7 +29,7 @@ test('round rules, offline records, policy rulings, analysis and publication rem
  test.setTimeout(120000);
  const initialized=(await json<{initialized:boolean}>(page.request,'/session')).initialized;
  await page.goto('/');
- await expect(page.getByRole('heading',{name:initialized?'Welcome back':'Create your account'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:initialized?'Sign in':'Create your account'})).toBeVisible();
  if(initialized)await unlock(page);else{
   await page.getByLabel('Your name').fill('Local Test Owner');
   await page.getByLabel('Email',{exact:true}).fill('owner@local-club.test');

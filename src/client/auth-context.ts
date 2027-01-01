@@ -22,15 +22,15 @@ export function checkedHostedBootstrap(data:Bootstrap,auth:Extract<WorkspaceAuth
 /** Navigation accepts only exact origins returned by the same-origin directory.
  * This list supplies navigation, never credentials or local workspace authority. */
 export function checkedDestinations(input:unknown,currentOrigin:string):WorkspaceDestination[] {
- if(!input||typeof input!=='object'||!Array.isArray((input as {workspaces?:unknown}).workspaces))throw new Error('Couldn’t load your workspaces. Try again.');
- const values=(input as {workspaces:unknown[]}).workspaces;if(values.length>1000)throw new Error('Couldn’t load your workspaces. Try again.');
+ if(!input||typeof input!=='object'||!Array.isArray((input as {workspaces?:unknown}).workspaces))throw new Error('Couldn’t load your clubs. Try again.');
+ const values=(input as {workspaces:unknown[]}).workspaces;if(values.length>1000)throw new Error('Couldn’t load your clubs. Try again.');
  const ids=new Set<string>(),origins=new Set<string>(),sites=new Set<string>();
  return values.map(value=>{
-  if(!value||typeof value!=='object')throw new Error('Couldn’t load your workspaces. Try again.');
+  if(!value||typeof value!=='object')throw new Error('Couldn’t load your clubs. Try again.');
   const item=value as WorkspaceDestination;
-  if(typeof item.id!=='string'||!item.id||item.id.length>200||typeof item.siteId!=='string'||!item.siteId||item.siteId.length>200||typeof item.name!=='string'||!item.name||item.name.length>100||typeof item.origin!=='string'||item.origin.length>300)throw new Error('Couldn’t load your workspaces. Try again.');
-  let url:URL;try{url=new URL(item.origin);}catch{throw new Error('Couldn’t load your workspaces. Try again.');}
-  if(url.origin!==item.origin||url.username||url.password||!(url.protocol==='https:'||new URL(currentOrigin).protocol==='http:'&&url.protocol==='http:')||ids.has(item.id)||origins.has(item.origin)||sites.has(item.siteId))throw new Error('Couldn’t load your workspaces. Try again.');
+  if(typeof item.id!=='string'||!item.id||item.id.length>200||typeof item.siteId!=='string'||!item.siteId||item.siteId.length>200||typeof item.name!=='string'||!item.name||item.name.length>100||typeof item.origin!=='string'||item.origin.length>300)throw new Error('Couldn’t load your clubs. Try again.');
+  let url:URL;try{url=new URL(item.origin);}catch{throw new Error('Couldn’t load your clubs. Try again.');}
+  if(url.origin!==item.origin||url.username||url.password||!(url.protocol==='https:'||new URL(currentOrigin).protocol==='http:'&&url.protocol==='http:')||ids.has(item.id)||origins.has(item.origin)||sites.has(item.siteId))throw new Error('Couldn’t load your clubs. Try again.');
   ids.add(item.id);origins.add(item.origin);sites.add(item.siteId);return {id:item.id,siteId:item.siteId,name:item.name,origin:item.origin};
  });
 }

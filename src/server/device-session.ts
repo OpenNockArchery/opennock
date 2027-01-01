@@ -14,7 +14,7 @@ const input=z.object({
 const encoder=new TextEncoder();
 
 export async function deviceSession(c:Context<AppEnv>){
- if(hostedConfig(c.env))return c.json({error:'Use workspace sign-in.'},403);
+ if(hostedConfig(c.env))return c.json({error:'Use your club’s sign-in page.'},403);
  const parsed=input.safeParse(await readJson(c.req.raw,1024));
  if(!parsed.success)return c.json({error:'Invalid request.'},400);
  const data=parsed.data,user=c.get('user'),state=await site(c.env.DB);

@@ -19,7 +19,7 @@ test('shared arrival, separate bows, reviewed equipment changes and guarded star
   test.setTimeout(90000);
   const initialized=(await json<{initialized:boolean}>(page.request,'/session')).initialized;
   await page.goto('/');
-  await expect(page.getByRole('heading',{name:initialized?'Welcome back':'Create your account'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:initialized?'Sign in':'Create your account'})).toBeVisible();
   if(!initialized)await page.getByLabel('Your name').fill('Local Test Owner');
   await page.getByLabel('Email',{exact:true}).fill('owner@local-club.test');
   await page.getByLabel('Password',{exact:true}).fill('Local-test-password-18349');

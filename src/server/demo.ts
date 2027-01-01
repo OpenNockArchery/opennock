@@ -8,7 +8,7 @@ export interface DemoConfig {
  id:number;account_limit:number;owner_invite_id:string;owner_user_id:string;owner_email:string;
  bootstrap_request_hash:string|null;activated_at:string|null;
 }
-const unavailable=()=>new HTTPException(503,{message:'The workspace is not ready. Please retry later.'});
+const unavailable=()=>new HTTPException(503,{message:'Open Nock isn’t ready yet. Try again later.'});
 const invalid=()=>new HTTPException(403,{message:'This owner invitation is invalid, expired or unavailable.'});
 
 /** Env selects this deployment mode; SQL independently enforces its cap. */

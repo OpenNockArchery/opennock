@@ -56,7 +56,7 @@ export async function createHostedInvitation(env:Env,user:User,input:unknown):Pr
  const statements=[marker(env,state,user.id,mutation,at,`${guard.sql} AND NOT EXISTS(SELECT 1 FROM hosted_invitations WHERE id=? OR token_hash=?) AND NOT EXISTS(SELECT 1 FROM hosted_invitation_commands WHERE command_id=?) AND (SELECT COUNT(*) FROM hosted_invitations)<?`,[...guard.values,value.commandId,tokenHash,value.commandId,HOSTED_INVITATION_LIMIT]),
  env.DB.prepare(`INSERT INTO hosted_invitations(id,token_hash,request_hash,workspace_id,site_id,generation,email,name,roles,created_by,created_at,expires_at,mutation_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${markerGate}`).bind(value.commandId,tokenHash,fingerprint,config.workspaceId,state.site_id,state.generation,value.email,value.name,JSON.stringify(value.roles),user.id,at,expiresAt,mutation,mutation),
  ...auditAndFinish(env,state,mutation,at,user.id,'hosted-invitation-created',{invitationId:value.commandId,email:value.email,name:value.name,roles:value.roles,expiresAt})];
- await batch(env,statements);const saved=await byId(env,value.commandId);if(saved)return verify(saved);throw conflict('The invitation wasn’t created. Your access changed, or the workspace has too many invitations. Refresh and try again.');
+ await batch(env,statements);const saved=await byId(env,value.commandId);if(saved)return verify(saved);throw conflict('The invitation wasn’t created. Your access changed, or the club has too many invitations. Refresh and try again.');
 });}
 
 export async function listHostedInvitations(env:Env,user:User,input:{cursor?:string;limit?:number}={}):Promise<{invitations:HostedInvitation[];nextCursor?:string}>{return safe(async()=>{
@@ -72,7 +72,7 @@ export async function revokeHostedInvitation(env:Env,user:User,input:{commandId:
  const verify=(row:{actor_id:string;request_hash:string;receipt:string})=>{if(row.actor_id!==user.id||row.request_hash!==fingerprint)throw conflict();const result=JSON.parse(row.receipt) as HostedInvitation;if(result.generation!==state.generation||result.siteId!==state.site_id)throw conflict();return result;};
  const previous=await read();if(previous)return verify(previous);
  const invitation=await byId(env,value.invitationId);if(!invitation||!scopeMatches(invitation,state,config))throw denied();if(await byId(env,value.commandId))throw conflict();
- if(invitation.accepted_at)throw conflict('This invitation was already accepted. Change their access under Workspace members.');
+ if(invitation.accepted_at)throw conflict('This invitation was already accepted. Change their access under Members.');
  if(invitation.revoked_at)return dto(invitation);if(invitation.expires_at<=now())throw conflict('This invitation has expired. Create a new one if they still need access.');
  const at=now(),mutation=id(),guard=adminGate(user),receipt={...dto(invitation),status:'revoked' as const};
  const statements=[marker(env,state,user.id,mutation,at,`${guard.sql} AND NOT EXISTS(SELECT 1 FROM hosted_invitation_commands WHERE command_id=?) AND NOT EXISTS(SELECT 1 FROM hosted_invitations WHERE id=?) AND (SELECT COUNT(*) FROM hosted_invitation_commands)<? AND EXISTS(SELECT 1 FROM hosted_invitations WHERE id=? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>MAX(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')))`,[...guard.values,value.commandId,value.commandId,HOSTED_INVITATION_LIMIT*2,value.invitationId,at]),
@@ -86,8 +86,8 @@ async function reviewed(env:Env,inputActor:HostedActor,token:string){
  parse(tokenSchema,token);const {config,state}=await context(env),actor=actorFor(config,inputActor),row=await env.DB.prepare('SELECT * FROM hosted_invitations WHERE token_hash=?').bind(await hash(token)).first<InvitationRow>();
  if(!row||!scopeMatches(row,state,config)||row.revoked_at||!row.accepted_at&&row.expires_at<=now()||actor.email!==row.email||row.accepted_subject&&row.accepted_subject!==actor.subject)throw denied();
  const existing=await binding(env,actor);
- if(!row.accepted_at&&existing&&existing.active!==1)throw conflict('Your access was removed, so this invitation won’t work. Ask the workspace owner to restore it.');
- if(!row.accepted_at&&existing&&JSON.stringify(parse(rolesSchema,JSON.parse(existing.roles??'[]')))!==row.roles)throw conflict('You’re already a member. Ask the workspace owner if you need different access.');
+ if(!row.accepted_at&&existing&&existing.active!==1)throw conflict('Your access was removed, so this invitation won’t work. Ask the club owner to restore it.');
+ if(!row.accepted_at&&existing&&JSON.stringify(parse(rolesSchema,JSON.parse(existing.roles??'[]')))!==row.roles)throw conflict('You’re already a member. Ask the club owner if you need different access.');
  return {config,state,actor,row,existing};
 }
 export async function reviewHostedInvitation(env:Env,actor:HostedActor,token:string):Promise<{invitation:HostedInvitation;alreadyAccepted:boolean;existingUserId?:string}>{return safe(async()=>{
@@ -110,7 +110,7 @@ export async function acceptHostedInvitation(env:Env,inputActor:HostedActor,toke
   return receipt;
  };
  if(row.accepted_at){const stored=await readReceipt();if(!stored)throw unavailable();return verify(stored);}
- const local=await env.DB.prepare('SELECT id FROM "user" WHERE id=? OR lower(email)=?').bind(reservation.userId,actor.email).all<{id:string}>();if(local.success!==true)throw unavailable();if(!existing&&local.results.length||existing&&local.results.some(value=>value.id!==existing.user_id))throw conflict('This workspace already has a different account with your email. Ask the workspace owner for help.');
+ const local=await env.DB.prepare('SELECT id FROM "user" WHERE id=? OR lower(email)=?').bind(reservation.userId,actor.email).all<{id:string}>();if(local.success!==true)throw unavailable();if(!existing&&local.results.length||existing&&local.results.some(value=>value.id!==existing.user_id))throw conflict('This club already has a different account with your email. Ask the club owner for help.');
  const prior=await env.DB.prepare("SELECT version,body,deleted FROM aggregates WHERE generation=? AND collection='identities' AND id=?").bind(state.generation,reservation.userId).first<{version:number;body:string;deleted:number}>();
  if(!existing&&prior)throw conflict();
  const at=now(),mutation=id(),roles=JSON.parse(row.roles) as HostedInvitation['roles'],identity={id:reservation.userId,name:existing?.name??actor.name,email:existing?.email??actor.email,roles},version=(prior?.version??0)+1;

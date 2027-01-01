@@ -71,7 +71,7 @@ export function hostedAuth(env:Env,request:Request){
  const membershipContext:BetterAuthPlugin={id:'opennock-membership-context',hooks:{before:[{
   matcher:context=>context.path==='/sign-in/social',handler:createAuthMiddleware(async()=>{
    const state=await env.DB.prepare('SELECT s.generation,c.epoch FROM site s JOIN hosted_membership_clock c ON c.id=1 WHERE s.id=1 AND s.site_id=? AND s.initialized=1').bind(config.siteId).first<{generation:number;epoch:number}>();
-   if(!state||!validGeneration(state.generation)||!validMembershipEpoch(state.epoch))throw Error('Workspace sign-in is unavailable.');
+   if(!state||!validGeneration(state.generation)||!validMembershipEpoch(state.epoch))throw Error('Club sign-in is unavailable.');
    await addOAuthServerContext({opennockWorkspace:{version:1,workspaceId:config.workspaceId,siteId:config.siteId,generation:state.generation,membershipClock:state.epoch}});
   }),
  }]}};
@@ -81,13 +81,13 @@ export function hostedAuth(env:Env,request:Request){
   user:{validateUserInfo:async({user,source})=>{
    proof=undefined;
    const profile=source.method==='oauth'?source.oauth?.profile:undefined;
-   if(source.action!=='sign-in'||source.method!=='oauth'||source.oauth?.providerId!==HOSTED_PROVIDER_ID||typeof user.id!=='string'||!profile||profile.iss!==config.issuer||typeof profile.sub!=='string'||!profile.sub||profile.sub.length>500||profile.email_verified!==true||typeof profile.email!=='string'||!profile.email.includes('@'))return {error:'workspace_access_denied',errorDescription:'This account cannot access this workspace.'};
+   if(source.action!=='sign-in'||source.method!=='oauth'||source.oauth?.providerId!==HOSTED_PROVIDER_ID||typeof user.id!=='string'||!profile||profile.iss!==config.issuer||typeof profile.sub!=='string'||!profile.sub||profile.sub.length>500||profile.email_verified!==true||typeof profile.email!=='string'||!profile.email.includes('@'))return {error:'workspace_access_denied',errorDescription:'This account cannot access this club.'};
    const context=(await getOAuthState())?.serverContext?.opennockWorkspace;
    const started=context&&typeof context==='object'&&!Array.isArray(context)?context as Record<string,unknown>:null;
    const row=await bindingRow(env,config,user.id);
-   if(!matchesBinding(row,profile.sub))return {error:'workspace_access_denied',errorDescription:'This account cannot access this workspace.'};
-   if(!started||started.version!==1||started.workspaceId!==config.workspaceId||started.siteId!==config.siteId||started.generation!==row.generation||!validMembershipEpoch(started.membershipClock)||row.epoch>started.membershipClock)return {error:'workspace_membership_changed',errorDescription:'Workspace permissions changed. Start sign-in again.'};
-   if(!validLogoutVersion(profile.opennock_logout_version)||await currentHostedLogoutVersion(env,config,profile.sub)!==profile.opennock_logout_version)return {error:'workspace_session_revoked',errorDescription:'Sign in again to access this workspace.'};
+   if(!matchesBinding(row,profile.sub))return {error:'workspace_access_denied',errorDescription:'This account cannot access this club.'};
+   if(!started||started.version!==1||started.workspaceId!==config.workspaceId||started.siteId!==config.siteId||started.generation!==row.generation||!validMembershipEpoch(started.membershipClock)||row.epoch>started.membershipClock)return {error:'workspace_membership_changed',errorDescription:'Club permissions changed. Start sign-in again.'};
+   if(!validLogoutVersion(profile.opennock_logout_version)||await currentHostedLogoutVersion(env,config,profile.sub)!==profile.opennock_logout_version)return {error:'workspace_session_revoked',errorDescription:'Sign in again to access this club.'};
    await publishHostedLogoutVersion(env,config,profile.sub,profile.opennock_logout_version);
    proof={userId:user.id,subject:profile.sub,version:profile.opennock_logout_version,epoch:row.epoch,generation:row.generation};
   }},

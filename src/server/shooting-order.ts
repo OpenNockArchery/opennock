@@ -83,7 +83,7 @@ async function localReceipt(env:Env,state:Site,user:User,command:OrderSettingsCo
 }
 async function currentReceipt(env:Env,user:User,command:OrderSettingsCommand,receipt:OrderSettingsReceipt):Promise<OrderSettingsReceipt>{
  const current=await site(env.DB);
- if(current.site_id!==receipt.siteId||current.generation!==receipt.generation)deny('This command belongs to another workspace generation.');
+ if(current.site_id!==receipt.siteId||current.generation!==receipt.generation)deny('This was made before the club’s records were restored.');
  const context=await owned(env,current,user,command),scope=scopeOf(context.grant.body,command.entryId);
  if(receipt.record&&orderScopeKey(receipt.record)!==orderScopeKey(scope)||receipt.preference&&(receipt.preference.keeperId!==scope.keeperId||receipt.preference.archerId!==context.entry.body.archerId))deny('This command no longer has its original keeper scope.',403);
  const final=await site(env.DB);
@@ -132,7 +132,7 @@ export async function prepareOrderRecords(db:D1Database,state:Site,grant:Grant,a
 export async function saveOrderSettings(env:Env,user:User,input:unknown):Promise<OrderSettingsReceipt>{
  const parsed=orderSettingsCommandSchema.safeParse(input);if(!parsed.success)deny('Invalid shooting order settings command.',400);
  const command=parsed.data,state=await site(env.DB);
- if(command.siteId!==state.site_id||command.generation!==state.generation)deny('This command belongs to another workspace generation.',409);
+ if(command.siteId!==state.site_id||command.generation!==state.generation)deny('This was made before the club’s records were restored.',409);
  const context=await owned(env,state,user,command),prior=await localReceipt(env,state,user,command);
  if(prior)return currentReceipt(env,user,command,prior);
  const at=now(),scope=scopeOf(context.grant.body,command.entryId),changes:Change[]=[];
@@ -163,7 +163,7 @@ export async function saveOrderSettings(env:Env,user:User,input:unknown):Promise
  let committed=false,failed=false;
  try{committed=await commit(env.DB,state,user,changes,{kind:'order-settings',entryId:command.entryId},[{collection:'grants',id:context.grant.id,version:context.grant.version},{collection:'entries',id:context.entry.id,version:context.entry.version},{collection:'events',id:context.event.id,version:context.event.version},{collection:'rounds',id:context.round.id,version:context.round.version},{collection:'presets',id:context.preset.id,version:context.preset.version}],undefined,state.revision,[],guard);}catch{failed=true;}
  const fresh=await site(env.DB);
- if(fresh.site_id!==state.site_id||fresh.generation!==state.generation)deny('The workspace generation changed.');
+ if(fresh.site_id!==state.site_id||fresh.generation!==state.generation)deny('The club’s records were restored. Refresh and try again.');
  await owned(env,fresh,user,command);
  const saved=await localReceipt(env,fresh,user,command);if(saved)return currentReceipt(env,user,command,saved);
  if(failed||committed)deny('We couldn’t confirm this change was saved. Try again.',503);
@@ -180,7 +180,7 @@ export async function prepareOwnedOrderRecords(env:Env,user:User,input:unknown):
  const request=parsed.data;
  for(let attempt=0;attempt<3;attempt++){
   const state=await site(env.DB);
-  if(request.siteId!==state.site_id||request.generation!==state.generation)deny('This request belongs to another workspace generation.');
+  if(request.siteId!==state.site_id||request.generation!==state.generation)deny('This was made before the club’s records were restored.');
   const context=await owned(env,state,user,{...request,commandId:crypto.randomUUID(),round:{expectedVersion:0,firstEnd:1,enabled:false}});
   const grant=context.allowed;
   if(grant.entryIds.length>1000||new Set(grant.entryIds).size!==grant.entryIds.length)deny('The assignment exceeds the bounded record limit.',413);
@@ -199,7 +199,7 @@ export async function prepareOwnedOrderRecords(env:Env,user:User,input:unknown):
    if(!saved)continue;
   }
   const latest=await site(env.DB);
-  if(latest.site_id!==state.site_id||latest.generation!==state.generation)deny('The workspace generation changed.');
+  if(latest.site_id!==state.site_id||latest.generation!==state.generation)deny('The club’s records were restored. Refresh and try again.');
   const fresh=await owned(env,latest,user,{...request,commandId:crypto.randomUUID(),round:{expectedVersion:0,firstEnd:1,enabled:false}});
   if(fresh.grant.version!==context.grant.version||JSON.stringify(fresh.allowed.entryIds)!==JSON.stringify(grant.entryIds))continue;
   if(orderScopeKey(scopeOf(fresh.grant.body,request.entryId))!==orderScopeKey(scopeOf(context.grant.body,request.entryId)))deny('The assigned keeper scope changed.',403);

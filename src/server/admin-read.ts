@@ -77,6 +77,6 @@ export async function finishAdminRead(env:Env,user:User,snapshot:AdminSnapshot,k
  if(allowed)return;
  const head=await site(env.DB);
  if(head.site_id!==snapshot.siteId||head.generation!==snapshot.generation||head.revision!==snapshot.revision)
-  throw new HTTPException(409,{message:'The workspace changed. Try again.'});
+  throw new HTTPException(409,{message:'Something changed in this club. Try again.'});
  throw denied();
 }

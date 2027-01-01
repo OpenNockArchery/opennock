@@ -90,8 +90,8 @@ export function auth(env: Env, request: Request, allowSignup = false, renew?:typ
       if(!hosted&&context.path==='/error')throw context.redirect(origin+'/');
       if(hosted){
         const allowed=['/get-session','/sign-out','/list-sessions','/revoke-session','/revoke-sessions','/revoke-other-sessions','/sign-in/social','/callback/:id'];
-        if(!context.path||!allowed.includes(context.path)||(context.path==='/callback/:id'&&context.params?.id!=='opennock-hosted'))throw new APIError('FORBIDDEN',{message:'Use Open Nock sign-in for this workspace.'});
-        if(context.path==='/sign-in/social'&&(context.body?.provider!=='opennock-hosted'||context.body?.idToken||context.body?.requestSignUp||context.body?.callbackURL!=='/'||context.body?.additionalData||context.body?.scopes))throw new APIError('FORBIDDEN',{message:'Use Open Nock sign-in for this workspace.'});
+        if(!context.path||!allowed.includes(context.path)||(context.path==='/callback/:id'&&context.params?.id!=='opennock-hosted'))throw new APIError('FORBIDDEN',{message:'Sign in with your Open Nock account.'});
+        if(context.path==='/sign-in/social'&&(context.body?.provider!=='opennock-hosted'||context.body?.idToken||context.body?.requestSignUp||context.body?.callbackURL!=='/'||context.body?.additionalData||context.body?.scopes))throw new APIError('FORBIDDEN',{message:'Sign in with your Open Nock account.'});
       }
       if(!hosted&&!allowSignup&&context.path!=='/change-password'&&!localPaths.has(context.path??''))throw new APIError('FORBIDDEN',{message:'This account action is not available.'});
       // No screen changes a password this way. A request already past its

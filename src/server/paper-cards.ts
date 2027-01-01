@@ -282,7 +282,7 @@ export async function listPaperCards(env:Env,user:User,input:PaperCardListFilter
 export async function savePaperCard(env:Env,user:User,input:unknown):Promise<PaperCardReceipt>{
  const parsed=paperCardCommandSchema.safeParse(input);if(!parsed.success)deny('Review the paper card details.',400);
  const command=parsed.data,authorization=await member(env,user),state=await site(env.DB),authority:AuthorizationGuard[]=[authorization];
- if(command.siteId!==state.site_id||command.generation!==state.generation)deny('This paper change belongs to a different workspace.');
+ if(command.siteId!==state.site_id||command.generation!==state.generation)deny('This paper change belongs to a different club.');
  const before=await get<PaperCard>(env.DB,state.generation,'paperCards',command.cardId),prior=await localReceipt(env,state,user,command);
  if(prior){
   if(!before)deny('The paper card is unavailable.',403);

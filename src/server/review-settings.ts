@@ -58,7 +58,7 @@ export async function saveReviewSettings(env:Env,user:User,input:unknown):Promis
   }catch(error){failure=error;}
  }
  if(failure)throw failure;
- fail('The workspace is busy. These settings will be saved again shortly.',409);
+ fail('Open Nock is busy. These settings will be saved again shortly.',409);
 }
 
 export function reviewSettingsRoutes(app:Hono<AppEnv>){
