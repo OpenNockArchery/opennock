@@ -138,7 +138,7 @@ test('Unfinished fields, divisions and classifications stay on the device',async
   await site.elsewhere('/classification/profile',{personId:person.id,fieldId:age.id,fieldVersion:3,value:age.options[1].id,expectedVersion:0});await reload('Profile values');await open();
   await expect(compare('value').getByRole('row',{name:band})).toHaveText(/Senior\s*Junior/);await press(button('Keep my value'));
   const first=await site.loseReply('/api/classification/profile',()=>press(button('Save profile value')));await reload('Profile values');await open();const second=site.nextRequest('/api/classification/profile');await press(button('Save profile value'));expect(await second).toEqual(first);
-  await expect(page.getByText('Profile value saved. Captured classifications are unchanged.',{exact:true})).toBeVisible();expect((await snapshot()).profileFieldValues!.find(item=>item.personId===person.id)).toMatchObject({value:age.options[0].id,_version:2});await expect.poll(stored).toBe(0);
+  await expect(page.getByText('Profile value saved.',{exact:true})).toBeVisible();expect((await snapshot()).profileFieldValues!.find(item=>item.personId===person.id)).toMatchObject({value:age.options[0].id,_version:2});await expect.poll(stored).toBe(0);
  });
  await test.step('unfinished divisions come back and conditions are compared',async()=>{
   await press(button('Division templates'));await field('Scheme name').fill('Juniors '+tag);await press(button('Add field binding'));await box('Binding 1 target field').selectOption(age.id+'@3');await box('Binding 1 profile source').selectOption(age.id+'@3');await press(button('Add division node'));await field('Division label').fill('Junior');
@@ -157,10 +157,10 @@ test('Unfinished fields, divisions and classifications stay on the device',async
   await reload('Event classification');await open();await expect(reason).toHaveValue('Band confirmed by the club');await expect(apply).toHaveCount(0);await expect(page.getByText('Preview the impact again before applying this change.',{exact:true})).toBeVisible();await shot('classification-after-reload');
   await press(button('Preview classification impact'));await expect(apply).toBeEnabled();const first=await site.loseReply('/api/classification/assign',()=>press(apply));
   await reload('Event classification');await open();const second=site.nextRequest('/api/classification/assign');await press(button('Retry reviewed classification'));expect(await second).toEqual(first);
-  await expect(page.getByText('Reviewed classification saved. Original captured history is retained.',{exact:true})).toBeVisible();expect((await snapshot()).classificationAssignments!.filter(item=>item.entryId===entry.id)).toHaveLength(1);await expect.poll(stored).toBe(0);
+  await expect(page.getByText('Classification saved.',{exact:true})).toBeVisible();expect((await snapshot()).classificationAssignments!.filter(item=>item.entryId===entry.id)).toHaveLength(1);await expect.poll(stored).toBe(0);
   await press(button('Preview classification impact'));await reason.fill('Second look');await expect.poll(stored).toBe(1);const scope={eventId:event.id,roundId:event.id,entryId:entry.id,values:{}};
   const seen=await site.elsewhere('/classification/preview',scope);await site.elsewhere('/classification/assign',{...scope,id:uuid(),expectedRevision:seen.revision,expectedPreviousId:seen.previousId,previewHash:seen.previewHash,reason:'Reviewed by another organizer'});
-  await reload('Event classification');await open();await expect(compare('classification').getByRole('row',{name:'Classification'})).toHaveText(/revision 2\s*.*revision 1/);await press(button('Load current classification'));await expect.poll(stored).toBe(0);
+  await reload('Event classification');await open();await expect(compare('classification').getByRole('row',{name:'Classification'})).toHaveText(/version 2\s*.*version 1/);await press(button('Load current classification'));await expect.poll(stored).toBe(0);
  });
 });
 

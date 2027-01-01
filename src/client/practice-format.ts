@@ -18,9 +18,9 @@ export function buildPracticeFormatDraft(input:PracticeFormatInput,data:Pick<Boo
 }
 export function currentPracticeFormat(input:unknown,draft:PracticeFormatDraft):'absent'|'exact' {
  const data=input as Partial<Bootstrap>;
- assert(data?.siteId===draft.siteId&&data.generation===draft.generation&&Array.isArray(data.presets),'Current formats could not be verified. The saved format draft is retained.');
+ assert(data?.siteId===draft.siteId&&data.generation===draft.generation&&Array.isArray(data.presets),'Couldn’t check the current formats. Your format is still saved on this device.');
  const rows=data.presets.filter(row=>row.id===draft.id);
- assert(rows.every(row=>{const {_version,...body}=row as Preset&{_version?:number};return body.version===draft.item.version&&canonicalEventValue(body)===canonicalEventValue(draft.item);}), 'This format identity now holds different rules. The saved draft is retained.');
+ assert(rows.every(row=>{const {_version,...body}=row as Preset&{_version?:number};return body.version===draft.item.version&&canonicalEventValue(body)===canonicalEventValue(draft.item);}), 'This format now has different rules. Your draft is still saved on this device.');
  return rows.length?'exact':'absent';
 }
 /** Reconcile before any retry because the generic preset endpoint has no command replay. */
@@ -33,6 +33,6 @@ export async function runPracticeFormatDraft(original:PracticeFormatDraft,io:Pra
   try{if(currentPracticeFormat(await io.read(),draft)==='exact'){await io.clear();return draft.item;}}catch{/* Keep the exact draft and original error. */}
   throw error;
  }
- assert(currentPracticeFormat(await io.read(),draft)==='exact','The new format has no verified current rules. The saved draft is retained.');
+ assert(currentPracticeFormat(await io.read(),draft)==='exact','We can’t tell if the format was saved. Retry to check.');
  await io.clear();return draft.item;
 }

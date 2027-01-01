@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {acceptCurrentScore,changedScore,savedBranches} from './changed-score';
-import {closeDecidedEnd,decidedCopies,decidedEnd,savedCards} from './submission-outcomes';
+import {blockedByEarlier,closeDecidedEnd,decidedCopies,decidedEnd,savedCards} from './submission-outcomes';
 import {hasRetiredEdits} from './retired-scores';
 import type {LocalState,QueuedOperation,Vault} from './persistence';
 import {ScoreVersions,versionOf} from './views/ScoreVersions';
@@ -93,7 +93,7 @@ function SavedEnd({state,vault,refresh,queued}:Props&{queued:QueuedOperation}){
    </div>:<div className="row"><button className="btn primary" onClick={()=>setConfirm(decision.lastOperationId)}>Use reviewed score</button></div>}
   </section>:<>
    <strong>{arrows(item.marks)}</strong>
-   {scoringAccessEnded(queued)?<p>{item.reason}</p>:<p>{status}{item.status==='conflict'?' · Check with the organizer before changing this end.':item.reason?' · '+item.reason:''}</p>}
+   {scoringAccessEnded(queued)?<p>{item.reason}</p>:<p>{status}{item.status==='conflict'?' · Check with the organizer before changing this end.':item.reason?' · '+(item.reason===blockedByEarlier?'An earlier change to this end needs review first.':item.reason):''}</p>}
   </>}
   {!item.sameGeneration&&<p className="notice">This score belongs to an earlier copy of the site.</p>}
   <details><summary>Saved details</summary>

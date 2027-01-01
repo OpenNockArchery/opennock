@@ -37,7 +37,7 @@ export class CoachingDraft<T extends CoachingCommandDraft> {
     try{await this.vault.saveDraft(this.key,value);if(sequence===this.sequence)this.publish({value,saving:false,saved:true,error:''});}
     catch(error){if(sequence===this.sequence)this.publish({...this.state,saving:false,saved:false,error:messageOf(error)});throw error;}
   }
-  edit(patch:Partial<T>){if(this.state.value.submitted)throw new Error('Confirm or explicitly review the retained command before editing.');return this.persist({...this.state.value,...patch,commandId:crypto.randomUUID(),rejection:undefined});}
+  edit(patch:Partial<T>){if(this.state.value.submitted)throw new Error('Finish saving your last change before editing.');return this.persist({...this.state.value,...patch,commandId:crypto.randomUUID(),rejection:undefined});}
   review(){return this.persist({...this.state.value,submitted:undefined,rejection:undefined,commandId:crypto.randomUUID()});}
   /** Give up this draft. `shown` stays on screen, and the stored copy stays too, if the device can't delete it. */
   async discard(next:T,shown=this.state.value){

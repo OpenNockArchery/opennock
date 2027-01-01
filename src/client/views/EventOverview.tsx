@@ -42,7 +42,7 @@ export function EventOverview({data,eventId,status,hold,actions,waiting,onOpen}:
   <h2>Overview</h2>
   {failed?<p className="notice" role="alert">Some of this event could not be checked. <button type="button" className="btn" disabled={cooldown.seconds>0} onClick={()=>retry(value=>value+1)}>Try again</button></p>:
    <p role="status" className="muted">{hold&&<strong>{holdStateLabels[hold.state]} · </strong>}{!settled?'Checking this event…':needed?needed+(needed===1?' thing needs':' things need')+' attention.':complete?'Nothing needs attention.':''}</p>}
-  {settled&&waiting&&<p className="notice">Sync your changes to see scoring and results.</p>}
+  {settled&&waiting&&<p className="notice">Send your changes to see scoring and results.</p>}
   {current&&!overviewComplete(current)&&<p className="notice">Some rounds were not checked. Open each round to see its scores.</p>}
   {items.length>0&&<ul>{items.map(({id,title,detail,attention,target})=>{
    const text=<span><strong>{title}</strong><small>{detail}</small></span>,look=attention?' needs':'';

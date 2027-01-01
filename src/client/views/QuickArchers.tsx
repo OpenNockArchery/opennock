@@ -20,15 +20,15 @@ function validBatch(value:unknown):value is QuickArcherBatch{
  return isObject(value.preview)&&typeof value.preview.approval==='string'&&typeof value.preview.expiresAt==='string';
 }
 function checkedSummary(value:unknown,rows:RosterInputRow[],expected?:RosterPreview):RosterSummary{
- if(!isObject(value)||!Number.isInteger(value.created)||!Number.isInteger(value.updated)||!Number.isInteger(value.unchanged)||!Array.isArray(value.rejected)||!Array.isArray(value.rows)||value.rows.length!==rows.length)throw new Error('The server response could not be checked. Retry this saved batch.');
+ if(!isObject(value)||!Number.isInteger(value.created)||!Number.isInteger(value.updated)||!Number.isInteger(value.unchanged)||!Array.isArray(value.rejected)||!Array.isArray(value.rows)||value.rows.length!==rows.length)throw new Error('Couldn’t confirm the names. Retry to check them again.');
  const decisions=value.rows as unknown[];
  for(let index=0;index<rows.length;index++){
   const actual=decisions[index],input=rows[index];
-  if(!isObject(actual)||actual.row!==input.row||actual.externalId!==input.externalId||actual.name!==input.name||typeof actual.personId!=='string'||!actual.personId||!['created','updated','unchanged'].includes(String(actual.action))||!Array.isArray(actual.reasons)||actual.reasons.length!==0)throw new Error('The server response did not match the saved names and IDs. Retry this saved batch.');
-  if(expected){const prior=expected.rows[index];if(!prior||prior.row!==actual.row||prior.externalId!==actual.externalId||prior.name!==actual.name||prior.action!==actual.action||prior.personId!==actual.personId)throw new Error('The imported summary did not match the review. Retry this saved batch.');}
+  if(!isObject(actual)||actual.row!==input.row||actual.externalId!==input.externalId||actual.name!==input.name||typeof actual.personId!=='string'||!actual.personId||!['created','updated','unchanged'].includes(String(actual.action))||!Array.isArray(actual.reasons)||actual.reasons.length!==0)throw new Error('Couldn’t confirm the names. Retry to check them again.');
+  if(expected){const prior=expected.rows[index];if(!prior||prior.row!==actual.row||prior.externalId!==actual.externalId||prior.name!==actual.name||prior.action!==actual.action||prior.personId!==actual.personId)throw new Error('Couldn’t confirm the names. Retry to check them again.');}
  }
  const created=decisions.filter(row=>isObject(row)&&row.action==='created').length,updated=decisions.filter(row=>isObject(row)&&row.action==='updated').length,unchanged=decisions.filter(row=>isObject(row)&&row.action==='unchanged').length;
- if(value.created!==created||value.updated!==updated||value.unchanged!==unchanged||value.rejected.length!==0||created+updated+unchanged!==rows.length)throw new Error('The server response totals did not match the saved batch. Retry this saved batch.');
+ if(value.created!==created||value.updated!==updated||value.unchanged!==unchanged||value.rejected.length!==0||created+updated+unchanged!==rows.length)throw new Error('Couldn’t confirm the names. Retry to check them again.');
  return value as unknown as RosterSummary;
 }
 
@@ -70,7 +70,7 @@ export function QuickArchers({data,vault,refresh,onSelect,onContinue,onCancel,re
    await save(reviewing);
    const response=await post<RosterPreview>('/api/admin/import/preview',{source:reviewing.source,rows});
    const checked=checkedSummary(response,rows) as RosterPreview;
-   if(typeof response.approval!=='string'||!response.approval||typeof response.expiresAt!=='string'||!Number.isFinite(Date.parse(response.expiresAt)))throw new Error('The server review could not be checked. Retry this saved batch.');
+   if(typeof response.approval!=='string'||!response.approval||typeof response.expiresAt!=='string'||!Number.isFinite(Date.parse(response.expiresAt)))throw new Error('Couldn’t confirm the names. Retry to check them again.');
    await replace(rows,['reviewing','ready'],{...reviewing,phase:'ready',preview:checked});
   }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  }
@@ -84,7 +84,7 @@ export function QuickArchers({data,vault,refresh,onSelect,onContinue,onCancel,re
    await refresh();
    const people=checked.rows.map(row=>{
     const matches=vault.state.bootstrap.people.filter(person=>person.id===row.personId&&person.source===committing.source&&person.externalId===row.externalId&&person.name===row.name);
-    if(matches.length!==1)throw Error('Could not verify every archer. Retry to check the same list.');
+    if(matches.length!==1)throw Error('Couldn’t confirm every archer. Retry to check them again.');
     return matches[0];
    });
    if(new Set(people.map(p=>p.id)).size!==rows.length)throw Error('Two names returned the same archer. Check your roster.');

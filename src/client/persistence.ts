@@ -37,7 +37,7 @@ const accountOf=(stored:StoredVault)=>stored.userId??stored.id;
 const hasVault=async(db:IDBPDatabase<VaultDB>,userId:string)=>(await db.getAll('vaults')).some(stored=>accountOf(stored)===userId);
 /** The password does not open this vault. Nothing was changed. */
 export class VaultPasswordError extends Error {
-  constructor(cause:unknown,message='This device vault could not be unlocked. Use the password used when this device was first enrolled. Existing stored data was not changed.'){super(message,{cause});}
+  constructor(cause:unknown,message='That password doesn’t open the work saved on this device. Use the password you set here.'){super(message,{cause});}
 }
 /** A restored site cannot take unsent work from before the restore yet. */
 export class SavedWorkHeldError extends Error {
@@ -122,7 +122,7 @@ function holdsNoWork(key:string,value:unknown):boolean {
   }
   return false;
 }
-const staleMessage='This account was changed in another tab. Lock and unlock to load its saved state before continuing.';
+const staleMessage='This account changed in another tab. Sign out, then sign in again to continue.';
 export async function deviceId():Promise<string> {const db=await database(),tx=db.transaction('meta','readwrite',{durability:'strict'});let id=await tx.store.get('device');if(!id){id=crypto.randomUUID();await tx.store.put(id,'device');}await tx.done;return id;}
 
 /** Changed encrypted fragments and their revision commit in one transaction.
@@ -175,7 +175,7 @@ export class Vault {
   /** Read and decrypt one stored vault. A wrong password never changes it. */
   private static async open(id:string,password:string|CryptoKey,loginIdentifier:string):Promise<Vault> {
     const db=await database(),tx=db.transaction(writeStores,'readonly'),existing=await tx.objectStore('vaults').get(id);
-    if(!existing)throw new Error('This device vault is unavailable. Its stored data was not changed.');
+    if(!existing)throw new Error('Your saved work wasn’t found on this device. Nothing was changed.');
     const fragments=existing.format===2?await Promise.all(fragmentStores.map(store=>tx.objectStore(store).index('vault').getAll(existing.id))):null;
     await tx.done;
     const key=typeof password==='string'?await derive(password,existing.salt):password;
@@ -205,7 +205,7 @@ export class Vault {
       return vault;
     }catch(error){
       if(error instanceof Error&&error.message===staleMessage)throw error;
-      throw new Error('This device vault could not be unlocked. Use the password used when this device was first enrolled. Existing stored data was not changed.',{cause:error});
+      throw new Error('The work saved on this device couldn’t be opened. Don’t clear this browser’s data.',{cause:error});
     }
   }
   static async unlock(email:string,password:string|CryptoKey,bootstrap?:Bootstrap,options?:UnlockOptions):Promise<Vault> {
@@ -213,17 +213,17 @@ export class Vault {
     const db=await database(),hashed=await hash(email.trim().toLowerCase()),found=await db.getFromIndex('vaults','login',hashed);
     if(bootstrap?.auth){
       const auth=workspaceAuthSchema.safeParse(bootstrap.auth);
-      if(!auth.success||auth.data.mode==='hosted'&&(!auth.data.deviceIdentity||auth.data.deviceIdentity.userId!==bootstrap.user.id||auth.data.workspace.siteId!==bootstrap.siteId||await hash(auth.data.deviceIdentity.loginIdentifier.trim().toLowerCase())!==hashed))throw new Error('The workspace device identity does not match. Stored records were not changed.');
+      if(!auth.success||auth.data.mode==='hosted'&&(!auth.data.deviceIdentity||auth.data.deviceIdentity.userId!==bootstrap.user.id||auth.data.workspace.siteId!==bootstrap.siteId||await hash(auth.data.deviceIdentity.loginIdentifier.trim().toLowerCase())!==hashed))throw new Error('This account doesn’t match this device. Nothing was changed.');
     }
     if(found){
-      if(options?.mode==='enroll')throw new Error('This account already has a prepared device vault. Unlock its original records; a new password cannot replace them.');
-      if(bootstrap&&bootstrap.user.id!==accountOf(found))throw new Error('Account identity changed. Stored scores require recovery.');
+      if(options?.mode==='enroll')throw new Error('This account already has work saved on this device. Open it with the password you set here.');
+      if(bootstrap&&bootstrap.user.id!==accountOf(found))throw new Error('Work saved on this device belongs to a different account. Nothing was changed. Tell your club owner.');
       const vault=await Vault.open(found.id,password,email.trim().toLowerCase());
       try{if(bootstrap)await vault.refresh(bootstrap);}catch(error){await vault.lock();throw error;}return vault;
     }
-    if(typeof password!=='string'||options?.mode==='existing')throw new Error('No prepared device vault matches this identifier. Sign in online and explicitly prepare this browser; existing stored data was not changed.');
+    if(typeof password!=='string'||options?.mode==='existing')throw new Error('There’s no saved work for this account on this device. Connect to the internet and sign in.');
     if(!bootstrap)throw new Error('Sign in online once before using this device offline.');
-    if(await hasVault(db,bootstrap.user.id))throw new Error('This account is already prepared under its original device sign-in identifier. Existing stored data was not changed.');
+    if(await hasVault(db,bootstrap.user.id))throw new Error('This account’s work on this device was saved under a different email. Nothing was changed.');
     return Vault.create(hashed,email.trim().toLowerCase(),password,bootstrap);
   }
   /** Add an empty vault. With `locked`, set that vault aside in the same
@@ -323,7 +323,7 @@ export class Vault {
     const changes:Changes={records:new Map(),operations:new Map(),drafts:new Map(),attachments:new Map(),nextOrder:this.nextOrder,combined:locked.stored};
     // Both copies may hold unsent edits to one end. Finish sending the current
     // ones first; the server then compares the earlier edits as usual.
-    if([...locked.operationsByRecord.keys()].some(key=>this.operationsByRecord.has(key)))throw new Error('This device has unsent changes to the same ends. Sync or resolve those first, then try again. The earlier work was not changed.');
+    if([...locked.operationsByRecord.keys()].some(key=>this.operationsByRecord.has(key)))throw new Error('This device has unsent changes to the same ends. Send or review those first, then try again.');
     for(const [key,record]of Object.entries(from.records))if(locked.operationsByRecord.has(key)||!here.records[key])changes.records.set(key,record);
     for(const queued of from.outbox)if(!this.operations.has(queued.operation.id))changes.operations.set(queued.operation.id,{queued,order:changes.nextOrder++});
     const settings=(drafts:LocalState['drafts'])=>Object.entries(drafts??{}).filter(([key])=>key.startsWith(orderSettingsDraftPrefix)).map(([,value])=>(value as {order:number}).order);
@@ -339,7 +339,7 @@ export class Vault {
       }
       if(mine!==undefined){
         if(JSON.stringify(mine)===JSON.stringify(value)||holdsNoWork(key,value))continue;
-        if(!holdsNoWork(key,mine))throw new Error('This device has a newer unfinished form for the same record. Save or discard that form, then try again. The earlier work was not changed.');
+        if(!holdsNoWork(key,mine))throw new Error('This device has a newer unfinished form for the same record. Save or discard that form, then try again.');
       }
       changes.drafts.set(key,key.startsWith(orderSettingsDraftPrefix)?{...(value as object),order:(value as {order:number}).order+shift}:value);
       const bytes=await locked.storedAttachment(key);if(bytes)changes.attachments!.set(key,bytes);
@@ -383,14 +383,14 @@ export class Vault {
       const [current,stored]=await Promise.all([tx.objectStore('vaults').get(this.stored.id),tx.objectStore('attachments').get(id)]);
       await tx.done;
       if(!current||current.revision!==this.stored.revision)throw new Error(staleMessage);
-      if(!stored||stored.vaultId!==this.stored.id)throw new Error('The saved attachment is unavailable. Keep this draft for recovery.');
+      if(!stored||stored.vaultId!==this.stored.id)throw new Error('The saved file couldn’t be opened. Don’t discard this draft.');
       let result:Uint8Array;
       try{result=await decryptBytes(stored.cipher,this.key,this.stored.id+':attachments:'+id);}
-      catch(error){throw new Error('The saved attachment could not be unlocked. Keep this draft for recovery.',{cause:error});}
-      if(result.byteLength>maxAttachmentBytes)throw new Error('The saved attachment exceeds the supported size. Keep this draft for recovery.');
+      catch(error){throw new Error('The saved file couldn’t be opened. Don’t discard this draft.',{cause:error});}
+      if(result.byteLength>maxAttachmentBytes)throw new Error('The saved file couldn’t be opened. Don’t discard this draft.');
       const verify=await db.get('vaults',this.stored.id);
       if(!verify||verify.revision!==this.stored.revision)throw new Error(staleMessage);
-      if(!Object.hasOwn(this.state.drafts??{},key))throw new Error('The attachment draft changed while it was being read. Lock and unlock before continuing.');
+      if(!Object.hasOwn(this.state.drafts??{},key))throw new Error('This draft changed while it was opening. Sign out, then sign in again.');
       return result;
     });
   }
@@ -460,11 +460,11 @@ export class Vault {
     const auth=bootstrap.auth?workspaceAuthSchema.safeParse(bootstrap.auth):undefined;
     const loginIdentifier=auth?.success&&auth.data.mode==='hosted'&&auth.data.deviceIdentity?auth.data.deviceIdentity.loginIdentifier.trim().toLowerCase():undefined;
     await this.mutate(state=>{
-    if(bootstrap.user.id!==accountOf(this.stored)||bootstrap.siteId!==state.bootstrap.siteId)throw new Error('The online account or site changed. Sign in with this device account before syncing; saved work is retained.');
-    if(auth&&!auth.success||auth?.success&&auth.data.mode==='hosted'&&(!auth.data.deviceIdentity||auth.data.deviceIdentity.userId!==accountOf(this.stored)||auth.data.workspace.siteId!==bootstrap.siteId||loginIdentifier!==this.loginIdentifier)||state.bootstrap.auth?.mode==='hosted'&&(auth?.data?.mode!=='hosted'||auth.data.workspace.id!==state.bootstrap.auth.workspace.id))throw new Error('The workspace device identity changed. Saved work is retained; lock and verify sign-in before syncing.');
+    if(bootstrap.user.id!==accountOf(this.stored)||bootstrap.siteId!==state.bootstrap.siteId)throw new Error('The signed-in account or site changed. Sign in with the account you use on this device to send your saved work.');
+    if(auth&&!auth.success||auth?.success&&auth.data.mode==='hosted'&&(!auth.data.deviceIdentity||auth.data.deviceIdentity.userId!==accountOf(this.stored)||auth.data.workspace.siteId!==bootstrap.siteId||loginIdentifier!==this.loginIdentifier)||state.bootstrap.auth?.mode==='hosted'&&(auth?.data?.mode!=='hosted'||auth.data.workspace.id!==state.bootstrap.auth.workspace.id))throw new Error('Your sign-in for this club changed. Your saved work is still on this device. Sign out, then sign in again.');
     // Concurrent refreshes can arrive in reverse order. Check inside the write
     // queue so a delayed snapshot cannot restore older scores or permissions.
-    if(bootstrap.generation<state.bootstrap.generation)throw new Error('A delayed response belongs to an earlier site generation. Current device records were retained; retry sync.');
+    if(bootstrap.generation<state.bootstrap.generation)throw new Error('An old reply arrived late and was ignored. Try again.');
     if(bootstrap.generation===state.bootstrap.generation&&bootstrap.revision<state.bootstrap.revision)return;
     const generationChanged=bootstrap.generation!==state.bootstrap.generation;
     if(generationChanged&&state.outbox.length)throw new SavedWorkHeldError('while this device has pending scores');
@@ -491,16 +491,16 @@ export class Vault {
     return this.enqueue(async()=>{
       expected?.validate?.();
       const key=scoreRecordKey(context),local=this.state.records[key];
-      if(scoreRecordKey(initial)!==key||initial.eventId!==context.eventId||initial.slot!==context.slot)throw new Error('The selected round or keeper changed. Select the intended record before saving.');
-      if(local&&['conflict','blocked','rejected'].includes(local.status))throw new Error('Resolve this record before entering another mark. Your saved record is retained.');
+      if(scoreRecordKey(initial)!==key||initial.eventId!==context.eventId||initial.slot!==context.slot)throw new Error('The round or scorer changed. Choose the right scorecard before you save.');
+      if(local&&['conflict','blocked','rejected'].includes(local.status))throw new Error('This end needs review before you can change it. Your saved scores are still here.');
       const remote=!local&&(expected||this.state.bootstrap.retiredScores?.length)?this.state.bootstrap.scores.find(score=>scoreRecordKey(score)===key):undefined;
       const previous=local?.score??remote??initial,history=local?.history??[];
       const base=(!local&&!remote?recaptureBase(this.state.bootstrap,context,initial,kind):undefined)??previous;
-      if(expected&&(context.siteId!==this.state.bootstrap.siteId||context.generation!==this.state.bootstrap.generation||context.actorId!==this.state.bootstrap.user.id))throw new Error('The account or restored site changed. These unsaved changes retain their original context; record them separately before discarding.');
-      if(expected&&(previous.revision!==expected.revision||previous.lastOperationId!==expected.lastOperationId))throw new Error('This score changed after the unsaved action. It cannot be retried over the newer record. Record the intended changes separately before discarding and reviewing the current score.');
-      if(previous.contextReview)throw new Error('Resolve this record before entering another mark. Its captured context needs review.');
-      if((previous.lastOperationId||previous.marks.length||local)&&(previous.source!==context.source||previous.sortedImport!==context.sortedImport||previous.evidenceId!==context.evidenceId||previous.evidencePage!==context.evidencePage))throw new Error('This record retains its original source and evidence page. Use the original workflow or an attributable source review.');
-      if(kind==='undo'&&!history.length)throw new Error('There is no local edit to undo for this end.');
+      if(expected&&(context.siteId!==this.state.bootstrap.siteId||context.generation!==this.state.bootstrap.generation||context.actorId!==this.state.bootstrap.user.id))throw new Error('The account or site changed, so these changes can’t be saved here. Write them down before you discard them.');
+      if(expected&&(previous.revision!==expected.revision||previous.lastOperationId!==expected.lastOperationId))throw new Error('This score changed, so yours can’t be saved over it. Write yours down, then discard it and check the current score.');
+      if(previous.contextReview)throw new Error('This end needs review before you can change it.');
+      if((previous.lastOperationId||previous.marks.length||local)&&(previous.source!==context.source||previous.sortedImport!==context.sortedImport||previous.evidenceId!==context.evidenceId||previous.evidencePage!==context.evidencePage))throw new Error('This end was entered a different way or from a different card page. Change it where it was first entered.');
+      if(kind==='undo'&&!history.length)throw new Error('There’s nothing to undo for this end on this device.');
       const edited=kind==='undo'?history[history.length-1]:edit(structuredClone(previous));
       const revised:Editable={marks:structuredClone(edited.marks),orderKnown:edited.orderKnown,outOfOrder:edited.outOfOrder};
       const source=kind==='undo'&&'source'in edited?sourceContext(edited as SourceContext):sourceContext(context);
@@ -509,7 +509,7 @@ export class Vault {
       if(source.sortedImport&&(source.source!=='paper'||!source.evidenceId||!source.evidencePage||source.orderDeclaration||
           revised.orderKnown||revised.outOfOrder||kind==='sequence'||kind==='order'))
         throw new Error('Keep the original card and leave shooting order unknown for a sorted import.');
-      if(previous.orderDeclaration&&revised.orderKnown!==previous.orderKnown)throw new Error('This end retains its recorded shooting order. An official can correct it in score review.');
+      if(previous.orderDeclaration&&revised.orderKnown!==previous.orderKnown)throw new Error('This end’s shooting order is already set. An official can correct it in score review.');
       const {keeperName,actorId,...operationContext}=context;
       const operation:ScoreOperation={...operationContext,...source,...revised,id:crypto.randomUUID(),baseRevision:base.revision,predecessorId:base.lastOperationId||null,kind,clientAt:new Date().toISOString()};
       const score:ScoreEnd={...previous,...revised,...source,eventId:context.eventId,roundId:context.roundId,policyDeclarationId:context.policyDeclarationId,entryId:context.entryId,keeperId:context.keeperId,slot:context.slot,end:context.end,id:previous.id||key,revision:base.revision+1,lastOperationId:operation.id,clientAt:operation.clientAt,receivedAt:'',keeperName,actorId};
@@ -525,7 +525,7 @@ export class Vault {
       const indexed=changes.operations.has(receipt.operationId)?changes.operations.get(receipt.operationId):this.operations.get(receipt.operationId);if(!indexed)continue;
       const queued=indexed.queued,key=operationKey(queued.operation),local=changes.records.get(key)??this.state.records[key];
       if(receipt.status==='received'||receipt.status==='duplicate'){
-        if(!Number.isSafeInteger(receipt.revision)||receipt.revision!==queued.operation.baseRevision+1||!receipt.receivedAt||!Number.isFinite(Date.parse(receipt.receivedAt)))throw new Error('The server receipt was incomplete or inconsistent. Your saved operation remains queued.');
+        if(!Number.isSafeInteger(receipt.revision)||receipt.revision!==queued.operation.baseRevision+1||!receipt.receivedAt||!Number.isFinite(Date.parse(receipt.receivedAt)))throw new Error('We couldn’t confirm your scores arrived. They’re still on this device.');
         changes.operations.set(receipt.operationId,undefined);
         if(local?.score.lastOperationId===receipt.operationId)changes.records.set(key,{...local,status:'received',reason:undefined,score:{...local.score,receivedAt:receipt.receivedAt,revision:receipt.revision!}});
       }else if(receipt.status==='blocked'&&['concurrent-change','predecessor-pending','declaration-pending'].includes(receipt.retry??'')){

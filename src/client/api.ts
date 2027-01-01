@@ -49,7 +49,7 @@ export class SyncRetryGate {
 /** The request has no trustworthy receipt. Retain its exact command for retry. */
 export class ApiTransportFailure extends Error {
   constructor(public kind:'timeout'|'network'|'cancelled') {
-    super(kind==='timeout'?'The server request timed out. Pending device work is retained for retry.':kind==='cancelled'?'The server request was interrupted. Pending device work is retained.':'The server could not be reached. Pending device work is retained for retry.');
+    super(kind==='timeout'?'The server took too long to answer. Check if it worked before you try again.':kind==='cancelled'?'The request was interrupted. Check if it worked before you try again.':'Can’t reach the server. Check your connection and try again.');
     this.name='ApiTransportFailure';
   }
 }
@@ -85,12 +85,12 @@ async function send<T>(path: string, options: ApiRequestOptions, bytes: boolean)
       const retryAfterMs=parseRetryAfter(response.headers.get('Retry-After'),response.status);
       if(bytes&&response.ok&&!response.redirected&&response.headers.get('Content-Type')==='application/octet-stream')return await response.arrayBuffer() as T;
       if(response.redirected||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type')??'')){
-        throw new ApiFailure('The server did not return an application response. Sign in again when online; pending device work is retained.',response.status||502,undefined,retryAfterMs);
+        throw new ApiFailure('Couldn’t reach Open Nock. Check your connection, then sign in again.',response.status||502,undefined,retryAfterMs);
       }
       let payload:{error?:string;message?:string;requestId?:string};
       try{payload=await response.json();}catch(error){
         if(!(error instanceof SyntaxError))throw error;
-        throw new ApiFailure('The server response was incomplete. Pending device work is retained for retry.',502,response.headers.get('X-Request-ID')??undefined,retryAfterMs);
+        throw new ApiFailure('The server’s reply was incomplete. Check if it worked before you try again.',502,response.headers.get('X-Request-ID')??undefined,retryAfterMs);
       }
       if(!response.ok)throw new ApiFailure(failureText(payload,response.status),response.status,payload?.requestId??response.headers.get('X-Request-ID')??undefined,retryAfterMs);
       if(bytes)throw new ApiFailure('The server did not return a file.',502,response.headers.get('X-Request-ID')??undefined);
@@ -114,7 +114,7 @@ export const post = <T>(path: string, body: unknown, options:ApiRequestOptions={
 export function checkedReceipts(payload:unknown,operations:ScoreOperation[]):OperationReceipt[]{
   const receipts=(payload as {receipts?:unknown}|null)?.receipts;
   const pending=new Map(operations.map(op=>[op.id,op])),seen=new Set<string>();
-  const invalid=()=>new ApiFailure('The server receipt was incomplete or did not match the submitted work. Pending device work is retained for retry.',502);
+  const invalid=()=>new ApiFailure('We couldn’t confirm your scores arrived. They’re still on this device.',502);
   if(!Array.isArray(receipts)||!receipts.length||receipts.length>operations.length)throw invalid();
   for(const value of receipts){
     if(!value||typeof value!=='object'||typeof value.operationId!=='string'||!pending.has(value.operationId)||seen.has(value.operationId))throw invalid();

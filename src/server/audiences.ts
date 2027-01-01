@@ -123,7 +123,7 @@ async function buildAudienceResults(env:Env,selector:AudienceSelector,user:User|
  const opaque=opaqueKeys(env,data),rounds=roundsForEvent(data,event),roundKeys=rounds.map(round=>opaque('round',round.id));
  const selected=selector.round?rounds.find((round,index)=>round.id===selector.round||roundKeys[index]===selector.round):rounds[0];
  if(!selected)deny('Round not found.',404);
- if(hasBlindAssignment(data.grants,user,selected))deny('An active keeper must use the private comparison view for this round.',403);
+ if(hasBlindAssignment(data.grants,user,selected))deny('You’re scoring this round, so you can’t open this view yet.',403);
  const identity=audience==='participant'?'names':audience==='venue'?event.venueIdentity:event.spectatorIdentity;
  const live=audience==='participant'?event.participantLive:audience==='venue'?event.venueLive:event.spectatorLive;
  const publishedAllowed=settings[audience==='participant'?'participantPublished':audience==='venue'?'venuePublished':'spectatorPublished'];
@@ -360,7 +360,7 @@ async function audienceGate(env:Env,selector:AudienceSelector,user?:User|null):P
  const selected=selector.round?rounds.find((round,index)=>round.id===selector.round||roundKeys[index]===selector.round):rounds[0];
  if(!selected)deny('Round not found.',404);
  const grants=JSON.parse(row.grants) as Grant[];
- if(hasBlindAssignment(grants,user,selected))deny('An active keeper must use the private comparison view for this round.',403);
+ if(hasBlindAssignment(grants,user,selected))deny('You’re scoring this round, so you can’t open this view yet.',403);
  // A global journal revision is intentionally conservative: all score, guardian,
  // publication and classification changes invalidate together. Event version alone
  // cannot represent those changes. Member/session checks above are independent.

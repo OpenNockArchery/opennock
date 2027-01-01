@@ -86,7 +86,7 @@ export function PaperSourceChange(props:Props){
  const rows=scores.filter(row=>row.source==='paper'&&sameEntry(row,score)&&row.keeperId===score.keeperId&&row.slot===score.slot&&
    row.evidenceId===score.evidenceId&&row.evidencePage===score.evidencePage&&row.receivedAt&&!row.conflict&&!row.contextReview&&
    row.revision>0&&scoreRecordKey(row)===row.id&&!drafts.has(row.end)).sort((a,b)=>a.end-b.end);
- const hold=!online?'Connect to change scans.':unsynced?'Sync your scores first.':
+ const hold=!online?'Connect to change scans.':unsynced?'Send your scores first.':
   drafts.has(score.end)?'Finish or discard the correction first.':'';
  if(open)return <Comparison {...props} rows={rows} choices={choices} hold={hold} onClose={saved=>{
   onOpen(false);setNotice(saved?'Scan replaced.':'');

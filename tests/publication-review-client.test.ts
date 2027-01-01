@@ -38,7 +38,7 @@ describe('resumable publication review response contract',()=>{
  });
  it.each(['site','generation','event','round','review','revision'])('rejects a %s response mismatch',field=>{
   const value=view();if(field==='site')value.siteId='other-site';else if(field==='generation')value.generation++;else if(field==='event')value.eventId='other-event';else if(field==='round')value.roundId='other-round';else if(field==='review')value.reviewId=crypto.randomUUID();else value.revision=24;
-  expect(()=>checked(value,25)).toThrow('different or stale scope');
+  expect(()=>checked(value,25)).toThrow('Couldn’t read this review');
  });
  it.each(['building','checking-access','stale'] as const)('rejects private preview details in a %s response',status=>expect(()=>checked({...view(),status})).toThrow());
  it.each(['ready','published'] as const)('requires the completed preview for %s',status=>expect(()=>checked({...view(status),preview:null})).toThrow());
@@ -58,7 +58,7 @@ describe('resumable publication review response contract',()=>{
  ])('rejects inconsistent or unrequested preview fields %j',patch=>{
   const value=view();expect(()=>checked({...value,preview:{...value.preview,...patch}})).toThrow();
  });
- it.each([null,{},'<html>Unavailable</html>',{...view(),generation:0},{...view(),revision:0.5},{...view(),reviewId:'not-a-uuid'},{...view(),after:'bad\u0000cursor'},{...view(),status:'complete'},{...view(),records:[]}])('rejects malformed review envelopes %#',value=>expect(()=>checked(value)).toThrow('verified'));
+ it.each([null,{},'<html>Unavailable</html>',{...view(),generation:0},{...view(),revision:0.5},{...view(),reviewId:'not-a-uuid'},{...view(),after:'bad\u0000cursor'},{...view(),status:'complete'},{...view(),records:[]}])('rejects malformed review envelopes %#',value=>expect(()=>checked(value)).toThrow('Couldn’t read this review'));
  it('encodes route segments without treating a review ID as a path or query',()=>{
   expect(publicationReviewPath('club/event?mode=private','review/one#fragment')).toBe('/event-management/club%2Fevent%3Fmode%3Dprivate/operations/publication-reviews/review%2Fone%23fragment');
   expect(publicationReviewPath(eventId)).toBe('/event-management/event-one/operations/publication-reviews');
@@ -70,17 +70,17 @@ describe('reviewed publication exact command and receipt',()=>{
   const input=fields(),cmd=command(input);expect(cmd).toMatchObject({eventId,expectedGeneration:4,kind:'publish-reviewed',input:{...input,reason:input.reason.trim()}});expect(input.reason).toMatch(/^  /);
   expect(checkedReviewReceipt(receipt(cmd),scope,cmd).submitted).toEqual(cmd);
  });
- it.each([{reviewId:'not-uuid'},{roundId:''},{expectedVersion:-1},{sourceRevision:0.5},{sourceRevision:Number.MAX_SAFE_INTEGER+1},{digest:'a'.repeat(65)},{digest:'A'.repeat(64)},{reason:' '},{reason:'a'.repeat(2001)},{expectedRevision:20},{privateRecords:[]}])('rejects invalid publication intent %j',patch=>expect(()=>command({...fields(),...patch})).toThrow('Review the event fields'));
+ it.each([{reviewId:'not-uuid'},{roundId:''},{expectedVersion:-1},{sourceRevision:0.5},{sourceRevision:Number.MAX_SAFE_INTEGER+1},{digest:'a'.repeat(65)},{digest:'A'.repeat(64)},{reason:' '},{reason:'a'.repeat(2001)},{expectedRevision:20},{privateRecords:[]}])('rejects invalid publication intent %j',patch=>expect(()=>command({...fields(),...patch})).toThrow('Check the fields'));
  it.each(['siteId','generation','eventId','commandId','kind','extra'])('rejects a receipt with changed %s',field=>{
-  const cmd=command(),value=receipt(cmd);if(field==='generation')value.generation++;else if(field==='commandId')value.commandId=crypto.randomUUID();else if(field==='extra')value.rawRecords=[];else value[field]='other';expect(()=>checkedReviewReceipt(value,scope,cmd)).toThrow('verified');
+  const cmd=command(),value=receipt(cmd);if(field==='generation')value.generation++;else if(field==='commandId')value.commandId=crypto.randomUUID();else if(field==='extra')value.rawRecords=[];else value[field]='other';expect(()=>checkedReviewReceipt(value,scope,cmd)).toThrow('Couldn’t confirm');
  });
  it.each(['reviewId','roundId','expectedVersion','sourceRevision','digest','reason'])('rejects a receipt that echoes a changed %s in the original command',field=>{
   const cmd=command(),value=receipt(cmd);value.submitted.input[field]=field==='expectedVersion'||field==='sourceRevision'?99:field==='reviewId'?crypto.randomUUID():field==='digest'?'d'.repeat(64):'other';
-  expect(()=>checkedReviewReceipt(value,scope,cmd)).toThrow('verified');
+  expect(()=>checkedReviewReceipt(value,scope,cmd)).toThrow('Couldn’t confirm');
  });
  it.each(['roundId','sourceRevision','roundVersion','snapshotId','publishedAt','extra','revision'])('rejects incompatible publication result %s',field=>{
   const cmd=command(),value=receipt(cmd);if(field==='revision')value.revision=20;else if(field==='extra')value.result.ends=[];else value.result[field]=field==='roundVersion'||field==='sourceRevision'?99:field==='publishedAt'?'not-a-date':field==='snapshotId'?'':'other-round';
-  expect(()=>checkedReviewReceipt(value,scope,cmd)).toThrow('verified');
+  expect(()=>checkedReviewReceipt(value,scope,cmd)).toThrow('Couldn’t confirm');
  });
  it('accepts the exact historical receipt after later revisions without rebasing its source or round version',()=>{
   const cmd=command(),original=receipt(cmd);expect(checkedReviewReceipt(original,{...scope,revision:500} as typeof scope,cmd)).toEqual(original);
@@ -116,7 +116,7 @@ describe('encrypted publication recovery on mobile interruption',()=>{
   const reopened=await Vault.unlock(f.data.user.email,f.password),restored=new CoachingDraft(reopened,key,fresh),restoredHandle=new CoachingDraft(reopened,handleKey,()=>{throw Error('A resumed review must retain its saved identity');});
   expect(restoredHandle.snapshot().value).toEqual(handle);expect(restored.snapshot().value.submitted).toEqual(original);
   const rebuild=vi.fn(()=>{throw Error('An uncertain command must not be rebuilt from a later preview');}),good=receipt(original!,f.data);
-  await expect(restored.send(rebuild,async body=>checkedReviewReceipt({...good,submitted:{...original,input:{...(original!.input as Record<string,unknown>),digest:'d'.repeat(64)}}},f.data,body as unknown as EventCommand),fresh)).rejects.toThrow('verified');
+  await expect(restored.send(rebuild,async body=>checkedReviewReceipt({...good,submitted:{...original,input:{...(original!.input as Record<string,unknown>),digest:'d'.repeat(64)}}},f.data,body as unknown as EventCommand),fresh)).rejects.toThrow('Couldn’t confirm');
   expect(reopened.readDraft<PublicationDraft>(key)?.submitted).toEqual(original);
   await restored.send(rebuild,async body=>{expect(body).toEqual(original);return checkedReviewReceipt(good,f.data,body as unknown as EventCommand);},fresh);
   expect(rebuild).not.toHaveBeenCalled();expect(reopened.readDraft(key)).toBeUndefined();expect(reopened.readDraft(handleKey)).toEqual(handle);await reopened.lock();
@@ -125,7 +125,7 @@ describe('encrypted publication recovery on mobile interruption',()=>{
   const f=await fixture(),key=eventDraftKey(f.data,['operations','publish',eventId,roundId]),controller=new CoachingDraft(f.vault,key,fresh);
   await expect(controller.send(value=>build(value,f.data),async()=>{throw new ApiFailure('Current publication access changed',status);},fresh)).rejects.toThrow('access changed');
   const retained=controller.snapshot().value;expect(retained.submitted).toEqual(build(retained,f.data));expect(retained.fields).toEqual(fresh().fields);
-  expect(!!retained.rejection).toBe(status!==401);expect(()=>controller.edit({fields:{...retained.fields,reviewId:crypto.randomUUID()}})).toThrow('Confirm or explicitly review');await f.vault.lock();
+  expect(!!retained.rejection).toBe(status!==401);expect(()=>controller.edit({fields:{...retained.fields,reviewId:crypto.randomUUID()}})).toThrow('Finish saving your last change');await f.vault.lock();
  });
  it('does not send before durable storage and retains the exact request when receipt acknowledgement cannot be saved',async()=>{
   const f=await fixture(),key=eventDraftKey(f.data,['operations','publish',eventId,roundId]),controller=new CoachingDraft(f.vault,key,fresh),send=vi.fn();

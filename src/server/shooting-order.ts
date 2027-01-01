@@ -19,11 +19,11 @@ const recordId=async(scope:OrderScope)=>`order-record:${await hash(orderScopeKey
 const sessionId=(user:User)=>(user as User&{sessionId?:string}).sessionId;
 
 async function member(db:D1Database,user:User){
- const sid=sessionId(user);if(!sid)deny('A current signed-in session is required.',403);
+ const sid=sessionId(user);if(!sid)deny('Sign in again to continue.',403);
  const row=await db.prepare(`SELECT m.roles,s.expiresAt FROM members m JOIN "session" s ON s.userId=m.user_id
   WHERE m.user_id=? AND m.active=1 AND s.id=?`).bind(user.id,sid).first<{roles:string;expiresAt:string|number}>();
  const expiry=typeof row?.expiresAt==='number'?row.expiresAt:Date.parse(String(row?.expiresAt));
- if(!row||row.roles!==JSON.stringify(user.roles)||!Number.isFinite(expiry)||expiry<=Date.now())deny('A current signed-in membership is required.',403);
+ if(!row||row.roles!==JSON.stringify(user.roles)||!Number.isFinite(expiry)||expiry<=Date.now())deny('Sign in again to continue.',403);
  return sid;
 }
 function memberGuard(user:User,sid:string):AuthorizationGuard{
@@ -42,10 +42,10 @@ function grantGuard(state:Site,grant:Grant):AuthorizationGuard{
 function mergeGuards(...parts:AuthorizationGuard[]):AuthorizationGuard{return {conditions:parts.flatMap(p=>p.conditions),values:parts.flatMap(p=>p.values)};}
 async function owned(env:Env,state:Site,user:User,command:OrderSettingsCommand){
  const sid=await member(env.DB,user),grant=await get<Grant>(env.DB,state.generation,'grants',command.grantId);
- if(!grant||grant.body.userId!==user.id||grant.body.revoked||!Number.isFinite(Date.parse(grant.body.expiresAt))||Date.parse(grant.body.expiresAt)<=Date.now()||!grantAllows(grant.body,'score')||!grant.body.entryIds.includes(command.entryId))deny('Current owned scoring access is required.',403);
- if(source(grant.body)==='digital'&&grant.body.keeperId!==user.id)deny('The digital keeper must use their own signed-in account.',403);
+ if(!grant||grant.body.userId!==user.id||grant.body.revoked||!Number.isFinite(Date.parse(grant.body.expiresAt))||Date.parse(grant.body.expiresAt)<=Date.now()||!grantAllows(grant.body,'score')||!grant.body.entryIds.includes(command.entryId))deny('You don’t have scoring access for this.',403);
+ if(source(grant.body)==='digital'&&grant.body.keeperId!==user.id)deny('The digital scorekeeper must use their own account.',403);
  const allowed=await currentScoringAssignment(env.DB,state,grant.body);
- if(!allowed.entryIds.includes(command.entryId))deny('Current owned scoring access is required.',403);
+ if(!allowed.entryIds.includes(command.entryId))deny('You don’t have scoring access for this.',403);
  if(command.preference&&source(grant.body)!=='digital')deny('Only a digital keeper can save a future preference.',403);
  const [entry,event,round]=await Promise.all([
   get<Entry>(env.DB,state.generation,'entries',command.entryId),get<Event>(env.DB,state.generation,'events',grant.body.eventId),get<Round>(env.DB,state.generation,'rounds',roundIdOf(grant.body)),
@@ -87,7 +87,7 @@ async function currentReceipt(env:Env,user:User,command:OrderSettingsCommand,rec
  const context=await owned(env,current,user,command),scope=scopeOf(context.grant.body,command.entryId);
  if(receipt.record&&orderScopeKey(receipt.record)!==orderScopeKey(scope)||receipt.preference&&(receipt.preference.keeperId!==scope.keeperId||receipt.preference.archerId!==context.entry.body.archerId))deny('This command no longer has its original keeper scope.',403);
  const final=await site(env.DB);
- if(final.site_id!==current.site_id||final.generation!==current.generation||final.revision!==current.revision)deny('Scoring access changed during receipt recovery. Retry the same command.',503);
+ if(final.site_id!==current.site_id||final.generation!==current.generation||final.revision!==current.revision)deny('Your scoring access changed. Try again.',503);
  return receipt;
 }
 
@@ -139,19 +139,19 @@ export async function saveOrderSettings(env:Env,user:User,input:unknown):Promise
  let preference:OrderPreference|undefined,record:OrderRecord|undefined;
  if(command.preference){
   const id=await prefId(scope.keeperId,context.entry.body.archerId),before=await get<OrderPreference>(env.DB,state.generation,'orderPreferences',id);
-  if((before?.version??0)!==command.preference.expectedVersion)deny('The future preference changed. Reload its current version.');
+  if((before?.version??0)!==command.preference.expectedVersion)deny('This setting was changed somewhere else. Ask the organizer to check it.');
   preference={id,keeperId:scope.keeperId,archerId:context.entry.body.archerId,revision:(before?.body.revision??0)+1,enabled:command.preference.enabled,actorId:user.id,at,commandId:command.commandId};
   changes.push({collection:'orderPreferences',id,before,body:preference});
  }
  if(command.round){
   const id=await recordId(scope),before=await get<OrderRecord>(env.DB,state.generation,'orderRecords',id);
-  if(!before)deny('This older assignment needs its order record prepared before changing the round. Ask the event organizer to review the assignment.');
-  if((before?.version??0)!==command.round.expectedVersion)deny('The round declaration changed. Reload its current version.');
+  if(!before)deny('This older assignment can’t be changed here. Ask the organizer to review it.');
+  if((before?.version??0)!==command.round.expectedVersion)deny('This setting was changed somewhere else. Ask the organizer to check it.');
   if(command.round.firstEnd>context.preset.body.ends)deny('The affected end exceeds the pinned round.');
   const highest=await lastReceived(env.DB,state,scope);
-  if(command.round.firstEnd<=highest)deny('Received ends require an explicit historical correction; choose a future end.');
+  if(command.round.firstEnd<=highest)deny('This end already has scores. Choose a later end.');
   const initial=before.body.history;
-  if(command.round.firstEnd<initial.at(-1)!.firstEnd)deny('A round change cannot precede the last declaration.');
+  if(command.round.firstEnd<initial.at(-1)!.firstEnd)deny('Choose an end at or after the last change.');
   if(initial.length>=1000)deny('This round has reached its declaration limit.',413);
   const history=[...initial,{id:command.commandId,revision:initial.length+1,firstEnd:command.round.firstEnd,enabled:command.round.enabled,actorId:user.id,at,kind:'change' as const,commandId:command.commandId}];
   record=orderRecordSchema.parse({...scope,id,revision:history.length,history});
@@ -166,7 +166,7 @@ export async function saveOrderSettings(env:Env,user:User,input:unknown):Promise
  if(fresh.site_id!==state.site_id||fresh.generation!==state.generation)deny('The workspace generation changed.');
  await owned(env,fresh,user,command);
  const saved=await localReceipt(env,fresh,user,command);if(saved)return currentReceipt(env,user,command,saved);
- if(failed||committed)deny('The command response could not be confirmed. Retry the same command.',503);
+ if(failed||committed)deny('We couldn’t confirm this change was saved. Try again.',503);
  deny('The scoring assignment or site changed. Reload and review before retrying.');
 }
 
@@ -184,7 +184,7 @@ export async function prepareOwnedOrderRecords(env:Env,user:User,input:unknown):
   const context=await owned(env,state,user,{...request,commandId:crypto.randomUUID(),round:{expectedVersion:0,firstEnd:1,enabled:false}});
   const grant=context.allowed;
   if(grant.entryIds.length>1000||new Set(grant.entryIds).size!==grant.entryIds.length)deny('The assignment exceeds the bounded record limit.',413);
-  if(!grant.entryIds.includes(request.entryId))deny('Current owned scoring access is required.',403);
+  if(!grant.entryIds.includes(request.entryId))deny('You don’t have scoring access for this.',403);
   const keys=await Promise.all(grant.entryIds.map(async entryId=>({entryId,id:await recordId(scopeOf(grant,entryId))})));
   const known=(await env.DB.prepare(`SELECT id FROM aggregates WHERE generation=? AND collection='orderRecords' AND deleted=0 AND id IN (SELECT value FROM json_each(?))`)
    .bind(state.generation,JSON.stringify(keys.map(key=>key.id))).all<{id:string}>()).results;
@@ -211,7 +211,7 @@ export async function prepareOwnedOrderRecords(env:Env,user:User,input:unknown):
   if(final.site_id!==latest.site_id||final.generation!==latest.generation||final.revision!==latest.revision)continue;
   if(row)return {record:orderRecordSchema.parse(row.body),remaining:(remainingCountRow?.n??0)>0,remainingCount:remainingCountRow?.n??0};
  }
- deny('The assignment changed while preparing its order record. Retry.',503);
+ deny('The assignment changed. Try again.',503);
 }
 
 export function orderSettingsRoutes(app:Hono<AppEnv>){

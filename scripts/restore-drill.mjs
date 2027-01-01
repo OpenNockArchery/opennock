@@ -285,7 +285,7 @@ try{
     for(const range of [row.analysis.opening,row.analysis.closing])assert.deepEqual({from:range.from,to:range.to,total:range.total,mean:range.mean,complete:range.complete},{from:1,to:1,total:18,mean:18,complete:true});
     assert.equal(row.analysis.pairedPosition.difference,2,'Two ordered arrows 8 and 10 differ by two points');
   }
-  assert.ok(sourceComparison.excluded.some(row=>row.roundId===roundIds[0]&&row.reason==='The archer was not a declared cohort member on this activity date.'));
+  assert.ok(sourceComparison.excluded.some(row=>row.roundId===roundIds[0]&&row.reason==='The archer wasn’t in this team that day.'));
   assert.ok(sourceComparison.roster.some(row=>row.archerId===paperEntry.archerId&&row.membership==='unknown'),'Adding a current roster member must not fabricate past membership');
   assert.equal(membershipAt(memberships,{cohortId:cohort.id,archerId:digitalEntry.archerId},'2026-11-22').membership.id,memberships[0].id,'Later departure/rejoining preserves earlier practice affiliation');
   const sourceProgress={score:(await api(source,'/coaching/progress?goalId='+scoreGoal.id)).progress,process:(await api(source,'/coaching/progress?goalId='+processGoal.id)).progress};

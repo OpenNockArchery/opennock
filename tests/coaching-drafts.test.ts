@@ -58,13 +58,13 @@ describe('encrypted scoped coaching command drafts',()=>{
   const f=await fixture(),key='open-twice';await openCoachingDraft<Draft>(f.vault,key,fresh).edit({text:'one'});
   const first=openCoachingDraft<Draft>(f.vault,key,fresh),second=openCoachingDraft<Draft>(f.vault,key,fresh),sent:Record<string,unknown>[]=[],lost=async(request:Record<string,unknown>)=>{sent.push(request);throw new Error('No response');};
   await expect(first.send(value=>({...text(value),base:1}),lost,fresh)).rejects.toThrow('No response');await expect(second.send(value=>({...text(value),base:2}),lost,fresh)).rejects.toThrow('No response');
-  expect(sent).toHaveLength(2);expect(sent[1]).toEqual(sent[0]);expect(()=>second.edit({text:'two'})).toThrow('retained command');await f.vault.lock();
+  expect(sent).toHaveLength(2);expect(sent[1]).toEqual(sent[0]);expect(()=>second.edit({text:'two'})).toThrow('Finish saving your last change');await f.vault.lock();
  });
  it('keeps a confirmed command locked until it is cleared, then shows every open form an empty draft',async()=>{
   const f=await fixture(),key='reopened-while-clearing',open=()=>openCoachingDraft<Draft>(f.vault,key,fresh),first=open(),held=gate(),started=gate(),save=f.vault.saveDraft.bind(f.vault),seen=vi.fn();await first.edit({text:'one'});
   vi.spyOn(f.vault,'saveDraft').mockImplementation(async(...args)=>{if(args[1]===undefined){started.release();await held.wait;}return save(...args);});
   const sent=first.send(text,async()=>{},fresh);await started.wait;const reopened=open();reopened.subscribe(seen);
-  expect(reopened.snapshot().value.submitted?.text).toBe('one');expect(()=>reopened.edit({text:'typed too early'})).toThrow('retained command');
+  expect(reopened.snapshot().value.submitted?.text).toBe('one');expect(()=>reopened.edit({text:'typed too early'})).toThrow('Finish saving your last change');
   held.release();await sent;expect(seen).toHaveBeenCalled();expect(reopened.snapshot()).toMatchObject({saving:false,saved:false,error:'',value:{text:''}});
   expect(reopened.snapshot().value.submitted).toBeUndefined();expect(f.vault.readDraft(key)).toBeUndefined();
   await reopened.edit({text:'two'});expect(f.vault.readDraft<Draft>(key)?.text).toBe('two');vi.restoreAllMocks();await f.vault.lock();
@@ -138,7 +138,7 @@ describe('encrypted scoped coaching command drafts',()=>{
  it('keeps definitive conflicts with their original base until the author explicitly reviews the retained draft',async()=>{
   const f=await fixture(),key=coachingDraftKey(f.data,'activity',['event','round']),controller=new CoachingDraft<Draft>(f.vault,key,fresh);await controller.edit({text:'Original reason retained'});
   await expect(controller.send(value=>({id:value.commandId,text:value.text,expectedPreviousId:value.previousId,expectedVersion:value.expectedVersion}),async()=>{throw new ApiFailure('A newer declaration is available.',409);},fresh)).rejects.toThrow('newer');
-  const command=controller.snapshot().value.commandId;expect(()=>controller.edit({text:'Silent overwrite'})).toThrow('explicitly review');await f.vault.lock();const reopened=await Vault.unlock(f.data.user.email,f.password),restored=new CoachingDraft<Draft>(reopened,key,()=>({...fresh(),expectedVersion:8,previousId:'new-head'}));
+  const command=controller.snapshot().value.commandId;expect(()=>controller.edit({text:'Silent overwrite'})).toThrow('Finish saving your last change');await f.vault.lock();const reopened=await Vault.unlock(f.data.user.email,f.password),restored=new CoachingDraft<Draft>(reopened,key,()=>({...fresh(),expectedVersion:8,previousId:'new-head'}));
   expect(restored.snapshot().value).toMatchObject({commandId:command,expectedVersion:2,previousId:'original-head',text:'Original reason retained',rejection:'A newer declaration is available.'});
   await restored.review();expect(restored.snapshot().value).toMatchObject({expectedVersion:2,previousId:'original-head',text:'Original reason retained'});expect(restored.snapshot().value.submitted).toBeUndefined();expect(restored.snapshot().value.commandId).not.toBe(command);await reopened.lock();
  });

@@ -55,12 +55,12 @@ describe('monotonic received workspace refresh',()=>{
   expect(vault.state.records[f.key]).toBeDefined();
   const oldResponse=deferred<Bootstrap>(),restoreResponse=deferred<Bootstrap>();
   const oldRefresh=oldResponse.promise.then(snapshot=>vault.refresh(snapshot)),newRefresh=restoreResponse.promise.then(snapshot=>vault.refresh(snapshot));
-  const rejection=expect(oldRefresh).rejects.toThrow('earlier site generation'),restored={...redacted(f.data,1),generation:3};
+  const rejection=expect(oldRefresh).rejects.toThrow('old reply arrived late'),restored={...redacted(f.data,1),generation:3};
   restoreResponse.resolve(restored);oldResponse.resolve({...f.data,revision:999});
   await Promise.all([newRefresh,rejection]);
   expect(vault.state.bootstrap).toEqual(restored);expect(vault.state.records).toEqual({});expect(vault.state.outbox).toEqual([]);
   const before=vault.state,header=await db.get('vaults',f.data.user.id);
-  await expect(vault.refresh({...f.data,revision:1000})).rejects.toThrow('earlier site generation');
+  await expect(vault.refresh({...f.data,revision:1000})).rejects.toThrow('old reply arrived late');
   expect(vault.state).toBe(before);expect(await db.get('vaults',f.data.user.id)).toEqual(header);
   await vault.lock();const reopened=await Vault.unlock(f.data.user.email,f.password);
   expect(reopened.state.bootstrap).toEqual(restored);expect(reopened.state.records).toEqual({});

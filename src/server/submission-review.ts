@@ -122,7 +122,7 @@ function acceptIssue(op:ScoreOperation,actorId:string,entry:Entry|undefined,gran
  const heads=sameSlot(scores,op),mine=heads.find(head=>head.id===scoreRecordKey(op)),others=heads.filter(head=>head!==mine);
  // The record key has no slot. Never replace a score the official wasn't shown.
  if(!mine&&scores.some(score=>score.id===scoreRecordKey(op)))return 'This scorer’s other record is stored for this end. Correct that score instead.';
- if(keptBoth(op,actorId))return op.source==='paper'?'This person also kept the other record. Someone else must enter this card.':'This person also kept the other record. Each record needs a different keeper.';
+ if(keptBoth(op,actorId))return op.source==='paper'?'This person also kept the other record. Someone else must enter this card.':'This person also kept the other record. Each record needs a different scorekeeper.';
  if(others.length)return 'Another keeper has scored this end. If these arrows are right, correct that score first, then dismiss this one.';
  if(mine){
   if(mine.conflict)return 'This end has conflicting edits. Settle them in Corrections first.';

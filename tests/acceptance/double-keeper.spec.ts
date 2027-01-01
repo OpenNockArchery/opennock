@@ -49,7 +49,7 @@ test('independent keepers compare received arrows, even when totals agree',async
     await expect(current).toHaveValue('1');
     if(!offline){
      await press(view.locator('.connection'));
-     await expect(view.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+     await expect(view.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
      await press(button('Close device status'));
     }
    }

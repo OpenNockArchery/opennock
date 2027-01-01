@@ -170,7 +170,7 @@ function ScoreReview({data,records,score,scores,vault,refresh,preset,onChoose,on
      ...(draft.laneVisitId?{laneVisitId:draft.laneVisitId==='__unknown__'?null:draft.laneVisitId}:{})
     });
     await vault.replaceDraft<Draft>(key,stored=>stored.operationId===draft.operationId);setHasDraft(false);setDraft(newDraft(result.score));
-  },'Correction applied with an audit record.').finally(()=>onSaving(false));
+  },'Correction applied.').finally(()=>onSaving(false));
  }
  return <div className="paper-score">
   {wholeCard&&<button type="button" className="btn card-back" onClick={wholeCard.back}>Back to scorecard</button>}

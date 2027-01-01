@@ -130,7 +130,7 @@ export function LiveScoring(props:LiveProps&{initialRound?:string}){
    <label>Round<select value={field.roundId} onChange={e=>{setFilters(defaults);live.chooseRound(e.target.value);}}>
     {field.rounds.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
    </select></label>
-   <label>Archer<input type="search" aria-label="Find an entry" value={filters.term} placeholder="Search" onChange={e=>set('term',e.target.value)}/></label>
+   <label>Archer<input type="search" aria-label="Find an archer" value={filters.term} placeholder="Search" onChange={e=>set('term',e.target.value)}/></label>
    <button type="button" className="btn live-toggle" aria-expanded={showFilters} onClick={()=>toggle(!showFilters)}><SlidersHorizontal size={16}/><span>Filters{picked.length>0&&' · '+picked.slice(0,2).join(', ')}</span>{picked.length>2&&' +'+(picked.length-2)}</button>
    <div className={'live-filters'+(showFilters?' expanded':'')}>
     <label>Group<select value={filters.group} onChange={e=>set('group',e.target.value)}><option value="">All groups</option>{options(rows,'groupId','group')}</select></label>
@@ -149,7 +149,7 @@ export function LiveScoring(props:LiveProps&{initialRound?:string}){
    {applied&&alerts.some(([,,n])=>n>0)&&<span>Alerts count the whole event.</span>}
    {applied&&<button type="button" onClick={()=>setFilters(defaults)}>Clear filters</button>}
   </div>
-  {!rows.length?<p>No accepted entries yet.</p>:!filtered.length?<p>No entries match these filters.</p>:<>
+  {!rows.length?<p>No accepted archers yet.</p>:!filtered.length?<p>No archers match these filters.</p>:<>
    <div className="live-scroll" ref={body} role="region" aria-label="Live scores" tabIndex={0}>
     <table><thead><tr>{columns.map(([key,name])=><th key={key} scope="col" aria-sort={sort===key?descending?'descending':'ascending':'none'}>{sortButton(key,name)}</th>)}</tr></thead>
      <tbody>{filtered.map(row=>{

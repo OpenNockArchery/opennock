@@ -78,8 +78,8 @@ test('six arrows across a long round, from the chart to the final end',async({pa
  await expect(card.getByRole('button',{name:'Review end 25'})).toContainText(final.join(' · '));
  await press(card.getByRole('button',{name:'Close scorecard'}));
  await press(review.locator('#review-definitions > summary'));
- await review.getByLabel('Diagnostic later position').fill('6');
- await press(review.getByRole('button',{name:'Apply diagnostic definitions'}));
+ await review.getByLabel('Later position').fill('6');
+ await press(review.getByRole('button',{name:'Apply settings'}));
  await expect(overview.locator('.review-delta')).toContainText('Shot 6 − shot 1');
  await expect(overview.locator('.review-delta')).toContainText('-9.79');
  await expect(overview.locator('.review-delta')).toContainText('24 paired ends');

@@ -91,7 +91,7 @@ describe('encrypted durable score vault',()=>{
     expect(plaintext).not.toContain('arrow-0');
     expect(plaintext).not.toContain(f.password);
     expect(stored.cipher.data.byteLength).toBeGreaterThan(0);
-    await expect(Vault.unlock(f.data.user.email,'incorrect-password')).rejects.toThrow('could not be unlocked');
+    await expect(Vault.unlock(f.data.user.email,'incorrect-password')).rejects.toThrow('doesn’t open the work saved');
     await reopened.lock();
   });
   it('never lets an earlier receipt mark a later local edit received',async()=>{
@@ -121,7 +121,7 @@ describe('encrypted durable score vault',()=>{
     expect(vault.state.records[f.key].score.marks).toEqual([{id:'original',symbol:'9'}]);
     await vault.capture(f.context,f.initial,s=>s,'undo');
     expect(vault.state.records[f.key].score.marks).toEqual([]);
-    await expect(vault.capture(f.context,f.initial,s=>s,'undo')).rejects.toThrow('no local edit');
+    await expect(vault.capture(f.context,f.initial,s=>s,'undo')).rejects.toThrow('nothing to undo');
     await vault.lock();
   });
   it('rejects a stale tab without altering its in-memory receipt or overwriting committed storage',async()=>{
@@ -140,7 +140,7 @@ describe('encrypted durable score vault',()=>{
     await vault.receipt([{operationId:vault.state.outbox[0].operation.id,status:'conflict',reason:'Concurrent keeper edit'}]);
     expect(vault.state.outbox.map(q=>q.status)).toEqual(['conflict','blocked']);
     expect(vault.state.records[f.key].score.marks).toHaveLength(2);
-    await expect(vault.capture(f.context,f.initial,s=>s)).rejects.toThrow('Resolve this record');
+    await expect(vault.capture(f.context,f.initial,s=>s)).rejects.toThrow('This end needs review');
     await expect(vault.refresh({...f.data,generation:2})).rejects.toThrow('restored');
     expect(vault.state.bootstrap.generation).toBe(1);
     await vault.lock();
@@ -163,7 +163,7 @@ describe('fragment migration and failure recovery',()=>{
     await vault.receipt([{operationId:undo.id,status:'received',revision:3,receivedAt}]);
     await vault.refresh({...f.data,revision:4,scores:[{...own,revision:4,lastOperationId:'independent-edit',marks:[{id:'first',symbol:'8'}]}]});
     expect(vault.state.records[f.key].history).toEqual([]);
-    await expect(vault.capture(f.context,f.initial,s=>s,'undo')).rejects.toThrow('no local edit');
+    await expect(vault.capture(f.context,f.initial,s=>s,'undo')).rejects.toThrow('nothing to undo');
     await vault.lock();
   });
   it('writes only changed encrypted fragments and retains references for metadata-only edits',async()=>{
@@ -213,8 +213,8 @@ describe('fragment migration and failure recovery',()=>{
     const f=fixture(),vault=await Vault.unlock(f.data.user.email,f.password,f.data);
     await vault.capture(f.context,f.initial,s=>({...s,marks:[{id:'one',symbol:'10'}]}));
     const operationId=vault.state.outbox[0].operation.id,before=vault.state;
-    await expect(vault.receipt([{operationId,status:'received'}])).rejects.toThrow('incomplete or inconsistent');
-    await expect(vault.receipt([{operationId,status:'duplicate',revision:9,receivedAt:'2026-11-21T10:00:00Z'}])).rejects.toThrow('incomplete or inconsistent');
+    await expect(vault.receipt([{operationId,status:'received'}])).rejects.toThrow('couldn’t confirm your scores arrived');
+    await expect(vault.receipt([{operationId,status:'duplicate',revision:9,receivedAt:'2026-11-21T10:00:00Z'}])).rejects.toThrow('couldn’t confirm your scores arrived');
     expect(vault.state).toBe(before);expect(vault.state.records[f.key].status).toBe('saved');expect(vault.state.outbox).toHaveLength(1);
     await vault.lock();
   });
@@ -225,9 +225,9 @@ describe('fragment migration and failure recovery',()=>{
     await vault.capture(context,initial,s=>({...s,marks:[{id:'one',symbol:'9'}]}));
     expect(vault.state.records[f.key].score).toMatchObject({source:'paper',evidenceId:'original-card',evidencePage:1,writtenTotal:27});
     const retained=JSON.stringify(vault.state);
-    await expect(vault.capture(f.context,initial,s=>s)).rejects.toThrow('original source');
-    await expect(vault.capture({...context,evidencePage:2},initial,s=>s)).rejects.toThrow('original source');
-    await expect(vault.capture({...context,evidenceId:'another-original'},initial,s=>s)).rejects.toThrow('original source');
+    await expect(vault.capture(f.context,initial,s=>s)).rejects.toThrow('entered a different way');
+    await expect(vault.capture({...context,evidencePage:2},initial,s=>s)).rejects.toThrow('entered a different way');
+    await expect(vault.capture({...context,evidenceId:'another-original'},initial,s=>s)).rejects.toThrow('entered a different way');
     expect(JSON.stringify(vault.state)).toBe(retained);
     await vault.capture({...context,writtenTotal:undefined},initial,s=>s);
     expect(vault.state.records[f.key].score.writtenTotal).toBeUndefined();expect(vault.state.outbox[1].operation.writtenTotal).toBeUndefined();
@@ -253,7 +253,7 @@ describe('fragment migration and failure recovery',()=>{
     await tx.objectStore('vaults').put(legacy);await tx.done;
     const original=IDBObjectStore.prototype.put;
     const failure=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value:unknown,recordKey?:IDBValidKey){if(this.name==='operations')throw new DOMException('Injected migration failure','QuotaExceededError');return original.call(this,value,recordKey);});
-    try{await expect(Vault.unlock(f.data.user.email,f.password)).rejects.toThrow('could not be unlocked');}finally{failure.mockRestore();}
+    try{await expect(Vault.unlock(f.data.user.email,f.password)).rejects.toThrow('couldn’t be opened');}finally{failure.mockRestore();}
     expect(await db.get('vaults',f.data.user.id)).toEqual(legacy);
     for(const store of stores)expect(await db.getAllFromIndex(store,'vault',f.data.user.id)).toEqual([]);
     const migrated=await Vault.unlock(f.data.user.email,f.password);
@@ -275,7 +275,7 @@ describe('fragment migration and failure recovery',()=>{
     await vault.refresh({...f.data,revision:2,scores:[{...own,conflict:true}]});
     expect(vault.state.records[f.key].status).toBe('conflict');
     expect(vault.state.records[f.key].history).toEqual([]);
-    await expect(vault.capture(f.context,f.initial,s=>s)).rejects.toThrow('Resolve this record');
+    await expect(vault.capture(f.context,f.initial,s=>s)).rejects.toThrow('This end needs review');
     expect(vault.state.outbox).toEqual([]);
     await vault.refresh({...f.data,revision:3,scores:[{...own,revision:2,lastOperationId:'resolved',conflict:false}]});
     expect(vault.state.records[f.key].reason).toBeUndefined();
@@ -363,7 +363,7 @@ describe('round-scoped encrypted capture',()=>{
     const f=fixture(),vault=await Vault.unlock(f.data.user.email,f.password,f.data);
     const other={...f.context,roundId:'other-round',policyDeclarationId:'other-round:policy'},otherKey=scoreRecordKey(other),initial={...f.initial,id:otherKey,roundId:other.roundId};
     const before=vault.state;
-    await expect(vault.capture(other,f.initial,s=>s)).rejects.toThrow('selected round or keeper changed');
+    await expect(vault.capture(other,f.initial,s=>s)).rejects.toThrow('round or scorer changed');
     expect(vault.state).toBe(before);
     await vault.capture(f.context,f.initial,s=>({...s,marks:[{id:'legacy',symbol:'8'}]}));
     await vault.capture(other,initial,s=>({...s,marks:[{id:'other',symbol:'9'}]}));

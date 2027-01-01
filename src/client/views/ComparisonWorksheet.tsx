@@ -90,9 +90,9 @@ export function ComparisonWorksheet(props:Props){
  const onlyPractice=practice.contributors.length-shared.length,onlyCompetition=competition.contributors.length-shared.length;
  const definitions=<div className="comparison-foot">
    <section><h4>Definitions</h4>
-    <p>Each round counts once. Arrow scores use all eligible arrows. Recovery combines all attempts.</p>
-    <p>Recovery requires a score of {metrics.recoveryTrigger} or less followed immediately by {metrics.recoveryTarget} or more. {metrics.recoveryAcrossEnds?'Includes known adjacent ends in the same visit.':'Within an end only.'}</p>
-    <p>{metrics.algorithmVersion==='2'&&metrics.halfComparison==='mean-end'?'Halves use mean points per complete end.':'Halves use comparable complete totals.'} Position differences use paired shots in each round.</p>
+    <p>Each round counts once.</p>
+    <p>Recovery: {metrics.recoveryTrigger} or less, then {metrics.recoveryTarget} or more on the next arrow. {metrics.recoveryAcrossEnds?'Can carry into the next end.':'Within one end only.'}</p>
+    <p>{metrics.algorithmVersion==='2'&&metrics.halfComparison==='mean-end'?'Halves compare average points per end.':'Halves compare totals of complete halves.'} Shot differences compare arrows in the same end.</p>
    </section>
    <section><h4>Coverage</h4>
     <p>Counts list practice first, then competition. A dash means unavailable.</p>
@@ -102,7 +102,7 @@ export function ComparisonWorksheet(props:Props){
       <strong>{calendarDate(row.date)} · {row.eventName} · {row.roundName} · {names.get(row.archerId)}</strong>
       <p>{row.analysis.orderCoverage.ends}/{row.analysis.orderCoverage.expectedEnds} ordered ends</p>
       {row.analysis.excludedEnds.map(e=><p key={e.end}>End {e.end} · {e.reason}</p>)}
-      {row.analysis.orderSources.map(s=><p key={s.end}>End {s.end} · {sourceNames.get(JSON.stringify([row.eventId,row.roundId,row.entryId,s.end,s.keeperId]))??'Keeper'} · {s.source==='paper'?'Card':'Digital'} · {s.independentlyVerified?'Order confirmed by both keepers':'Single order source'}</p>)}
+      {row.analysis.orderSources.map(s=><p key={s.end}>End {s.end} · {sourceNames.get(JSON.stringify([row.eventId,row.roundId,row.entryId,s.end,s.keeperId]))??'Scorer'} · {s.source==='paper'?'Card':'Digital'} · {s.independentlyVerified?'Order confirmed by both scorers':'Single order source'}</p>)}
      </article>)}
     </details>
    </section>
@@ -111,7 +111,7 @@ export function ComparisonWorksheet(props:Props){
   {!individual&&<>
    <div className="comparison-title"><h3>Completed-round benchmarks</h3><span>{population}</span></div>
    <BenchmarkMatrix rows={rows} definition={d} topLabel={topLabel}/>
-   <p className="benchmark-method">Gap = competition minus practice. Each round counts once. Arrow scores use all valid arrows. Recovery combines all attempts and shows the gap in percentage points (pp).</p>
+   <p className="benchmark-method">Gap = competition minus practice. Each round counts once. Recovery gaps are in percentage points (pp).</p>
   </>}
   <div className="comparison-sides">
    {sources.map(({type,title,matches,counts,contributors})=><div key={type}>
@@ -123,7 +123,7 @@ export function ComparisonWorksheet(props:Props){
      :<details><summary>Contributors</summary>{contributors.map(a=><p key={a.id}>{a.name} · {quantity(a.count,'round')}</p>)}</details>}
    </div>)}
   </div>
-  {!individual&&<p className="benchmark-participation">{shared.length} in both · {onlyPractice} practice only · {onlyCompetition} competition only. Participation can differ across environments. The gap describes these rounds only.</p>}
+  {!individual&&<p className="benchmark-participation">{shared.length} in both · {onlyPractice} practice only · {onlyCompetition} competition only. The averages can include different archers.</p>}
   {r.included.some(x=>x.provisional)&&<p className="notice">Includes scores awaiting a second check.</p>}
   {message.map(reason=><p className="notice" key={reason}>{reason}</p>)}
   <table className="comparison-metrics" aria-label="Practice competition comparison">

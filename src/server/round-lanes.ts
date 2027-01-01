@@ -31,13 +31,13 @@ export async function prepareRoundLaneVisits(db:D1Database,state:Site,context:Ro
   const groups=await selected<Group>(db,state,'groups',[...new Set(missing.flatMap(entry=>entry.groupId?[entry.groupId]:[]))]);
   const assignments=missing.map(entry=>{
     const group=entry.groupId?groups.find(group=>group.id===entry.groupId):undefined;
-    if(entry.groupId&&(!group||group.eventId!==entry.eventId))invalid('An entry’s inherited group is unavailable. Review its assignment before preparing this round.');
+    if(entry.groupId&&(!group||group.eventId!==entry.eventId))invalid('An archer’s group is missing. Fix it before preparing this round.');
     return {entry,laneId:group?group.laneId:entry.laneId};
   });
   const lanes=await selected<Lane>(db,state,'lanes',[...new Set(assignments.flatMap(assignment=>assignment.laneId?[assignment.laneId]:[]))]),at=now();
   return assignments.map(({entry,laneId})=>{
     const lane=laneId?lanes.find(lane=>lane.id===laneId):undefined;
-    if(laneId&&!lane)invalid('An assigned lane is unavailable. Review it before preparing this round.');
+    if(laneId&&!lane)invalid('An archer’s lane is missing. Fix it before preparing this round.');
     const visit:LaneVisit={id:id(),eventId:entry.eventId,roundId:context.round.id,entryId:entry.id,groupId:entry.groupId,laneId,firstEnd:1,lastEnd:null,distance:entry.distance,unit:entry.unit??preset.body.unit,face:entry.face??preset.body.face,setup:{bow:entry.bow,division:setupDivision(entry,entry.division),archerNumber:entry.archerNumber},sequence:1,at,actorId:actor.id,kind:'assignment'};
     return {collection:'laneVisits',id:visit.id,before:null,body:visit};
   });

@@ -14,7 +14,7 @@ export function equipmentProblems(entry:Entry,event:Event,input:EquipmentInput):
   const checklist=event.checkIn?.checklist??[],allowed=new Set(checklist.map(check=>check.id));
   if(Object.keys(input.checks).some(key=>!allowed.has(key)))errors.push('The equipment checklist changed. Refresh the check before saving.');
   if(input.ready){
-    if(normalized(input.bow)!==normalized(entry.bow))errors.push('The bow differs from this entry. An organizer must review its classification before marking it ready.');
+    if(normalized(input.bow)!==normalized(entry.bow))errors.push('This bow doesn’t match the entry. An organizer needs to review it first.');
     for(const check of checklist)if(check.required&&!input.checks[check.id])errors.push(`Complete the required check: ${check.label}.`);
   }
   return errors;

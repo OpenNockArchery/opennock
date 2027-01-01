@@ -101,10 +101,10 @@ export function CompletedPractice({vault,draft,back,history}:{vault:Vault;draft:
   <div className="stack" ref={active}>
    {error&&<p role="alert" className="notice error">{error}</p>}
    {chosen.self?(!card.round.flat().length?<p>No arrows recorded.</p>
-    :dirty?<p role="status">Saved on this device. Your card will appear in My shooting after sync.</p>
+    :dirty?<p role="status">Saved on this device. Your card appears in My shooting once it’s sent.</p>
     :status==='linked'?<div className="row spread"><span role="status"><Check size={16}/> Saved to My shooting</span><button className="score-link" onClick={history}>View my shooting</button></div>
     :<button disabled={busy} onClick={()=>void refresh()}>Check my scorecard</button>)
-    :dirty?<p className="muted">Sharing will be available after this practice syncs.</p>
+    :dirty?<p className="muted">You can share once this practice is sent.</p>
     :!states?<button disabled={busy} onClick={()=>void refresh()}>Check link status</button>
     :status==='linked'?<p role="status"><Check size={16}/> Card claimed</p>
     :secret?<div className="panel stack quick-secret">

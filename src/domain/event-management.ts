@@ -68,7 +68,7 @@ export function validateEventRepresentation(value:unknown):string[] {
  return [];
 }
 export function validateEventRegistrationSetup(value:unknown):string[] {
- if(!object(value)||!keys(value,['name','archerNumber','division','distance','unit','face','shootingOrder'])||!text(value.name)||!text(value.archerNumber)||!text(value.division,200,true)||typeof value.distance!=='number'||!Number.isFinite(value.distance)||value.distance<0||value.distance>1000||value.unit!=='m'&&value.unit!=='yd'||!text(value.face)||typeof value.shootingOrder!=='boolean')return ['Registration setup requires a name, archer number, explicit division, distance from 0 to 1000, unit, face, and shooting-order declaration.'];
+ if(!object(value)||!keys(value,['name','archerNumber','division','distance','unit','face','shootingOrder'])||!text(value.name)||!text(value.archerNumber)||!text(value.division,200,true)||typeof value.distance!=='number'||!Number.isFinite(value.distance)||value.distance<0||value.distance>1000||value.unit!=='m'&&value.unit!=='yd'||!text(value.face)||typeof value.shootingOrder!=='boolean')return ['Enter a name, archer number, distance, unit and target face.'];
  return [];
 }
 export function validateEventRegistrationDefinition(value:unknown):string[] {

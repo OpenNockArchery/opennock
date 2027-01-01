@@ -180,7 +180,7 @@ export function ScorecardPages({data,refresh,item,admin,canOpen,vault,entries,co
        .map(state=><option key={state} value={state}>{labels[state]}</option>)}
      </select>
     </Field>
-    {page.status==='bound'&&<Field label={'Page '+number+' entry'}>
+    {page.status==='bound'&&<Field label={'Page '+number+' archer'}>
      <select value={page.entryId??''} onChange={e=>patchPage(page,{entryId:e.target.value||undefined})}>
       <option value="">Choose an archer</option>
       {entries.filter(entry=>!form.entryId||form.entryId===entry.id).map(e=><option key={e.id} value={e.id}>{e.name} · #{e.archerNumber} · {e.bow}</option>)}
@@ -216,7 +216,7 @@ export function ScorecardPages({data,refresh,item,admin,canOpen,vault,entries,co
  if(readOnly)return null;
  return <details className="sheet-review" onToggle={e=>{setOpen(e.currentTarget.open);if(!e.currentTarget.open)setSeen({});}}>
   <summary>Page review</summary>
-  {open&&<form aria-label={'Review '+item.name} onSubmit={e=>{e.preventDefault();if(canSave)void action.run(submit,'Evidence review saved.');}}>
+  {open&&<form aria-label={'Review '+item.name} onSubmit={e=>{e.preventDefault();if(canSave)void action.run(submit,'Page review saved.');}}>
    <fieldset disabled={busy} className="review-fields">
     <div className="page-fields">
      <Field label="Archer"><select disabled={hasSplit} value={form.entryId??''} onChange={e=>change({entryId:e.target.value||null})}>
@@ -250,7 +250,7 @@ export function ScorecardPages({data,refresh,item,admin,canOpen,vault,entries,co
     </button>}
    {writeError&&<p role="alert" className="error">Couldn’t save on this device. <button type="button" onClick={()=>void persist(draft)}>Try again</button></p>}
    <div className="row">
-    <button className="btn primary" disabled={!canSave}>Save evidence review</button>
+    <button className="btn primary" disabled={!canSave}>Save page review</button>
     {draft&&!stale&&<button type="button" disabled={busy} onClick={reset}>Discard changes</button>}
    </div>
    <Feedback action={action}/>

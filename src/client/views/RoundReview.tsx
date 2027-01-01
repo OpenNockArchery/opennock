@@ -60,10 +60,10 @@ function useReviewSettings(vault:Vault,data:Bootstrap,scope:ReviewScope,preset:P
   const {source,order}=settings;
   setApplying(true);
   void persist((local,state)=>({...applyReview(state.bootstrap,scope,preset,local,metrics,view,chosen),source,order}),
-   chosen?'These settings are now used for this round.':'Diagnostic definitions applied and saved on this device.').finally(()=>setApplying(false));
+   chosen?'These settings are now used for this round.':'Settings applied and saved on this device.').finally(()=>setApplying(false));
  }
  const apply=()=>use(settings.draft),choose=(metrics:AnalysisMetrics,fromAccount:boolean)=>use(metrics,true,fromAccount);
- const resetDraft=()=>edit({draft:defaultAnalysisMetrics(preset)},'Current format defaults saved in the draft. Apply diagnostic definitions to use them.');
+ const resetDraft=()=>edit({draft:defaultAnalysisMetrics(preset)},'Defaults are in your draft. Choose Apply settings to use them.');
  return {settings,choices:view.choices,onlyHere:view.onlyHere,edit,apply,choose,resetDraft,saving,applying,error,message};
 }
 const rangeText=(range:{from:number;to:number}|null)=>range?`Ends ${range.from}–${range.to}`:'None';
@@ -87,7 +87,7 @@ function SettingsChoices({local}:{local:ReturnType<typeof useReviewSettings>}){
  const names=[...new Set(values.flatMap(map=>[...map.keys()]))].filter(name=>new Set(values.map(map=>map.get(name))).size>1);
  return <section className="panel stack review-choice" aria-label="Choose analysis settings">
   <h2>Choose analysis settings</h2>
-  <p>You have different settings saved for this round. Pick the ones to use. This page uses this device’s until you choose.</p>
+  <p>Your saved settings differ. This page uses this device’s until you choose.</p>
   <table><thead><tr><th scope="col">Setting</th>{options.map(option=><th scope="col" key={option.action}>{option.label}</th>)}</tr></thead>
    <tbody>{names.map(name=><tr key={name}><th scope="row">{name}</th>{values.map((map,index)=><td key={options[index].action}>{map.get(name)??'—'}</td>)}</tr>)}</tbody></table>
   <div className="row">{options.map(option=><button type="button" className="btn" key={option.action} disabled={local.saving} onClick={()=>local.choose(option.metrics,option.label==='Your account')}>{option.action}</button>)}</div>
@@ -134,8 +134,8 @@ export function RoundReview({compare,openNotes,data,card,entry,round,preset,vaul
      {receipt}
     </p>
    </div>
-   <p>{eventName} · {round.name} · {activity.status==='resolved'?`${activityType(activity.declaration.environment)} · ${calendarDate(activity.declaration.occurredOn)}`:'Activity type and actual date not declared'}
-    {!restricted&&<> · {setup?`${setup.bow} · ${setup.distance} ${setup.unit} · ${setup.face}`:analysis.context.reason??'Captured shooting setup unavailable'}</>}
+   <p>{eventName} · {round.name} · {activity.status==='resolved'?`${activityType(activity.declaration.environment)} · ${calendarDate(activity.declaration.occurredOn)}`:'Activity type and date not set'}
+    {!restricted&&<> · {setup?`${setup.bow} · ${setup.distance} ${setup.unit} · ${setup.face}`:analysis.context.reason??'Shooting setup unavailable'}</>}
    </p>
    <p>{preset.name} · {preset.ends} ends × {preset.arrowsPerEnd} arrows · {roundPolicy(round)==='double'?'Two records':'Single record'}</p>
    <nav aria-label="Round review sections">
@@ -148,7 +148,7 @@ export function RoundReview({compare,openNotes,data,card,entry,round,preset,vaul
   {!restricted&&viewCard&&card&&<HistoryCard data={data} row={card} close={()=>setViewCard(false)} open={n=>{setViewCard(false);inspect(n);}}/>}
   {!restricted&&<RoundOverview analysis={analysis} preset={preset} ends={result.ends} precision={metrics.precision} selectedEnd={selectedEnd} select={inspect}/>}
  </div>
- {issues.length>0&&<p className="notice">Saved diagnostic definitions require review: {issues.join(' ')}. Current format defaults are shown until valid settings are explicitly applied.</p>}
+ {issues.length>0&&<p className="notice">Check your analysis settings. {issues.join(' ')} This page uses the defaults until you fix them.</p>}
  <SettingsChoices local={local}/>
  <DiagnosticControls local={local} preset={preset}/>
  <section className="panel stack" id="round-worksheet" aria-label="Received end worksheet">
@@ -170,14 +170,14 @@ export function RoundReview({compare,openNotes,data,card,entry,round,preset,vaul
    </Field>}
   </div>}
   {settings.source!=='canonical'&&<p className="review-definition">Analysis uses the scoring record.</p>}
- <p className="review-definition">Highlighted arrows scored {metrics.lowShotThreshold} points or fewer ({preset.marks.filter(mark=>mark.points<=metrics.lowShotThreshold).map(mark=>mark.symbol).join(', ')||'no marks in this format'}).</p>{restricted?<p className="notice">You can review each end once both scores sync.</p>:<p>{result.receivedEnds}/{preset.ends} ends received · {result.completeEnds}/{preset.ends} ends complete · {analysis.knownArrows}/{analysis.expectedArrows} valid received arrows · {result.ends.filter(end=>end.received&&!end.complete).length} partially recorded ends.</p>}
+ <p className="review-definition">Highlighted arrows scored {metrics.lowShotThreshold} points or fewer ({preset.marks.filter(mark=>mark.points<=metrics.lowShotThreshold).map(mark=>mark.symbol).join(', ')||'no marks in this format'}).</p>{restricted?<p className="notice">You can review each end once both scores are sent.</p>:<p>{result.receivedEnds}/{preset.ends} ends received · {result.completeEnds}/{preset.ends} ends complete · {analysis.knownArrows}/{analysis.expectedArrows} valid received arrows · {result.ends.filter(end=>end.received&&!end.complete).length} partially recorded ends.</p>}
  <Worksheet data={data} entry={entry} round={round} preset={preset} result={result.ends} settings={{...settings,order:choices.value}} metrics={metrics} selectedEnd={selectedEnd} onSelectEnd={onSelectEnd} openNotes={openNotes} restricted={restricted} topLabel={topLabel}/></section>
  <Diagnostics inspect={inspect} data={data} analysis={analysis} preset={preset} metrics={metrics} topLabel={topLabel}/>
  </section>;
 }
 function DiagnosticControls({local,preset}:{local:ReturnType<typeof useReviewSettings>;preset:Preset}){
  const d=local.settings.draft,edit=(patch:Partial<AnalysisMetricsV2>)=>local.edit({draft:{...d,...patch}}),range=(key:keyof AnalysisMetricsV2['ranges'],part:'from'|'to',value:number)=>{const current=d.ranges[key];if(current)edit({ranges:{...d.ranges,[key]:{...current,[part]:value}}});};
- return <details className="panel" id="review-definitions"><summary>Diagnostic definitions and ranges</summary><form className="stack" aria-label="Individual diagnostic definitions" onSubmit={e=>{e.preventDefault();local.apply();}}><p>Edits stay on this device until you apply them. Applied settings are saved to your account for this round, and only you can see them in the app. These definitions do not edit the scoring rules or other archers' reviews. Calculations retain full precision; display uses the chosen decimal places.</p><fieldset className="stack" disabled={local.applying}><legend>How these metrics are calculated</legend><div className="grid">{([['earlierPosition','Diagnostic earlier position'],['laterPosition','Diagnostic later position'],['lowShotThreshold','Diagnostic low-shot threshold'],['recoveryTrigger','Diagnostic recovery trigger'],['recoveryTarget','Diagnostic recovery target'],['precision','Diagnostic decimal places']] as const).map(([key,label])=><Field label={label} key={key}><input type="number" value={d[key]} min={key==='precision'?0:['earlierPosition','laterPosition'].includes(key)?1:undefined} max={key==='precision'?6:undefined} required onChange={e=>edit({[key]:Number(e.target.value)})}/></Field>)}</div><div className="grid">{([['firstHalf','First half'],['secondHalf','Second half'],['opening','Opening'],['closing','Closing']] as const).map(([key,label])=>d.ranges[key]?<fieldset key={key}><legend>{label} range</legend><Field label={`${label} start end`}><input type="number" min="1" max={preset.ends} value={d.ranges[key]!.from} required onChange={e=>range(key,'from',Number(e.target.value))}/></Field><Field label={`${label} finish end`}><input type="number" min="1" max={preset.ends} value={d.ranges[key]!.to} required onChange={e=>range(key,'to',Number(e.target.value))}/></Field></fieldset>:<p key={key}>{label}: unavailable for a one-end format.</p>)}</div><Field label="Half comparison method"><select value={d.halfComparison} onChange={e=>edit({halfComparison:e.target.value as 'total'|'mean-end'})}><option value="total">Compare complete equal-length range totals</option><option value="mean-end">Normalize complete ranges by mean end score</option></select></Field><label><input type="checkbox" checked={d.recoveryAcrossEnds} onChange={e=>edit({recoveryAcrossEnds:e.target.checked})}/>Recovery may cross consecutive comparable ends with known order</label></fieldset><div className="row"><button disabled={local.saving} type="submit">Apply diagnostic definitions</button><button disabled={local.saving||local.applying} type="button" onClick={local.resetDraft}>Use defaults for current format</button></div><p role="status" aria-label="Diagnostic settings status">{local.saving?'Saving encrypted review settings…':local.message||'Current applied definitions are shown below.'}</p>{local.onlyHere&&<p className="notice">These settings are only on this device. Apply them again to save them to your account.</p>}{local.error&&!local.choices.length&&<p className="error" role="alert">{local.error}</p>}</form></details>;
+ return <details className="panel" id="review-definitions"><summary>Analysis settings</summary><form className="stack" aria-label="Analysis settings" onSubmit={e=>{e.preventDefault();local.apply();}}><p>Only you see these settings in the app, but club exports include them. They don’t change any scores.</p><fieldset className="stack" disabled={local.applying}><legend>How these metrics are calculated</legend><div className="grid">{([['earlierPosition','Earlier position'],['laterPosition','Later position'],['lowShotThreshold','Low-shot threshold'],['recoveryTrigger','Recovery trigger'],['recoveryTarget','Recovery target'],['precision','Decimal places']] as const).map(([key,label])=><Field label={label} key={key}><input type="number" value={d[key]} min={key==='precision'?0:['earlierPosition','laterPosition'].includes(key)?1:undefined} max={key==='precision'?6:undefined} required onChange={e=>edit({[key]:Number(e.target.value)})}/></Field>)}</div><div className="grid">{([['firstHalf','First half'],['secondHalf','Second half'],['opening','Opening'],['closing','Closing']] as const).map(([key,label])=>d.ranges[key]?<fieldset key={key}><legend>{label} range</legend><Field label={`${label} start end`}><input type="number" min="1" max={preset.ends} value={d.ranges[key]!.from} required onChange={e=>range(key,'from',Number(e.target.value))}/></Field><Field label={`${label} finish end`}><input type="number" min="1" max={preset.ends} value={d.ranges[key]!.to} required onChange={e=>range(key,'to',Number(e.target.value))}/></Field></fieldset>:<p key={key}>{label}: unavailable for a one-end format.</p>)}</div><Field label="Compare halves by"><select value={d.halfComparison} onChange={e=>edit({halfComparison:e.target.value as 'total'|'mean-end'})}><option value="total">Total, for complete halves of equal length</option><option value="mean-end">Mean end score, for complete halves</option></select></Field><label><input type="checkbox" checked={d.recoveryAcrossEnds} onChange={e=>edit({recoveryAcrossEnds:e.target.checked})}/>Count recovery across ends</label></fieldset><div className="row"><button disabled={local.saving} type="submit">Apply settings</button><button disabled={local.saving||local.applying} type="button" onClick={local.resetDraft}>Use defaults</button></div><p role="status" aria-label="Analysis settings status">{local.saving?'Saving…':local.message}</p>{local.onlyHere&&<p className="notice">These settings are only on this device. Apply them again to save them to your account.</p>}{local.error&&!local.choices.length&&<p className="error" role="alert">{local.error}</p>}</form></details>;
 }
 
 function selectedSource(end:EndResult,slot:Settings['source']){
@@ -224,7 +224,7 @@ function Worksheet({data,entry,round,preset,result,settings,metrics,selectedEnd,
      :endResult.comparison.orderAgrees===false?'Conflicting order':source&&hasShootingOrder(source)?'Order excluded':source?shotOrderLabel(source):'';
     return <tbody key={row.end}><tr aria-current={current}>
      {number}
-     <td data-label="Arrow evidence">
+     <td data-label="Arrows">
       {!source?<span>Not received</span>:row.ordered?
        <div className="review-shots" data-arrows={preset.arrowsPerEnd} aria-label={`End ${row.end} actual shooting sequence`}>
         {Array.from({length:preset.arrowsPerEnd},(_,i)=><div key={i}><span>Shot {i+1}</span>{symbol(source.marks[i]?.symbol)}</div>)}
@@ -245,7 +245,7 @@ function Worksheet({data,entry,round,preset,result,settings,metrics,selectedEnd,
      <td data-label="Misses">{row.total===null?'—':row.miss}</td>
      <td data-label="Low flag">{row.total===null?'—':row.low?<strong className="flagged-arrow">Yes · {row.low}</strong>:'No'}</td>
      <td data-label="Record / order / source">
-      {!source?<span>Awaiting received source</span>:<>
+      {!source?<span>Not received</span>:<>
        <div>{state} · {order}</div>
        <button type="button" className="review-source-toggle" aria-label={'Source and shooting context for end '+row.end}
         aria-expanded={expanded} aria-controls={expanded?sourceId:undefined} onClick={()=>setExpandedEnd(expanded?null:row.end)}>
@@ -295,17 +295,17 @@ function Diagnostics({data,analysis:a,preset,metrics,topLabel,inspect}:{inspect:
  if(a.restricted)return <section className="panel stack" id="round-diagnostics"><h2>Individual analysis unavailable</h2><p className="notice">Analysis will appear when both scorers finish the round.</p></section>;
  const halfFirst=a.halves.first,halfSecond=a.halves.second,closingDifference=a.opening.complete&&a.closing.complete&&a.context.comparable&&a.opening.mean!==null&&a.closing.mean!==null?a.closing.mean-a.opening.mean:null;
  const rows=[
-  ['Average arrow score',numeric(a.arrowMean,precision),`${a.knownArrows?a.total:'Pending'} received points / ${a.knownArrows} valid received arrows; ${a.expectedArrows} planned arrows`],
+  ['Average arrow score',numeric(a.arrowMean,precision),`${a.knownArrows?a.total+' points from ':''}${a.knownArrows} of ${a.expectedArrows} arrows`],
   [`Position ${a.pairedPosition.laterPosition} minus ${a.pairedPosition.earlierPosition}`,difference(a.pairedPosition.difference,precision),`${a.pairedPosition.pairs} eligible paired ends · later mean ${numeric(a.pairedPosition.laterMean,precision)} minus earlier mean ${numeric(a.pairedPosition.earlierMean,precision)}${a.pairedPosition.laterPosition>preset.arrowsPerEnd?' · Position unavailable in this format':''}`],
   ['First-half score',halfFirst?halfFirst.knownArrows?`${halfFirst.complete?'':'Partial '}${scoreTotal(halfFirst.total,precision)}`:'Pending':'Unavailable',rangeCoverage(halfFirst)],
   ['Second-half score',halfSecond?halfSecond.knownArrows?`${halfSecond.complete?'':'Partial '}${scoreTotal(halfSecond.total,precision)}`:'Pending':'Unavailable',rangeCoverage(halfSecond)],
-  ['Second half minus first half',difference(a.halves.difference,precision),`${a.halves.unit} · ${a.halves.comparison==='mean-end'?'Normalized by the mean score per complete end':'Compared complete equal-length totals'}. ${a.halves.reason??'Both named ranges are complete and comparable.'}`],
+  ['Second half minus first half',difference(a.halves.difference,precision),`${a.halves.unit} · ${a.halves.comparison==='mean-end'?'Mean end scores':'Half totals'}. ${a.halves.reason??'Both halves are complete.'}`],
   ['Opening mean end score',numeric(a.opening.mean,precision),rangeCoverage(a.opening)],
   ['Closing mean end score',numeric(a.closing.mean,precision),rangeCoverage(a.closing)],
-  ['Closing minus opening mean',difference(closingDifference,precision),closingDifference===null?'Both explicitly selected ranges must be complete and comparable.':'Points per end; each named range is complete.'],
-  ['End-score range',a.endRange===null?'Unavailable':scoreTotal(a.endRange,precision),`${a.endStatistics.includedEnds} complete comparable end totals; maximum minus minimum`],
-  ['End-score population standard deviation',numeric(a.endStandardDeviation,precision),`${a.endStatistics.includedEnds} included end totals; population definition (divide by included count)`],
-  ['Low arrows',a.knownArrows?String(a.lowShotCount):'Pending',`Arrows worth ≤${metrics.lowShotThreshold} points / ${a.knownArrows} valid received arrows; independent of shooting order`],
+  ['Closing minus opening mean',difference(closingDifference,precision),closingDifference===null?'Both ranges must be complete and shot with the same setup.':'Points per end.'],
+  ['End-score range',a.endRange===null?'Unavailable':scoreTotal(a.endRange,precision),`Highest minus lowest of ${a.endStatistics.includedEnds} complete ends`],
+  ['End-score population standard deviation',numeric(a.endStandardDeviation,precision),`From ${a.endStatistics.includedEnds} complete ends`],
+  ['Low arrows',a.knownArrows?String(a.lowShotCount):'Pending',`Scored ${metrics.lowShotThreshold} or less, out of ${a.knownArrows} arrows`],
  ];
  const notes=data.notes.filter(n=>n.eventId===a.eventId&&n.entryId===a.entryId&&roundIdOf(n)===a.roundId);
  const endNotes=notes.filter(n=>n.end);
@@ -318,15 +318,15 @@ function Diagnostics({data,analysis:a,preset,metrics,topLabel,inspect}:{inspect:
   if(panel){panel.open=true;panel.querySelector('summary')?.focus({preventScroll:true});panel.scrollIntoView({block:'start'});}
  }
  return <section className="panel stack" id="round-diagnostics" aria-label="Individual round diagnostics">
-  <header><div><p className="tracker-muted">{data.entries.find(e=>e.eventId===a.eventId&&e.id===a.entryId)?.name} · {data.events.find(e=>e.id===a.eventId)?.name} · {data.rounds?.find(item=>item.id===a.roundId&&item.eventId===a.eventId)?.name??'Round 1'}</p><h2>Individual analysis <span className="badge">{resultState(a.status)}</span></h2></div><button onClick={editDefinitions}>Edit definitions</button></header>
+  <header><div><p className="tracker-muted">{data.entries.find(e=>e.eventId===a.eventId&&e.id===a.entryId)?.name} · {data.events.find(e=>e.id===a.eventId)?.name} · {data.rounds?.find(item=>item.id===a.roundId&&item.eventId===a.eventId)?.name??'Round 1'}</p><h2>Individual analysis <span className="badge">{resultState(a.status)}</span></h2></div><button onClick={editDefinitions}>Edit settings</button></header>
   <div className="diagnostic-head">
    <div><strong>{a.knownArrows?a.total+' / '+possible:'Pending'}</strong><p>{a.complete?'Received total':'Partial total'} · {a.knownArrows}/{a.expectedArrows} arrows</p></div>
    <div className={a.orderCoverage.ends!==a.orderCoverage.expectedEnds?'partial-order':''}>
     <strong>Shooting order · {a.orderCoverage.ends}/{a.orderCoverage.expectedEnds} ends</strong>
-    <p>{a.orderCoverage.arrows}/{a.orderCoverage.expectedArrows} ordered arrows · All valid scores retained</p>
+    <p>{a.orderCoverage.arrows}/{a.orderCoverage.expectedArrows} ordered arrows</p>
    </div>
   </div>
-  {!a.complete&&<p className="notice">Only received arrows contribute to the partial total. Empty positions remain open.</p>}
+  {!a.complete&&<p className="notice">This partial total counts only the arrows received so far.</p>}
   {a.context.reason&&<p className="notice">{a.context.reason}</p>}
   <div className="diagnostic-grid">
    <div>
@@ -343,20 +343,20 @@ function Diagnostics({data,analysis:a,preset,metrics,topLabel,inspect}:{inspect:
      <dl className="diagnostic-position">{a.shotPositions.map(item=><div key={item.position}>
       <dt>Shot {item.position}</dt><dd>{item.mean===null?'—':numeric(item.mean,precision)}</dd><dd>{item.arrows} arrows</dd>
      </div>)}</dl>
-     <p>Only arrows with known order count here. Paired differences use ends with both positions.</p>
+     <p>Counts only arrows with a known shooting order.</p>
      {excluded.slice(0,3).map(e=><p className="diagnostic-exclusion" key={e.end}>End {e.end} · {e.reason}</p>)}
      {excluded.length>3&&<p>{excluded.length-3} more exclusions in order sources.</p>}
     </section>
     <section><h3>Arrow counts</h3>
      <dl>{ringTotals.map(([name,count])=><div key={name}><dt>{name}</dt>
       <dd>{count} / {a.knownArrows}</dd><dd>{percentage(count,a.knownArrows,precision)}</dd></div>)}</dl>
-     <p>Misses count toward the total number of valid arrows. {a.expectedArrows-a.knownArrows} arrows unknown or unreceived.</p>
+     <p>Misses are included. {a.expectedArrows-a.knownArrows} arrows unknown or not received.</p>
     </section>
     <section aria-label="Recovery"><h3>Recovery</h3>
      <div className="diagnostic-rate"><strong>{rate===null?'Unavailable':numeric(rate*100,precision)+'%'}</strong>
       <span>{successes} {successes===1?'success':'successes'} / {opportunities} eligible {opportunities===1?'opportunity':'opportunities'}</span></div>
      <p>After a score of {metrics.recoveryTrigger} or less, the very next arrow must score {metrics.recoveryTarget} or more.</p>
-     <p>{metrics.recoveryAcrossEnds?'The next end counts only if the shooting setup and lane visit stay the same.':'Only shots in the same end count.'} Unknown shots and excluded ends break the sequence.</p>
+     <p>{metrics.recoveryAcrossEnds?'The next end counts only if the lane and setup stay the same.':'Only shots in the same end count.'} Unknown shots and excluded ends break the sequence.</p>
     </section>
    </aside>
   </div>
@@ -372,6 +372,6 @@ function Diagnostics({data,analysis:a,preset,metrics,topLabel,inspect}:{inspect:
     <a href="#round-notes">Round notes ({notes.length-endNotes.length})</a>
    </div>
   </section>
-  <p className="muted">Values are rounded to {precision} decimal places after calculation. Score patterns alone cannot establish causes.</p>
-  <details><summary>Order sources and exclusions</summary>{a.orderSources.map(source=><p key={source.end}>End {source.end}: {data.scores.find(score=>score.eventId===a.eventId&&score.keeperId===source.keeperId&&score.entryId===a.entryId&&roundIdOf(score)===a.roundId&&score.end===source.end)?.keeperName??'Keeper'} · {source.source} · {source.independentlyVerified?'independent order agreement':'declared sequence from this source; independent order agreement unavailable'}</p>)}{a.excludedEnds.map(end=><p key={end.end}>End {end.end}: {end.reason}</p>)}</details><details><summary>Arrow distribution and coverage</summary><p>{Object.entries(a.ringCounts).map(([symbol,count])=>`${symbol}: ${count}`).join(' · ')}</p><p>{a.expectedArrows-a.knownArrows} planned arrows remain unreceived or unknown.</p></details><details><summary>Shooting segments</summary><div className="table-wrap"><table aria-label="Shooting segments"><thead><tr><th>Ends</th><th>Captured setup</th><th>Received total</th><th>Coverage</th></tr></thead><tbody>{a.context.segments.map((segment,index)=><tr key={index}><td>{segment.from}–{segment.to}</td><td>{segment.setup?`${segment.setup.bow} · ${segment.setup.distance} ${segment.setup.unit} · ${segment.setup.face}`:'Not captured'}{segment.reason&&<p>{segment.reason}</p>}</td><td>{segment.knownArrows?segment.total:'Pending'}</td><td>{segment.recordedEnds} recorded ends · {segment.knownArrows} known arrows · {segment.status}</td></tr>)}</tbody></table></div></details></section>;
+  <p className="muted">Scores alone can’t show what caused a pattern.</p>
+  <details><summary>Order sources and exclusions</summary>{a.orderSources.map(source=><p key={source.end}>End {source.end}: {data.scores.find(score=>score.eventId===a.eventId&&score.keeperId===source.keeperId&&score.entryId===a.entryId&&roundIdOf(score)===a.roundId&&score.end===source.end)?.keeperName??'Scorer'} · {source.source} · {source.independentlyVerified?'both scorers agree on the order':'order from this scorer only'}</p>)}{a.excludedEnds.map(end=><p key={end.end}>End {end.end}: {end.reason}</p>)}</details><details><summary>Arrow distribution and coverage</summary><p>{Object.entries(a.ringCounts).map(([symbol,count])=>`${symbol}: ${count}`).join(' · ')}</p><p>{a.expectedArrows-a.knownArrows} arrows unknown or not received.</p></details><details><summary>Shooting segments</summary><div className="table-wrap"><table aria-label="Shooting segments"><thead><tr><th>Ends</th><th>Setup</th><th>Received total</th><th>Coverage</th></tr></thead><tbody>{a.context.segments.map((segment,index)=><tr key={index}><td>{segment.from}–{segment.to}</td><td>{segment.setup?`${segment.setup.bow} · ${segment.setup.distance} ${segment.setup.unit} · ${segment.setup.face}`:'Not recorded'}{segment.reason&&<p>{segment.reason}</p>}</td><td>{segment.knownArrows?segment.total:'Pending'}</td><td>{segment.recordedEnds} recorded ends · {segment.knownArrows} known arrows · {segment.status}</td></tr>)}</tbody></table></div></details></section>;
 }

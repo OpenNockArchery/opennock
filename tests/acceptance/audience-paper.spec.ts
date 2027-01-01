@@ -146,7 +146,7 @@ test('independently hide and restore pending paper totals without exposing eithe
     const view=audience==='participant'?page:publicPage;
     await view.bringToFront();
     if(audience!=='participant')await view.goto(links[audience]);
-    await expect(view.getByText(/Scores are not available for this view/)).toBeVisible();
+    await expect(view.getByText(/Results appear here when the organizer shares them/)).toBeVisible();
     await live(audience);
     await press(view.getByRole('button',{name:'Refresh audience results'}));
     await expect(table(view)).toContainText('Provisional',{timeout:15000});
@@ -159,7 +159,7 @@ test('independently hide and restore pending paper totals without exposing eithe
     await live();
     await press(view.getByRole('button',{name:'Refresh audience results'}));
     await expect(table(view)).toHaveCount(0,{timeout:15000});
-    await expect(view.getByText(/Scores are not available for this view/)).toBeVisible();
+    await expect(view.getByText(/Results appear here when the organizer shares them/)).toBeVisible();
     await expect(view.locator('body')).not.toContainText(/Avery Field|Archer 62|Provisional/);
     await checkAudience(audience,'closed');
    }

@@ -34,7 +34,7 @@ test('pause a scored scan and refuse a paper edit from an offline transcriber',a
   const access=sheet(judge).getByRole('region',{name:'Scan access',exact:true});
   const action=(name:string)=>access.getByRole('button',{name,exact:true});
   const pause=action('Pause sharing'),hide=action('Hide scan and copies');
-  const source=page.getByRole('combobox',{name:'Original paper evidence',exact:true});
+  const source=page.getByRole('combobox',{name:'Original scorecard',exact:true});
   const editor=page.locator('.paper-transcribe');
   const preview=editor.getByRole('img',{name:'Original scorecard, page 1',exact:true});
   const arrow=page.getByRole('combobox',{name:'Value for paper arrow entered position 3',exact:true});

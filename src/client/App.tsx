@@ -100,7 +100,7 @@ export default function App(){
       const auth=vault.state?.bootstrap.auth??session?.auth;vault.suspend();setRequestIdentity(null);
       // A bfcache snapshot must contain the locked screen, never decrypted rows.
       flushSync(()=>{setVault(null);setSession(auth?{user:null,initialized:true,auth,setupAllowed:session?.setupAllowed??false,passwordEmail:session?.passwordEmail??false,...(session?.demo?{demo:session.demo}:{})}:null);setDiscovered(true);setLocking('locking');});
-      void finishVaultLock(vault).then(()=>setLocking(null),()=>{setBootError('This device is locked. Some unsaved changes require review after unlocking the original account.');setLocking(null);});
+      void finishVaultLock(vault).then(()=>setLocking(null),()=>{setBootError('This device is locked. Sign in to the same account to check your unsaved changes.');setLocking(null);});
     };
     window.addEventListener('pagehide',hide);return()=>window.removeEventListener('pagehide',hide);
   },[vault,session?.auth]);
@@ -125,8 +125,8 @@ export default function App(){
       await finishVaultLock(vault);flushSync(()=>{setVault(null);setLocking('signing-out');});
       if(!expired&&navigator.onLine)await finishSignOut().catch(()=>{});
       if(captures?.snapshot().outstanding)setBootError('Keep this page open. Sign back in to save your changes.');
-      else if(notice)setBootError(notice+(hasScores?' Scores saved on this device will sync then.':''));
-      else if(hasScores)setBootError('Some scores are saved on this device. Sign back in to sync them.');
+      else if(notice)setBootError(notice+(hasScores?' Scores saved on this device will be sent then.':''));
+      else if(hasScores)setBootError('Some scores are saved on this device. Sign back in to send them.');
       else setBootError(expired?'Sign in again to continue.':'');
     }finally{
       lockRequest.current=false;
@@ -141,7 +141,7 @@ export default function App(){
     forgetDeviceSession();
     await finishVaultLock(vault);setRequestIdentity(null);
     flushSync(()=>{setVault(null);setSession(auth?{user:null,initialized:true,auth,setupAllowed:session?.setupAllowed??false,passwordEmail:session?.passwordEmail??false,...(session?.demo?{demo:session.demo}:{})}:null);setDiscovered(true);});
-    try{location.assign(target);}catch{setBootError('This device is locked. The destination could not be opened; retry the connection.');setLocking(null);}
+    try{location.assign(target);}catch{setBootError('This device is locked, but the next page didn’t open. Check your connection and try again.');setLocking(null);}
   }
   useEffect(()=>{
     // Some browsers change navigator.onLine without firing an online event.
@@ -270,7 +270,7 @@ function Login({initialized,setupAllowed,passwordEmail,user,initialError,invite,
         if(result.twoFactorRedirect){setMfa(true);return;}
         const data=await api<Bootstrap>('/bootstrap',{signal:controller.signal,timeoutMs:5000});
         if(result.user&&result.user.id!==data.user.id||!invite&&data.user.email.trim().toLowerCase()!==email.trim().toLowerCase()){
-          throw new Error('Account identity changed. Sign in again.');
+          throw new Error('The signed-in account changed. Sign in again.');
         }
         if(!await acceptUnlock(controller,data.user.email,password,data))return;
       }catch(e){
@@ -295,11 +295,10 @@ function Login({initialized,setupAllowed,passwordEmail,user,initialError,invite,
     </section>
     <section className="login-form"><div className="stack">{oldWork?<OldPasswordStep
       onOpen={old=>finishOldWork(data=>Vault.reprotect(old,password,data))}
-      onSkip={()=>finishOldWork(data=>Vault.startBeside(password,data))} onCancel={leaveOldWork}/>:forgot&&passwordEmail?<ForgotPassword initialEmail={email} request="/password-code" redeem="/password-code/redeem"
+      onSkip={()=>finishOldWork(data=>Vault.startBeside(password,data))} onCancel={leaveOldWork}/>:forgot&&passwordEmail?<ForgotPassword initialEmail={email} request="/password-code" redeem="/password-code/redeem" doneHint="Keep your old password. You may need it to open unsent scores."
       before={async()=>{if(signOutPending())await finishSignOut();}} onEmail={value=>{setEmail(value);setPassword('');setError('');}} onBack={()=>setForgot(false)}/>:<>
-      <p className="eyebrow">Your workspace</p>
       <h2>{mfa?'Verify your sign-in':joining?'Create an archer account':invite?'Accept your invitation':create?'Create your account':'Welcome back'}</h2>
-      <p className="muted">{joining?'Score privately and join a club whenever you’re ready.':create?'Create your account to start scoring.':'Sign in to score and review your rounds.'}</p>
+      {joining&&<p className="muted">Score privately and join a club whenever you’re ready.</p>}
       <form onSubmit={submit} className="stack">
         {create&&!mfa&&<label className="field">Your name<input autoComplete="name" value={name} required onChange={e=>setName(e.target.value)}/></label>}
         {!mfa&&<>
@@ -313,14 +312,14 @@ function Login({initialized,setupAllowed,passwordEmail,user,initialError,invite,
         {!mfa&&<label className="check-label"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>Keep me signed in for 14 days</label>}
         {joining&&<label className="check-label"><input type="checkbox" required/>I’m 18 or older</label>}
         {error&&<div className="notice error" role="alert">{error}</div>}
-        {cooldown.seconds>0&&<p className="hint">Online sign-in can be retried in {cooldown.seconds} seconds.</p>}
-        <button className="btn primary" disabled={busy||cooldown.seconds>0&&(create||mfa)}>{busy?'Opening workspace…':mfa?'Verify':create?'Create account':'Sign in'}</button>
+        {cooldown.seconds>0&&<p className="hint">Try again in {cooldown.seconds} seconds.</p>}
+        <button className="btn primary" disabled={busy||cooldown.seconds>0&&(create||mfa)}>{busy?'Opening…':mfa?'Verify':create?'Create account':'Sign in'}</button>
       </form>
       {canJoin&&!mfa&&<button className="score-link" type="button" disabled={busy} onClick={()=>{setIndependent(!independent);setError('');setPassword('');}}>{joining?'Back to sign in':'Create an archer account'}</button>}
-      <p className="hint">{create?'Use at least 12 characters. This password also protects the private records saved on this device.':'Use your password to open scores offline.'}</p>
+      {create&&<p className="hint">Use at least 12 characters.</p>}
       {initialized&&!create&&!mfa&&<div><button className="score-link" type="button" disabled={busy} aria-expanded={passwordEmail?undefined:forgot} onClick={()=>setForgot(!forgot)}>Forgot your password?</button>
         {forgot&&<p className="notice" role="status">Ask your club owner for a reset link. They can make one in Clubs, under Invitations.</p>}</div>}
-      {!initialized&&!setupAllowed&&!invite&&<p className="notice">The owner is preparing this workspace. Use your invitation when it is ready.</p>}
+      {!initialized&&!setupAllowed&&!invite&&<p className="notice">This club isn’t set up yet. Use your invitation when it’s ready.</p>}
     </>}<p className="source-links"><SourceLinks/></p></div></section>
   </main>;
 }
@@ -420,7 +419,7 @@ function Workspace({vault,captures,onLock,onLeave,initialAccessReview=false,onAc
           if(controller.signal.aborted)return;
           const receipts=checkedReceipts(result,operations);
           await vault.receipt(receipts);
-          if(receipts.some(receipt=>receipt.status==='blocked'&&receipt.retry))throw new ApiFailure('Scores remain saved on this device. Another update is finishing; delivery will retry automatically.',409);
+          if(receipts.some(receipt=>receipt.status==='blocked'&&receipt.retry))throw new ApiFailure('Your scores are saved on this device and will be sent again shortly.',409);
           delivered=true;
         }
         if(alive.current&&!controller.signal.aborted&&(navigator.onLine||force)){
@@ -437,7 +436,7 @@ function Workspace({vault,captures,onLock,onLeave,initialAccessReview=false,onAc
           for(let prepared=0;prepared<4&&missing.length;prepared++){
             const {key,request}=missing.shift()!;
             try{const result=await post<{remaining?:boolean}>('/scoring/order-records/prepare',request,{signal:controller.signal,timeoutMs:15000});if(result.remaining)missing.push({key,request});}
-            catch(error){if(!(error instanceof ApiFailure)||![403,413].includes(error.status))throw error;orderPreparationDenied.current.add(key);if(error.status===413)setOrderPreparationNotice('This assignment could not be prepared. Existing scoring remains available.');}
+            catch(error){if(!(error instanceof ApiFailure)||![403,413].includes(error.status))throw error;orderPreparationDenied.current.add(key);if(error.status===413)setOrderPreparationNotice('A scoring assignment couldn’t be set up on this device. Your other scoring still works.');}
             if(controller.signal.aborted)return;
             delivered=true;
           }
@@ -463,7 +462,7 @@ function Workspace({vault,captures,onLock,onLeave,initialAccessReview=false,onAc
           }
           if(renewal.current.failed(e,vault.state.bootstrap.auth?.mode==='hosted'))setSignInRequired(true);
           setInterruptedSince(previous=>previous??Date.now());
-          setSyncError(e instanceof ApiFailure?e.message:'Server unavailable. Scores stay saved on this device and will retry automatically.');
+          setSyncError(e instanceof ApiFailure?e.message:'Can’t reach the server. Your scores are saved on this device and will be sent when it’s back.');
           await vault.mutate(s=>{s.metrics.syncFailures++;}).catch(()=>{});
         }
       }finally{
@@ -555,7 +554,7 @@ function Workspace({vault,captures,onLock,onLeave,initialAccessReview=false,onAc
   }
   const navItems=tabs.filter(t=>t.visible&&t.id!=='admin'&&t.id!=='health');
   const eventLink=navItems.find(t=>t.id==='events');
-  function canLeaveScoring(){if(departing.current)return false;if(!unsavedRef.current)return true;setNavigationError('Score or paper changes are not yet saved. Keep this page open. Retry the local save or explicitly discard the unsaved changes before leaving.');setNavOpen(false);return false;}
+  function canLeaveScoring(){if(departing.current)return false;if(!unsavedRef.current)return true;setNavigationError('Some changes aren’t saved yet. Keep this page open, then save or discard them before you leave.');setNavOpen(false);return false;}
   function navigate(next:Page){if(accessReview||next!==active&&!canLeaveScoring())return;setShowSavedWork(false);setReviewTarget(undefined);setCheckInEventId(undefined);setLateScores(undefined);setPage(next);setNavOpen(false);setDeviceOpen(false);window.scrollTo(0,0);}
   function openScoringStart(destination:ScoringStartDestination){
     if(destination==='setup'||destination==='people'||destination==='import'){
@@ -569,7 +568,7 @@ function Workspace({vault,captures,onLock,onLeave,initialAccessReview=false,onAc
     departing.current=true;alive.current=false;resumePending.current=null;syncRequest.current?.abort();vault.suspend();flushSync(()=>setLeaving(true));
     try{
       await vault.drain();if(inFlight.current)await inFlight.current;
-      if(unsavedRef.current)throw new Error('Score changes are not yet saved. Keep this page open and resolve them before leaving.');
+      if(unsavedRef.current)throw new Error('Some changes aren’t saved yet. Keep this page open, then save or discard them before you leave.');
       await action();
     }catch(error){vault.resume();departing.current=false;alive.current=true;setLeaving(false);setNavigationError((error as Error).message);}
   }
@@ -602,7 +601,7 @@ function Workspace({vault,captures,onLock,onLeave,initialAccessReview=false,onAc
   async function reconnectAccess(){
     await departure(()=>onLeave('/api/access/reauth'));
   }
-  if(leaving)return <main className="loading"><div className="brand-mark">◎</div><p>Keeping device records safe before leaving…</p></main>;
+  if(leaving)return <main className="loading"><div className="brand-mark">◎</div><p>Finishing up before you leave…</p></main>;
   return <div className="app-shell"><header className="topbar"><a href="/" onClick={e=>{e.preventDefault();navigate('home');}} aria-label="Open Nock" className="brand"><span className="brand-mark">◎</span><span>Open Nock</span></a><div className="topbar-actions"><DeviceButton since={interruptedSince} online={online} signInRequired={signInRequired} open={deviceOpen} toggle={()=>setDeviceOpen(value=>!value)}/><button className="user-name" onClick={()=>navigate('account')} aria-label="Account security" disabled={accessReview}>{data.user.name}</button><button className="icon-btn" onClick={()=>void lock()} aria-label="Lock and sign out"><LogOut size={19}/></button><button className="icon-btn mobile-menu" aria-label="Toggle navigation" onClick={()=>setNavOpen(!navOpen)}>{navOpen?<X/>:<Menu/>}</button></div></header>
     <div className="workspace"><nav className={`sidebar ${navOpen?'open':''}`} aria-label="Main navigation"><div className="nav-caption">At the range</div>{navItems.filter(t=>['home','score','quick','shooting'].includes(t.id)).map(sectionButton)}
       <div role="group" aria-label="Events" className="event-nav">
@@ -614,9 +613,9 @@ function Workspace({vault,captures,onLock,onLeave,initialAccessReview=false,onAc
     {page==='score'&&active==='home'&&!showSavedWork&&!accessReview&&<p className="notice" role="status">Your scoring access ended. Ask the organizer for a new assignment.</p>}
     {navigationError&&<p className="notice error" role="alert">{navigationError}</p>}
     {data.auth?.mode!=='hosted'&&<PasswordResetNotice online={online}/>}
-    {lockedWork>0&&active==='home'&&!showSavedWork&&<section className="notice row spread account-notice" aria-label="Earlier saved work"><p>Work from before your password changed is still locked on this device. Unsent scores in it haven’t been sent.</p><button className="btn" onClick={()=>navigate('account')}>Enter old password</button></section>}
-    {deviceOpen&&<section className="panel device-health"><div className="row spread"><h2>This device</h2><button aria-label="Close device status" onClick={()=>setDeviceOpen(false)}><X size={18}/></button></div><p role="status" aria-label="Delivery status">{!online?'Offline. ':syncError?'Sync delayed. ':''}{unsaved?'Changes not yet saved':pendingCount?pendingCount+' unsynced '+(pendingCount===1?'change':'changes'):'All changes synced'}</p><div className="grid"><div><strong>{pendingCount}</strong><p>Unsynced changes</p></div><div><strong>{state.metrics.lastSaveMs.toFixed(0)} ms</strong><p>Last save time</p></div><div><strong>{state.metrics.syncFailures}</strong><p>Connection failures</p></div></div><div className="row device-actions">{!signInRequired&&<button className="btn" onClick={()=>void sync(true,true)} disabled={syncing}>Retry sync</button>}<button className="btn" onClick={reviewSavedWork}>Review saved work</button></div>{syncError&&<p className="notice">{syncError}</p>}{orderPreparationNotice&&<p className="notice">{orderPreparationNotice}</p>}{state.outbox.some(q=>q.decision)&&<p className="notice">The organizer reviewed your saved scores. Open saved work to finish.</p>}{state.outbox.some(q=>!q.decision&&scoringAccessEnded(q))&&<p className="notice error">Your scoring access ended. Open saved work to review your scores with the organizer.</p>}{state.outbox.some(q=>q.status!=='pending'&&!q.decision&&!scoringAccessEnded(q))&&<p className="notice error">Some scores need review. Check your saved work.</p>}{pendingOrderSettings(state).some(item=>item.status!=='pending')&&<p className="notice error">A shooting order setting needs review. Open saved work to see the original setting and any affected scores.</p>}{pendingCount>0&&<p className="hint">Reopen the app to resume syncing. Keep this device’s app data until you’ve checked your scores.</p>}<StorageHealth/></section>}
-    {deviceOpen&&<div className="notice" role="status" aria-label="Offline preparation"><p>{offlineShell.message}</p>{offlineShell.canRepair&&<button className="btn" disabled={offlineShell.status==='repairing'} onClick={()=>void repairOfflineShell()}>Repair cached app assets</button>}</div>}
+    {lockedWork>0&&active==='home'&&!showSavedWork&&<section className="notice row spread account-notice" aria-label="Earlier saved work"><p>Work saved here before your password changed is still locked. Any unsent scores in it haven’t been sent.</p><button className="btn" onClick={()=>navigate('account')}>Enter old password</button></section>}
+    {deviceOpen&&<section className="panel device-health"><div className="row spread"><h2>This device</h2><button aria-label="Close device status" onClick={()=>setDeviceOpen(false)}><X size={18}/></button></div><p role="status" aria-label="Delivery status">{!online?'Offline. ':syncError?'Sync delayed. ':''}{unsaved?'Changes not yet saved':pendingCount?pendingCount+' unsynced '+(pendingCount===1?'change':'changes'):'All changes synced'}</p><div className="row device-actions">{!signInRequired&&<button className="btn" onClick={()=>void sync(true,true)} disabled={syncing}>Retry sync</button>}<button className="btn" onClick={reviewSavedWork}>Review saved work</button></div>{syncError&&<p className="notice">{syncError}</p>}{orderPreparationNotice&&<p className="notice">{orderPreparationNotice}</p>}{state.outbox.some(q=>q.decision)&&<p className="notice">The organizer reviewed your saved scores. Open saved work to finish.</p>}{state.outbox.some(q=>!q.decision&&scoringAccessEnded(q))&&<p className="notice error">Your scoring access ended. Open saved work to review your scores with the organizer.</p>}{state.outbox.some(q=>q.status!=='pending'&&!q.decision&&!scoringAccessEnded(q))&&<p className="notice error">Some scores need review. Check your saved work.</p>}{pendingOrderSettings(state).some(item=>item.status!=='pending')&&<p className="notice error">A shooting order setting needs review. Open your saved work to check it.</p>}{pendingCount>0&&<p className="hint">Changes are sent while the app is open. Don’t clear this browser’s data until you’ve checked your scores.</p>}<StorageHealth/></section>}
+    {deviceOpen&&<div className="notice" role="status" aria-label="Offline preparation"><p>{offlineShell.message}</p>{offlineShell.canRepair&&<button className="btn" disabled={offlineShell.status==='repairing'} onClick={()=>void repairOfflineShell()}>Repair offline app</button>}</div>}
     {deviceOpen&&syncError&&online&&!signInRequired&&<div className="notice"><p>Open Nock couldn’t send your saved work. It’s still on this device. Reconnect, and sign in again if you’re asked to.</p><button className="btn" onClick={()=>void reconnectAccess()}>Reconnect</button></div>}
     {!accessReview&&!showSavedWork&&clubActive&&<div className="club-header">
       <h1>Clubs</h1>
@@ -625,6 +624,6 @@ function Workspace({vault,captures,onLock,onLeave,initialAccessReview=false,onAc
       </nav>}
     </div>}
     {accessReview||showSavedWork?<PendingWork state={state} vault={vault} refresh={refresh} onClose={accessReview?undefined:()=>setShowSavedWork(false)}/>:active==='home'?<Home data={data} selection={state.selection} onOpen={openScoringStart} onPractice={initial=>{setQuickStart(initial);navigate('quick');}}/>:active==='account'?<Account {...props} vault={vault} onConfirmAuthenticator={confirmAuthenticator} onRecovered={()=>{void reloadLockedWork();void sync(true);}} onHostedAccount={openHostedAccount} onWorkspace={openWorkspace}/>:active==='quick'||active==='shooting'?<QuickPracticeView initial={quickStart} key={JSON.stringify([active,data.siteId,data.generation,data.user.id])} personal={active==='shooting'} openHistory={()=>navigate('shooting')} vault={vault} sync={sync} onUnsavedChange={onUnsavedChange}/>:active==='score'?<Scoring vault={vault} captures={captures} sync={sync} onUnsavedChange={onUnsavedChange} onOpen={openScoringStart} onRoundReview={target=>{if(!canLeaveScoring())return;navigate('coaching');setReviewTarget(target);}} onReviewSavedWork={reviewSavedWork}/>:active==='checkin'?<CheckInView {...props} vault={vault} initialEventId={checkInEventId} onOpen={openScoringStart} onManageGroup={admin?(groupId:string)=>{if(!canLeaveScoring())return;setManageGroupId(groupId);setAdminSection(undefined);navigate('admin');}:undefined}/>:active==='results'?<ResultsView {...props} onOpen={openScoringStart} vault={vault}/>:active==='coaching'?<CoachingView {...props} initial={reviewTarget} vault={vault} freshness={{online,interruptedSince,lastCheckedAt}}/>:active==='evidence'?<EvidenceView {...props} vault={vault} captures={captures} onReviewSavedWork={reviewSavedWork} onUnsavedChange={onUnsavedChange} sync={sync} retryUploads={()=>retryUploads(true)} retryCards={retryCards}/>:active==='events'?<EventsView {...props} vault={vault} onCheckIn={eventId=>{navigate('checkin');setCheckInEventId(eventId);}} lateScores={lateScores}/>:active==='clubs'?<ClubsView {...props} vault={vault}/>:active==='admin'?<AdminView hideNavigation onSection={openClub} onHealth={()=>navigate('health')} key={manageGroupId??adminSection??'admin'} {...props} vault={vault} setup={<SetupWizard {...props} vault={vault} onManageEvents={()=>navigate('events')} onOpenScoring={async eventId=>{await refresh();await vault.mutate(state=>{state.selection={eventId,roundId:eventId,end:1};});navigate('score');window.scrollTo(0,0);}}/>} initialGroupId={manageGroupId} initialSection={adminSection} onHostedAccount={openHostedAccount}/>:<HealthView {...props} onLateScores={eventId=>{if(!canLeaveScoring())return;navigate('events');setLateScores(eventId);}}/>}
-    {accessReview&&data.auth?.mode==='hosted'&&<section className="notice" aria-label="Workspace access review"><p><strong>Workspace access needs review.</strong> Hosted sign-in did not restore access. This view keeps your original saved work available without creating new scores or automatically retrying delivery.</p><p>Ask the workspace owner to review your membership and assignments. Then sign in again and unlock with this browser’s original device password.</p><div className="row"><button className="btn primary" onClick={()=>void renewHostedSignIn()}>Sign in again</button><button className="btn" disabled={syncing} onClick={()=>void sync(true,true)}>Check current access</button></div></section>}{!accessReview&&signInRequired&&data.auth?.mode==='hosted'&&<section className="notice" aria-label="Hosted sign-in needed"><p role="status"><strong>Sign in again to send saved scores.</strong> You can keep scoring on this device. Queued scores stay here until the server receives them.</p><p>Offline access uses the last saved permissions. If membership or an assignment changed, the server will retain or reject the original work for review; signing in does not restore old assignments.</p><button className="btn" onClick={reviewSavedWork}>Review saved work</button><p>Sign in as {data.user.email}, then unlock this workspace with its original device password. This device locks before sign-in opens.</p><div className="row"><button className="btn primary" onClick={()=>void renewHostedSignIn()}>Sign in again</button><button className="btn" disabled={syncing} onClick={()=>void sync(true,true)}>Retry sync</button></div></section>}
+    {accessReview&&data.auth?.mode==='hosted'&&<section className="notice" aria-label="Workspace access review"><p><strong>Your access to this club needs review.</strong> Your saved work is still on this device. You can’t add or send scores until your access is back.</p><p>Ask the club owner to check your access. Then sign in again and use the same password for this device.</p><div className="row"><button className="btn primary" onClick={()=>void renewHostedSignIn()}>Sign in again</button><button className="btn" disabled={syncing} onClick={()=>void sync(true,true)}>Check current access</button></div></section>}{!accessReview&&signInRequired&&data.auth?.mode==='hosted'&&<section className="notice" aria-label="Sign-in needed"><p role="status"><strong>Sign in again to send saved scores.</strong> You can keep scoring. Scores stay on this device until they’re sent.</p><p>If your access or assignments changed, some scores may need review.</p><button className="btn" onClick={reviewSavedWork}>Review saved work</button><p>Sign in as {data.user.email}, then enter the password for this device.</p><div className="row"><button className="btn primary" onClick={()=>void renewHostedSignIn()}>Sign in again</button><button className="btn" disabled={syncing} onClick={()=>void sync(true,true)}>Retry sync</button></div></section>}
     </main></div><footer className="app-footer"><span>Open Nock · Archery scoring</span><SourceLinks/></footer></div>;
 }

@@ -44,7 +44,7 @@ export function validateClubDefinition(value:unknown):string[] {
  if(!object(value))return ['A club definition is required.'];
  const issues:string[]=[];
  if(!keys(value,['name','active']))issues.push('Club definitions contain unsupported fields.');
- if(!text(value.name,200))issues.push('A canonical club name of at most 200 characters is required.');
+ if(!text(value.name,200))issues.push('Enter a club name of up to 200 characters.');
  if(typeof value.active!=='boolean')issues.push('Club active state must be explicit.');
  return issues;
 }
@@ -58,11 +58,11 @@ export function validateClubMembershipDefinition(value:unknown):string[] {
  for(const period of value.periods){
   if(!object(period)||!keys(period,['id','joinedOn','leftOn'])||!isClubKey(period.id)||!isClubDate(period.joinedOn)||period.leftOn!==null&&!isClubDate(period.leftOn)){issues.push('Every period needs a stable identity, real joined date, and explicit real leaving date or null.');continue;}
   if(ids.has(period.id))issues.push('Membership period identities must be unique within a timeline.');ids.add(period.id);
-  if(period.leftOn!==null&&period.leftOn<=period.joinedOn)issues.push('A leaving date is exclusive and must be after the joining date.');
+  if(period.leftOn!==null&&period.leftOn<=period.joinedOn)issues.push('The leaving date must be after the joining date.');
   periods.push(period as unknown as ClubMembershipPeriod);
  }
  const sorted=periods.sort((a,b)=>a.joinedOn.localeCompare(b.joinedOn)||a.id.localeCompare(b.id));
- for(let index=1;index<sorted.length;index++){const previous=sorted[index-1],current=sorted[index];if(previous.leftOn===null||current.joinedOn<previous.leftOn)issues.push('Effective periods for one club and person cannot overlap.');}
+ for(let index=1;index<sorted.length;index++){const previous=sorted[index-1],current=sorted[index];if(previous.leftOn===null||current.joinedOn<previous.leftOn)issues.push('Membership dates can’t overlap.');}
  return issues;
 }
 export function validateClubAuthorityDefinition(value:unknown):string[] {

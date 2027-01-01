@@ -28,8 +28,8 @@ export async function assignTranscriber(f:Fixture,origin:string,page:Page,hasTou
    await expect(page.locator('.topbar')).toBeVisible();
    if(await button('Toggle navigation').isVisible())await f.press(button('Toggle navigation'));
    await f.press(button('Paper & photos'));
-   await expect(box('Paper keeper assignment')).toHaveValue(grant.id);
-   await expect(box('Paper entry')).toHaveValue(f.entry.id);
+   await expect(box('Paper scorer')).toHaveValue(grant.id);
+   await expect(box('Paper archer')).toHaveValue(f.entry.id);
   }
   return {user,grant,signIn};
  }finally{await client.dispose();}

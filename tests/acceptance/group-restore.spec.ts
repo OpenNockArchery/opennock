@@ -82,7 +82,7 @@ test('restore a partially scored group, keeping the device queue private and the
    await device.goto('/');
    await signIn(a);await choose(first);
    await press(device.locator('.connection'));
-   await expect(device.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+   await expect(device.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
    await press(button(device,'Close device status'));
    await press(button(device,'Group options'));
    const options=device.getByRole('region',{name:'Group options'});

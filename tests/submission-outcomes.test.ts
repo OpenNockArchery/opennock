@@ -157,12 +157,12 @@ describe('official review responses',()=>{
  it('requires a reason and binds the list to this site and event',()=>{
   expect(()=>buildSubmissionCommand(scope,'event',commandId,{...input,reason:' '})).toThrow(/reason/);
   expect(checkedSubmissions(view,scope,'event')).toEqual(view);
-  for(const change of [{siteId:'other'},{generation:2},{eventId:'other'},{kind:'correction'},{privateNote:'x'}])expect(()=>checkedSubmissions({...view,...change},scope,'event')).toThrow(/could not be verified/);
+  for(const change of [{siteId:'other'},{generation:2},{eventId:'other'},{kind:'correction'},{privateNote:'x'}])expect(()=>checkedSubmissions({...view,...change},scope,'event')).toThrow(/Couldn’t confirm/);
  });
  it('accepts only the receipt for this exact decision',()=>{
   const receipt={commandId,siteId:'site',generation:3,eventId:'event',kind:'submission',revision:12,submitted:command,result:{submissionId:'kept',outcome:'accepted',score:{id:'score',revision:5}}};
   expect(checkedReviewReceipt(receipt,scope,command).result).toEqual(receipt.result);
   for(const result of [{...receipt.result,submissionId:'other'},{...receipt.result,outcome:'dismissed'},{...receipt.result,score:null},{...receipt.result,score:{id:'other',revision:5}},{...receipt.result,score:{id:'score',revision:6}}])
-   expect(()=>checkedReviewReceipt({...receipt,result},scope,command)).toThrow(/could not be verified/);
+   expect(()=>checkedReviewReceipt({...receipt,result},scope,command)).toThrow(/Couldn’t confirm/);
  });
 });

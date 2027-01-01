@@ -69,7 +69,7 @@ test('audience links isolate identities, preserve a full venue cycle, and work b
   const saving=saveAudience(),committedVersion=await committed;
   await page.waitForResponse(async response=>response.url().endsWith('/api/bootstrap')&&response.ok()&&(await response.json()).events.some((item:Versioned<Event>)=>item.id===event.id&&item._version===committedVersion));
   releaseReceipt();await saving;await page.unroute(settingsPath);
-  await expect(settings.getByRole('button',{name:'Retry audience settings receipt',exact:true})).toHaveCount(0);
+  await expect(settings.getByRole('button',{name:'Retry saving settings',exact:true})).toHaveCount(0);
   const spectatorTable=spectator.getByRole('table',{name:'Audience standings'});
   await expect(spectatorTable.locator('tr[data-row-key]')).toHaveCount(9);await expect(spectatorTable.getByRole('columnheader',{name:'Notes'})).toHaveCount(0);await expect(spectatorTable).not.toContainText(/valid|invalid|comparison/i);
   const venueUrl=await venueLink.inputValue();expect(new URL(venueUrl).searchParams.get('public')).not.toBe(new URL(spectatorUrl).searchParams.get('public'));
@@ -111,14 +111,14 @@ test('audience links isolate identities, preserve a full venue cycle, and work b
    await route.fulfill({status:503,contentType:'application/json',headers:{'Retry-After':'3','X-OpenNock-Audience-Access':reset?'f'.repeat(64):headers['x-opennock-audience-access']??'',...(reset?{'X-OpenNock-Projection-Reset':'1'}:{})},body:JSON.stringify({error:reset?'Synthetic audience policy changed.':'Synthetic audience refresh is busy.'})});
   });
   await expect(venue.getByRole('alert')).toContainText('Results are temporarily unavailable.');
-  await expect(venue.getByRole('alert')).toContainText('it may be stale');
+  await expect(venue.getByRole('alert')).toContainText('These scores may be out of date.');
   await expect(venue.getByRole('alert')).not.toContainText('Synthetic');
   await expect(table).toContainText('Private Archer 1');expect(pressured[0].accessTag).toMatch(/^[0-9a-f]{64}$/);
   for(let attempt=0;attempt<3;attempt++){await venue.getByRole('button',{name:'Refresh audience results',exact:true}).click();await venue.evaluate(()=>{window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});}
   await expect.poll(()=>Date.now()-pressured[0].at).toBeGreaterThanOrEqual(1500);expect(pressured).toHaveLength(1);
   pressure='reset';await expect(table).toHaveCount(0);
   await expect(venue.getByRole('alert')).toContainText('Results are temporarily unavailable.');
-  await expect(venue.getByRole('alert')).not.toContainText(/Synthetic|it may be stale/);
+  await expect(venue.getByRole('alert')).not.toContainText(/Synthetic|may be out of date/);
   expect(pressured[1].at-pressured[0].at).toBeGreaterThanOrEqual(3000);expect(pressured[1].etag).toBe(pressured[0].etag);
   const nextRequest=venue.waitForRequest(request=>new URL(request.url()).pathname==='/api/public/'+new URL(venueUrl).searchParams.get('public'));
   pressure='none';const fullRefresh=await nextRequest;expect(fullRefresh.headers()['if-none-match']).toBeUndefined();expect(fullRefresh.headers()['x-opennock-audience-access']).toBeUndefined();
@@ -128,7 +128,7 @@ test('audience links isolate identities, preserve a full venue cycle, and work b
   await capture(client,event,[added],['10']);await capture(client,event,[entries[4]],['10'],grant);
   // The live rank change is received on the current page, but its row membership stays frozen.
   await expect.poll(async()=>{const result=await venue.request.get(`/api/public/${new URL(venueUrl).searchParams.get('public')}?audience=venue`);return (await result.text()).includes(addedPerson.name);}).toBe(true);
-  await expect(rotation).toContainText('10 permitted entries');
+  await expect(rotation).toContainText('10 entries');
   await expect(table).not.toContainText(addedPerson.name);
   await venue.getByRole('button',{name:'Next page',exact:true}).click();await expect(table).toContainText('Private Archer 5');await expect(table).not.toContainText(addedPerson.name);
   await venue.getByRole('button',{name:'Next page',exact:true}).click();await expect(table).toContainText('Private Archer 6');await expect(table).toContainText('Private Archer 8');

@@ -207,7 +207,7 @@ describe('durable keeper shooting order settings',()=>{
   try{
    const response=await app.request('/api/admin/grants',{method:'POST',headers:{Origin:'https://app.test','Content-Type':'application/json'},body:JSON.stringify({item:{...before.body,mode:'paper',_version:before.version}})},{...f.env,APP_ORIGIN:'https://app.test'});
    expect(response.status,await response.clone().text()).toBe(400);
-   expect(await response.json()).toMatchObject({error:'Revoke this grant and create a new one to change its identity.'});
+   expect(await response.json()).toMatchObject({error:'To change who or what this is for, revoke it and create a new one.'});
    expect((await get<Grant>(f.db,1,'grants',grant.id))!.body.mode).toBe('digital');
    expect(f.sql.prepare("SELECT COUNT(*) AS n FROM aggregates WHERE collection='orderRecords'").get()).toEqual({n:1});
   }finally{vi.restoreAllMocks();}

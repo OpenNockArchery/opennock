@@ -43,7 +43,7 @@ type Context={state:Site;user:User;event:Aggregate<Event>|null;host:Aggregate<Ev
 export interface EventManagementReceipt {siteId:string;generation:number;revision:number;eventId:string;recordId:string;commandId:string;kind:EventManagementKind;submitted:Command;record:Head|{event:ReturnType<typeof eventProjection>;host:EventHost};person?:Pick<Person,'id'|'name'|'bowTypes'>}
 const sessionExpiry=`CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER) WHEN typeof(s.expiresAt)='text' THEN julianday(s.expiresAt)>julianday('now') ELSE 0 END`;
 function fail(message:string,status:400|401|403|409|413|503=400):never{throw new HTTPException(status,{message});}
-function denied():never{return fail('Current permission is required for this event resource.',403);}
+function denied():never{return fail('You don’t have permission to do this for this event.',403);}
 function conflict():never{return fail('The event, registration, or permissions changed. Reload and review before saving.',409);}
 function parse<T>(schema:z.ZodType<T>,input:unknown):T{const result=schema.safeParse(input);if(!result.success)fail('Some event fields have an invalid format.');return result.data;}
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
@@ -64,7 +64,7 @@ const cancelled=(event?:Event)=>event?.hold?.state==='cancelled';
 function verifiedAccountClause(env:Env){return hostedConfig(env)?' AND u.emailVerified=1':'';}
 function needs(ctx:Context,action:EventAction){if(!ctx.actions.includes(action))denied();}
 async function principal(db:D1Database,user:User,required=false){
- const session=sid(user);if(required&&!session)fail('A current signed-in session is required.',401);
+ const session=sid(user);if(required&&!session)fail('Sign in again to continue.',401);
  const row=await db.prepare(`SELECT u.id,u.name,u.email,m.roles,${ownPerson} FROM "user" u JOIN members m ON m.user_id=u.id WHERE u.id=? AND m.active=1${session?` AND EXISTS(SELECT 1 FROM "session" s WHERE s.id=? AND s.userId=u.id AND ${sessionExpiry})`:''}`).bind(user.id,...(session?[session]:[])).first<AccountRow>();
  if(!row||row.roles!==JSON.stringify(user.roles))denied();return accountUser(row,session);
 }
@@ -249,7 +249,7 @@ async function commitEvent(env:Env,ctx:Context,kind:EventManagementKind,value:Co
  statements.push(env.DB.prepare(`INSERT INTO audit(id,mutation_id,generation,kind,actor_id,at,before_json,after_json,reason) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM mutations WHERE id=?)`).bind(crypto.randomUUID(),marker,state.generation,`event-${kind}-saved`,user.id,at,changed.before?JSON.stringify(changed.before.body):null,JSON.stringify(changed.body),value.reason,marker));
  statements.push(env.DB.prepare(`INSERT INTO journal(mutation_id,generation,collection,entity_id,version,body,deleted,at) SELECT ?,?,'_commits',?,1,?,0,? WHERE EXISTS(SELECT 1 FROM mutations WHERE id=?)`).bind(marker,state.generation,value.commandId,JSON.stringify({actorId:user.id,kind:`event-${kind}-saved`,eventCommand:{kind,eventId,id:value.id,requestHash:fingerprint,submitted:value}}),at,marker));
  statements.push(env.DB.prepare('UPDATE site SET revision=(SELECT MAX(seq) FROM journal) WHERE id=1 AND EXISTS(SELECT 1 FROM mutations WHERE id=?)').bind(marker));
- const results=await env.DB.batch(statements);if(results.length!==statements.length||results.some(result=>(result as {success?:boolean}).success===false))fail('The event change could not be confirmed. Retry the same command.',503);return (results[0].meta.changes??0)>0;
+ const results=await env.DB.batch(statements);if(results.length!==statements.length||results.some(result=>(result as {success?:boolean}).success===false))fail('We couldn’t confirm this change was saved. Try again.',503);return (results[0].meta.changes??0)>0;
 }
 
 async function hostIsLocked(env:Env,state:Site,eventId:string){return !!await env.DB.prepare(`SELECT 1 AS ok FROM aggregates a WHERE a.generation=? AND a.deleted=0 AND a.event_id=? AND (
@@ -261,7 +261,7 @@ async function hostIsLocked(env:Env,state:Site,eventId:string){return !!await en
 /** However an event is edited, its day is settled once entries or scoring depend on it. Postpone is the reviewed way to move it. */
 export async function checkEventDate(env:Env,state:Site,before:Event,next:{date:string;timezone:string}){
  if(before.hold?.state==='postponed'&&next.date!==before.date)fail('This event is postponed. Set its new date with Postpone.',409);
- if((next.date!==before.date||next.timezone!==before.timezone)&&await hostIsLocked(env,state,before.id))fail('Entries are already accepted, so the date and time zone are fixed here. To move the event, postpone it and choose the new date.',409);
+ if((next.date!==before.date||next.timezone!==before.timezone)&&await hostIsLocked(env,state,before.id))fail('Entries are already accepted, so the date and time zone are fixed. Postpone the event to move it.',409);
 }
 async function validateClubCapture(env:Env,state:Site,value:{kind:string;clubId?:string;clubVersion?:number;name?:string}){
  if(value.kind!=='club')return;const club=await get<Club>(env.DB,state.generation,'clubs',value.clubId!);if(!club||!club.body.active||club.version!==value.clubVersion||club.body.name!==value.name)conflict();
@@ -269,17 +269,17 @@ async function validateClubCapture(env:Env,state:Site,value:{kind:string;clubId?
 async function configurationChanges(env:Env,ctx:Context,value:ConfigurationCommand,fingerprint:string){
  const {state}=ctx,before=ctx.event,host=ctx.host;
  if(before)await checkEventDate(env,state,before.body,value.definition);
- if(!before&&value.host.kind==='unknown')fail('Choose the event host explicitly.');
+ if(!before&&value.host.kind==='unknown')fail('Choose a host for this event.');
  if(!ctx.admin&&!same(value.host,host?.body.host))denied();
- if(await hostIsLocked(env,state,value.id)&&!same(value.host,host?.body.host??{kind:'unknown'}))fail('The accepted or prepared event retains its captured host.',409);
+ if(await hostIsLocked(env,state,value.id)&&!same(value.host,host?.body.host??{kind:'unknown'}))fail('You can’t change the host after accepting entries or preparing a round.',409);
  if(!host||!same(value.host,host.body.host))await validateClubCapture(env,state,value.host);try{new Intl.DateTimeFormat('en',{timeZone:value.definition.timezone});}catch{fail('Choose a valid event timezone.');}
- const preset=await get<Preset>(env.DB,state.generation,'presets',`${value.definition.presetId}@${value.definition.presetVersion}`);if(!preset)fail('Choose an existing pinned rule version.');
+ const preset=await get<Preset>(env.DB,state.generation,'presets',`${value.definition.presetId}@${value.definition.presetVersion}`);if(!preset)fail('Choose a scoring format.');
  // The configuration receipt must describe exactly the policy the organizer reviewed.
  if(before?.body.allowSelfScoring!==undefined&&value.definition.allowSelfScoring===undefined)fail('Reopen Event details to review self-scoring.',409);
  if(before?.body.allowSelfScoring&&!value.definition.allowSelfScoring)await assertCanDisableSelfScoring(env.DB,state,value.id);
- if(before&&['published','closed'].includes(before.body.status)&&!same({...value.definition,allowSelfScoring:value.definition.allowSelfScoring??false,checkIn:value.definition.checkIn??null},{allowSelfScoring:before.body.allowSelfScoring??false,name:before.body.name,date:before.body.date,timezone:before.body.timezone,presetId:before.body.presetId,presetVersion:before.body.presetVersion,recordPolicy:before.body.recordPolicy,checkIn:before.body.checkIn??null}))fail('This event is locked. Keep its received context and use the authorized review workflow.',409);
+ if(before&&['published','closed'].includes(before.body.status)&&!same({...value.definition,allowSelfScoring:value.definition.allowSelfScoring??false,checkIn:value.definition.checkIn??null},{allowSelfScoring:before.body.allowSelfScoring??false,name:before.body.name,date:before.body.date,timezone:before.body.timezone,presetId:before.body.presetId,presetVersion:before.body.presetVersion,recordPolicy:before.body.recordPolicy,checkIn:before.body.checkIn??null}))fail('This event is locked, so its details can’t be changed.',409);
  const rulesChanged=!!before&&(value.definition.presetId!==before.body.presetId||value.definition.presetVersion!==before.body.presetVersion||value.definition.recordPolicy!==before.body.recordPolicy);
- if(rulesChanged&&await hostIsLocked(env,state,value.id))fail('Accepted or prepared rules are pinned. Use a new round or a reasoned ruling.',409);
+ if(rulesChanged&&await hostIsLocked(env,state,value.id))fail('Scoring rules are fixed once entries are accepted or a round is prepared. Create a new round instead.',409);
  if(!before){const count=await env.DB.prepare(`SELECT id FROM aggregates WHERE generation=? AND collection='events' AND deleted=0 LIMIT ?`).bind(state.generation,EVENT_LIMIT).all();if(count.results.length>=EVENT_LIMIT)fail('This workspace has reached its supported event limit.',413);}
  const event:Event=before?{...before.body,...value.definition}:{id:value.id,...value.definition,status:'draft',participantLive:false,spectatorLive:false,venueLive:false,spectatorIdentity:'numbers',venueIdentity:'numbers',publicToken:crypto.randomUUID(),venueToken:crypto.randomUUID(),audience:{spectatorSharing:false,venueSharing:false,participantPublished:false,spectatorPublished:false,venuePublished:false,pageSize:10,dwellSeconds:15,reducedMotion:false}};
  if(value.definition.checkIn===undefined)delete event.checkIn;
@@ -292,7 +292,7 @@ async function configurationChanges(env:Env,ctx:Context,value:ConfigurationComma
 }
 async function authorityChanges(env:Env,ctx:Context,value:AuthorityCommand,fingerprint:string,before:Aggregate<EventAuthority>|null){
  const {state}=ctx,definition=value.definition,existing=await env.DB.prepare(`SELECT id FROM aggregates WHERE generation=? AND collection='eventAuthorities' AND deleted=0 AND event_id=? AND json_extract(body,'$.userId')=? LIMIT 1`).bind(state.generation,definition.eventId,definition.userId).first<{id:string}>();
- if(existing&&existing.id!==value.id)fail('This event and account already have an organizer record.',409);
+ if(existing&&existing.id!==value.id)fail('This account already has an organizer record.',409);
  if(!before){const count=await env.DB.prepare(`SELECT id FROM aggregates WHERE generation=? AND collection='eventAuthorities' AND deleted=0 AND event_id=? LIMIT ?`).bind(state.generation,definition.eventId,RECORD_LIMIT).all();if(count.results.length>=RECORD_LIMIT)fail('This event has reached its supported organizer record limit.',413);}
  if(before&&(before.body.eventId!==definition.eventId||before.body.userId!==definition.userId))denied();
  if(!ctx.admin){
@@ -308,7 +308,7 @@ async function registrationChanges(env:Env,ctx:Context,value:RegistrationCommand
  const {state}=ctx,definition=value.definition,roster=ctx.actions.includes('register'),accepted=before?.body.history.some(row=>row.definition.state==='accepted')??false;
  const withdrawing=!roster&&definition.state==='withdrawn';
  if(before&&(before.body.eventId!==definition.eventId||before.body.personId!==definition.personId||before.body.entryId!==definition.entryId||before.body.bow!==definition.bow))denied();
- if(accepted&&(['setup','hostRef','representation','representationSource'] as const).some(field=>!same(before!.body[field],definition[field])))fail('Accepted entries retain the reviewed setup, host and representation.',409);
+ if(accepted&&(['setup','hostRef','representation','representationSource'] as const).some(field=>!same(before!.body[field],definition[field])))fail('You can’t change the setup, host or club after accepting an entry.',409);
  if(!roster){
   // Only the organizer decides which ranking an entry joins.
   if(definition.setup.division!==(before?.body.setup.division??''))fail('Only an organizer can set a division.',403);
@@ -320,7 +320,7 @@ async function registrationChanges(env:Env,ctx:Context,value:RegistrationCommand
  if(cancelled(ctx.event!.body)&&(!before||definition.state==='requested'||definition.state==='accepted'&&before.body.state!=='accepted'))fail(CANCELLED_ENTRY,409);
  if(value.newPerson&&(before||value.newPerson.id!==definition.personId||definition.state!==(roster?'accepted':'requested')))denied();
  if(!value.newPerson&&!await permittedEventPerson(env,ctx,definition.personId))denied();
- const existing=await env.DB.prepare(`SELECT id FROM aggregates WHERE generation=? AND collection='eventRegistrations' AND deleted=0 AND event_id=? AND (json_extract(body,'$.entryId')=? OR (json_extract(body,'$.personId')=? AND json_extract(body,'$.bow')=?)) LIMIT 2`).bind(state.generation,definition.eventId,definition.entryId,definition.personId,definition.bow).all<{id:string}>();if(existing.results.some(row=>row.id!==value.id))fail('This person and bow already have an event registration.',409);
+ const existing=await env.DB.prepare(`SELECT id FROM aggregates WHERE generation=? AND collection='eventRegistrations' AND deleted=0 AND event_id=? AND (json_extract(body,'$.entryId')=? OR (json_extract(body,'$.personId')=? AND json_extract(body,'$.bow')=?)) LIMIT 2`).bind(state.generation,definition.eventId,definition.entryId,definition.personId,definition.bow).all<{id:string}>();if(existing.results.some(row=>row.id!==value.id))fail('This archer is already registered with this bow.',409);
  if(!before){const count=await env.DB.prepare(`SELECT id FROM aggregates WHERE generation=? AND collection='eventRegistrations' AND deleted=0 AND event_id=? LIMIT ?`).bind(state.generation,definition.eventId,RECORD_LIMIT).all();if(count.results.length>=RECORD_LIMIT)fail('This event has reached its supported registration limit.',413);}
  const changes:Change[]=[],personBefore=await get<Person>(env.DB,state.generation,'people',definition.personId),entryBefore=await get<Entry>(env.DB,state.generation,'entries',definition.entryId);
  if(entryBefore&&(entryBefore.body.eventId!==definition.eventId||entryBefore.body.archerId!==definition.personId||entryBefore.body.bow!==definition.bow))denied();
@@ -347,14 +347,14 @@ async function registrationChanges(env:Env,ctx:Context,value:RegistrationCommand
    } satisfies Person});
   }
  }
- const person=value.newPerson??personBefore?.body;if(!person||!withdrawing&&!accepted&&!entryBefore&&(person.name!==definition.setup.name||!person.bowTypes.includes(definition.bow)))fail('Review the permitted archer name and bow before submitting.');
+ const person=value.newPerson??personBefore?.body;if(!person||!withdrawing&&!accepted&&!entryBefore&&(person.name!==definition.setup.name||!person.bowTypes.includes(definition.bow)))fail('Check the archer’s name and bow.');
  if(!accepted&&!withdrawing){
   if(!same(definition.hostRef,ctx.host?{id:ctx.host.id,version:ctx.host.version}:null))conflict();
   await validateClubCapture(env,state,definition.representation);
   if(definition.representationSource.kind==='membership'){
-   const membership=await get<ClubMembership>(env.DB,state.generation,'clubMemberships',definition.representationSource.membershipId);if(!membership||validateRegistrationMembershipProvenance(definition,[membership.body]).length)fail('Review the captured membership evidence for this representation.');
+   const membership=await get<ClubMembership>(env.DB,state.generation,'clubMemberships',definition.representationSource.membershipId);if(!membership||validateRegistrationMembershipProvenance(definition,[membership.body]).length)fail('Check the archer’s club membership.');
    // An affiliation already reviewed for this entry survives a postponement.
-   if(!same(before?.body.representationSource,definition.representationSource)&&definition.representationSource.effectiveOn!==ctx.event!.body.date)fail('Capture affiliation for this event date.');
+   if(!same(before?.body.representationSource,definition.representationSource)&&definition.representationSource.effectiveOn!==ctx.event!.body.date)fail('Choose a club membership that covers the event date.');
   }
  }
  if(!accepted&&entryBefore&&definition.state!=='accepted')fail('An existing shooting entry must be explicitly accepted when its registration is recorded.',409);
@@ -362,9 +362,9 @@ async function registrationChanges(env:Env,ctx:Context,value:RegistrationCommand
  if(definition.state==='accepted'){
   if(['published','closed'].includes(ctx.event!.body.status))fail('This event is locked for registration.',409);
   const collision=await env.DB.prepare(`SELECT 1 AS ok FROM aggregates WHERE generation=? AND collection='entries' AND deleted=0 AND event_id=? AND id<>? AND ((json_extract(body,'$.archerId')<>? AND json_extract(body,'$.archerNumber')=?) OR (json_extract(body,'$.archerId')=? AND (json_extract(body,'$.archerNumber')<>? OR json_extract(body,'$.bow')=?))) LIMIT 1`).bind(state.generation,definition.eventId,definition.entryId,definition.personId,definition.setup.archerNumber,definition.personId,definition.setup.archerNumber,definition.bow).first();
-  if(collision)fail('Use one event number for this person and a distinct number for another archer.',409);
-  if(entryBefore&&!accepted&&(['name','archerNumber','division','distance','unit','face','shootingOrder'] as const).some(field=>!same(entryBefore.body[field],definition.setup[field])))fail('The existing shooting entry must retain its original setup.',409);
-  if(accepted&&entryBefore?.body.status==='withdrawn'&&await env.DB.prepare(`SELECT 1 AS ok FROM aggregates WHERE generation=? AND deleted=0 AND event_id=? AND ((collection IN ('scores','laneVisits') AND entry_id=?) OR (collection='grants' AND EXISTS(SELECT 1 FROM json_each(body,'$.entryIds') WHERE value=?))) LIMIT 1`).bind(state.generation,definition.eventId,definition.entryId,definition.entryId).first())fail('A prepared or scored withdrawn entry needs an authorized review before returning.',409);
+  if(collision)fail('Each archer needs their own number, the same for all their entries.',409);
+  if(entryBefore&&!accepted&&(['name','archerNumber','division','distance','unit','face','shootingOrder'] as const).some(field=>!same(entryBefore.body[field],definition.setup[field])))fail('You can’t change the setup of an entry that already exists.',409);
+  if(accepted&&entryBefore?.body.status==='withdrawn'&&await env.DB.prepare(`SELECT 1 AS ok FROM aggregates WHERE generation=? AND deleted=0 AND event_id=? AND ((collection IN ('scores','laneVisits') AND entry_id=?) OR (collection='grants' AND EXISTS(SELECT 1 FROM json_each(body,'$.entryIds') WHERE value=?))) LIMIT 1`).bind(state.generation,definition.eventId,definition.entryId,definition.entryId).first())fail('This entry already has scoring set up. An organizer needs to review it before it returns.',409);
   const entry:Entry=entryBefore?{...entryBefore.body,status:entryBefore.body.status==='withdrawn'?'accepted':entryBefore.body.status}:{id:definition.entryId,eventId:definition.eventId,archerId:definition.personId,bow:definition.bow,...definition.setup,groupId:null,laneId:null,status:'accepted'};
   if(!entryBefore||!same(entryBefore.body,entry))changes.push({collection:'entries',id:entry.id,before:entryBefore,body:entry});
  }else if(accepted){if(!entryBefore)fail('The accepted shooting entry is unavailable.',409);if(!['accepted','withdrawn'].includes(entryBefore.body.status))fail('The existing operational result needs an authorized ruling before withdrawal.',409);if(definition.state==='withdrawn'&&entryBefore.body.status!=='withdrawn')changes.push({collection:'entries',id:entryBefore.id,before:entryBefore,body:{...entryBefore.body,status:'withdrawn'}});}
@@ -378,9 +378,9 @@ async function save(env:Env,user:User,kind:EventManagementKind,input:unknown):Pr
  if(before&&kind!=='configuration'){parse(schemaFor(kind),before.body);if((before.body as Head).eventId!==eventId)denied();}
  const prepared=kind==='configuration'?await configurationChanges(env,ctx,value as ConfigurationCommand,fingerprint):kind==='registration'?await registrationChanges(env,ctx,value as RegistrationCommand,fingerprint,before as Aggregate<EventRegistration>|null):await authorityChanges(env,ctx,value as AuthorityCommand,fingerprint,before as Aggregate<EventAuthority>|null);
  const recover=async()=>{const latest=await site(env.DB);if(latest.generation!==state.generation)conflict();const found=await get(env.DB,latest.generation,'events',eventId),fresh=await context(env.DB,latest,user,kind==='configuration'&&!found?undefined:eventId,true);return replay(env,fresh,kind,value,fingerprint);};
- let saved=false;try{saved=await commitEvent(env,ctx,kind,value,fingerprint,prepared.changes,'target'in prepared?prepared.target as {id:string;active:boolean}:undefined);}catch(error){if(error instanceof HTTPException)throw error;const raced=await recover();if(raced)return raced;fail('The event change could not be confirmed. Retry the same command.',503);}
+ let saved=false;try{saved=await commitEvent(env,ctx,kind,value,fingerprint,prepared.changes,'target'in prepared?prepared.target as {id:string;active:boolean}:undefined);}catch(error){if(error instanceof HTTPException)throw error;const raced=await recover();if(raced)return raced;fail('We couldn’t confirm this change was saved. Try again.',503);}
  if(!saved){const raced=await recover();if(raced)return raced;conflict();}
- const receipt=await replay(env,ctx,kind,value,fingerprint,false);if(!receipt)fail('The event change could not be confirmed. Retry the same command.',503);return receipt;
+ const receipt=await replay(env,ctx,kind,value,fingerprint,false);if(!receipt)fail('We couldn’t confirm this change was saved. Try again.',503);return receipt;
 }
 export const saveEventConfiguration=(env:Env,user:User,input:unknown)=>save(env,user,'configuration',input);
 export const saveEventRegistration=(env:Env,user:User,input:unknown)=>save(env,user,'registration',input);

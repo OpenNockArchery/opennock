@@ -65,8 +65,8 @@ test('an archer sees a coach’s note only while it’s shared',async({page,brow
   await reopen(archer,'Progress');
   const theirs=notesOn(archer).locator('article').filter({hasText:text}).first();
   await expect(theirs.getByText('Shared with archer',{exact:true})).toBeVisible();
-  await press(theirs.getByText('Note revision history',{exact:true}));
-  await expect(theirs.getByText(/^Revision /)).toHaveText(['Revision 2 · observation']);
+  await press(theirs.getByText('Note history',{exact:true}));
+  await expect(theirs.getByText(/^Version /)).toHaveText(['Version 2 · observation']);
   await notesOn(archer).screenshot({path:info.outputPath('shared-note.png'),animations:'disabled',scale:'css'});
 
   // This device has the shared note open with an edit when another device unshares it.

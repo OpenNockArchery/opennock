@@ -44,7 +44,7 @@ async function flush(){
   // can belong to the previous person on this device.
   const response=await fetch('/api/logout',{method:'POST',credentials:'same-origin',cache:'no-store',
    redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json',...(bound?{[signOutHeader]:id}:{})},body:'{}'});
-  if(!response.ok||bound&&response.headers.get(signOutHeader)!==id)throw Error('Sign-out is still pending.');
+  if(!response.ok||bound&&response.headers.get(signOutHeader)!==id)throw Error('Still signing out. Check your connection and try again.');
   if(markerCookie()===id)writeMarker('');
   try{if(localStorage.getItem(storageKey)===id)localStorage.removeItem(storageKey);}catch{/* In-memory lock only. */}
   if(fallback===id)fallback=undefined;
@@ -59,5 +59,5 @@ export async function finishSignOut(){
   attempt=(navigator.locks?navigator.locks.request(storageKey,flush):flush()).finally(()=>{attempt=undefined;});
  }
  await attempt;
- if(pending())throw Error('Finish signing out before signing in again.');
+ if(pending())throw Error('Still signing out. Check your connection and try again.');
 }

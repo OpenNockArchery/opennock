@@ -80,10 +80,10 @@ test('shared arrival, separate bows, reviewed equipment changes and guarded star
   await page.getByRole('button',{name:'Close assignments',exact:true}).click();
   const grouped=await client.post('/api/starting-lane',{headers:{Origin:origin},data:{entryId:second.id,expectedVersion:second._version,laneId:laneA.id,reason:'Synthetic grouped assignment attempt'}});
   expect(grouped.status()).toBe(409);
-  expect((await grouped.json()).error).toContain('inherits its starting lane');
+  expect((await grouped.json()).error).toContain('lane comes from their group');
   await recurve.getByLabel('Individual starting lane').selectOption(laneA.id);
   await recurve.getByRole('button',{name:'Save starting lane',exact:true}).click();
-  await expect(recurve.getByText('Starting lane received.',{exact:true})).toBeVisible();
+  await expect(recurve.getByText('Starting lane saved.',{exact:true})).toBeVisible();
   let state=await snapshot();
   expect(findEntry(state,first.id).laneId).toBe(laneA.id);
   expect(findEntry(state,second.id).laneId).toBeNull();
@@ -113,7 +113,7 @@ test('shared arrival, separate bows, reviewed equipment changes and guarded star
   await recurve.getByLabel('Equipment ready',{exact:true}).check();
   await recurve.getByRole('textbox',{name:'Equipment notes',exact:true}).fill('Recurve equipment checked separately');
   await recurve.getByRole('button',{name:'Save equipment check',exact:true}).click();
-  await expect(recurve.getByText('Entry equipment check received.',{exact:true})).toBeVisible();
+  await expect(recurve.getByText('Equipment check saved.',{exact:true})).toBeVisible();
   await expect(recurve.getByRole('status').filter({hasText:/^Equipment ready$/})).toBeVisible();
   await expect(compound.getByRole('status').filter({hasText:/^Equipment needs attention$/})).toBeVisible();
   state=await snapshot();
@@ -125,7 +125,7 @@ test('shared arrival, separate bows, reviewed equipment changes and guarded star
   await compound.getByLabel('Equipment ready',{exact:true}).check();
   await compound.getByRole('textbox',{name:'Equipment notes',exact:true}).fill('Compound equipment checked separately');
   await compound.getByRole('button',{name:'Save equipment check',exact:true}).click();
-  await expect(compound.getByText('Entry equipment check received.',{exact:true})).toBeVisible();
+  await expect(compound.getByText('Equipment check saved.',{exact:true})).toBeVisible();
   await expect(compound.getByRole('status').filter({hasText:/^Equipment ready$/})).toBeVisible();
   state=await snapshot();
   const beforeReview=findEntry(state,first.id),siblingBeforeReview=findEntry(state,second.id);

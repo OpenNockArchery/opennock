@@ -58,7 +58,7 @@ function sharedDevice(page:Page,hasTouch:boolean){
  }
  async function deviceStatus(pending:number){
   await press(page.locator('.connection'));
-  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
   await expect(page.getByRole('status',{name:'Delivery status'})).toContainText(pending?pending+(pending===1?' unsynced change':' unsynced changes'):'All changes synced');
   await press(button('Close device status'));
  }
@@ -70,7 +70,7 @@ function sharedDevice(page:Page,hasTouch:boolean){
  async function signOut(pending=false){
   await press(button('Lock and sign out'));
   await locked();
-  if(pending)await expect(page.getByText('Some scores are saved on this device. Sign back in to sync them.',{exact:true})).toBeVisible();
+  if(pending)await expect(page.getByText('Some scores are saved on this device. Sign back in to send them.',{exact:true})).toBeVisible();
  }
  return {login,locked,signOut,deviceStatus,awaiting,marks,status,comparison,arrow};
 }

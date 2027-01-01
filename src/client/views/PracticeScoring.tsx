@@ -96,7 +96,7 @@ export function PracticeScoring({vault,draft,sync,home,onUnsavedChange}:Props){
    <div className="quick-status" role="status" aria-label="Current end save status">
     {values.length} of {p.perEnd} arrows{failed?' · Save failed':saving?' · Saving…':dirty?' · Saved on this device':p.changes.length?' · Received by server':''}
    </div>
-   {failed&&<div role="alert" className="notice error"><p>{queue.current.length} change(s) not saved for {card.guest.name} · {code}, end {end}. Check device storage and available space.</p>
+   {failed&&<div role="alert" className="notice error"><p>{queue.current.length} {queue.current.length===1?'change':'changes'} not saved for {card.guest.name} · {code}, end {end}. Check this device has free space.</p>
     <div className="row"><button onClick={()=>void drain()}>Retry save</button>
      <button onClick={()=>{if(window.confirm('Discard only the unsaved changes for this end?')){queue.current=[];onUnsavedChange(false);setFailed(false);}}}>Discard unsaved changes</button></div>
    </div>}
@@ -117,7 +117,7 @@ export function PracticeScoring({vault,draft,sync,home,onUnsavedChange}:Props){
   {review==='card'&&<ScoringSheet title="Scorecard" context="Choose an end to review or edit." onClose={()=>setReview(undefined)}>
    <PracticeCard card={card} select={n=>void update(code,n)}/>
   </ScoringSheet>}
-  {review==='finish'&&<ScoringSheet title="Finish practice?" context={p.guests.some(g=>g.self)?'Check the scores before locking them. Your own card will go to My shooting.':'Check the scores before locking these private cards. You can share each card separately.'} onClose={()=>setReview(undefined)}>
+  {review==='finish'&&<ScoringSheet title="Finish practice?" context={p.guests.some(g=>g.self)?'Check the scores before locking them. Your own card will go to My shooting.':'Check the scores before locking them. You can share each card separately.'} onClose={()=>setReview(undefined)}>
    <div className="stack">
     {totals.map(c=><div className="quick-row" key={c.guest.code}><span><strong>{c.guest.name}{p.guests.find(g=>g.code===c.guest.code)?.personId?' · Roster':''} · {c.guest.code}</strong><small>{c.round.flat().length} of {c.ends*c.perEnd} arrows</small></span><strong>{c.round.flat().length?sumArrows(c.round.flat())+' pts':'—'}</strong></div>)}
     {!!missing&&<p className="notice">{missing} unrecorded {missing===1?'arrow stays':'arrows stay'} blank. Only entered arrows count.</p>}

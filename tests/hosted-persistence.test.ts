@@ -19,10 +19,10 @@ describe('explicit hosted browser enrollment and unlock',()=>{
  it('distinguishes a missing prepared vault from explicit enrollment without silently creating one',async()=>{
   const f=fixture();
   expect(await Vault.prepared(f.loginIdentifier,f.data.user.id)).toEqual({status:'missing'});
-  await expect(Vault.unlock(f.loginIdentifier,f.devicePassword,f.data,{mode:'existing'})).rejects.toThrow(/No prepared device vault/);
+  await expect(Vault.unlock(f.loginIdentifier,f.devicePassword,f.data,{mode:'existing'})).rejects.toThrow(/no saved work for this account/);
   expect(await Vault.prepared(f.loginIdentifier,f.data.user.id)).toEqual({status:'missing'});
   const vault=await Vault.unlock(f.loginIdentifier,f.devicePassword,f.data,{mode:'enroll'});expect(await Vault.prepared(f.loginIdentifier,f.data.user.id)).toEqual({status:'ready'});await vault.lock();
-  await expect(Vault.unlock(f.loginIdentifier,'new-secret',f.data,{mode:'enroll'})).rejects.toThrow(/already has a prepared/);
+  await expect(Vault.unlock(f.loginIdentifier,'new-secret',f.data,{mode:'enroll'})).rejects.toThrow(/already has work saved/);
  });
  it('retains hosted identity, exact queued commands, selections and drafts through a browser restart',async()=>{
   const f=fixture(),vault=await Vault.unlock(f.loginIdentifier,f.devicePassword,f.data,{mode:'enroll'});
@@ -34,16 +34,16 @@ describe('explicit hosted browser enrollment and unlock',()=>{
  it('does not change stored ciphertext after a wrong device password or an enrollment retry',async()=>{
   const f=fixture(),vault=await Vault.unlock(f.loginIdentifier,f.devicePassword,f.data,{mode:'enroll'});await vault.saveDraft('retained',{text:'Keep me'});await vault.lock();
   const db=await openDB('opennock-private-v1'),before=await db.get('vaults',f.data.user.id),fragments=await db.getAll('drafts');
-  await expect(Vault.unlock(f.loginIdentifier,'wrong-device-password',f.data,{mode:'existing'})).rejects.toThrow(/could not be unlocked/);
-  await expect(Vault.unlock(f.loginIdentifier,'replacement-password',f.data,{mode:'enroll'})).rejects.toThrow(/already has a prepared/);
+  await expect(Vault.unlock(f.loginIdentifier,'wrong-device-password',f.data,{mode:'existing'})).rejects.toThrow(/doesn’t open the work saved/);
+  await expect(Vault.unlock(f.loginIdentifier,'replacement-password',f.data,{mode:'enroll'})).rejects.toThrow(/already has work saved/);
   expect(await db.get('vaults',f.data.user.id)).toEqual(before);expect(await db.getAll('drafts')).toEqual(fragments);db.close();
   const recovered=await Vault.unlock(f.loginIdentifier,f.devicePassword,undefined,{mode:'existing'});expect(recovered.readDraft('retained')).toEqual({text:'Keep me'});await recovered.lock();
  });
  it('detects identifier and account collisions without replacing the saved identity',async()=>{
   const f=fixture(),vault=await Vault.unlock(f.loginIdentifier,f.devicePassword,f.data,{mode:'enroll'});await vault.lock();
   expect(await Vault.prepared(f.loginIdentifier,'another-user')).toEqual({status:'identity-mismatch'});expect(await Vault.prepared(f.data.user.email,f.data.user.id)).toEqual({status:'identity-mismatch'});
-  await expect(Vault.unlock(f.data.user.email,f.devicePassword,{...f.data,auth:undefined},{mode:'enroll'})).rejects.toThrow(/original device sign-in identifier/);
-  await expect(Vault.unlock(f.loginIdentifier,f.devicePassword,{...f.data,user:{...f.data.user,id:'another-user'}},{mode:'existing'})).rejects.toThrow(/identity/);
+  await expect(Vault.unlock(f.data.user.email,f.devicePassword,{...f.data,auth:undefined},{mode:'enroll'})).rejects.toThrow(/saved under a different email/);
+  await expect(Vault.unlock(f.loginIdentifier,f.devicePassword,{...f.data,user:{...f.data.user,id:'another-user'}},{mode:'existing'})).rejects.toThrow(/doesn’t match this device/);
   expect(await Vault.prepared(f.loginIdentifier,f.data.user.id)).toEqual({status:'ready'});
  });
  it('keeps the original local vault when the same adult links to hosted identity',async()=>{
@@ -54,7 +54,7 @@ describe('explicit hosted browser enrollment and unlock',()=>{
  it('rejects hosted descriptor changes and missing context without altering the current snapshot',async()=>{
   const f=fixture(),vault=await Vault.unlock(f.loginIdentifier,f.devicePassword,f.data,{mode:'enroll'}),before=vault.state;
   for(const changed of [{...f.data,auth:undefined},{...f.data,auth:{version:1,mode:'local'}},{...f.data,auth:{...f.auth,workspace:{...f.auth.workspace,id:'another-workspace'}}},{...f.data,auth:{...f.auth,deviceIdentity:{...f.auth.deviceIdentity!,loginIdentifier:'other@example.test'}}},{...f.data,auth:{...f.auth,deviceIdentity:{...f.auth.deviceIdentity!,userId:'another-user'}}}]){
-   await expect(vault.refresh(changed as Bootstrap)).rejects.toThrow(/device identity/);expect(vault.state).toBe(before);
+   await expect(vault.refresh(changed as Bootstrap)).rejects.toThrow(/sign-in for this club changed/);expect(vault.state).toBe(before);
   }
   await vault.lock();
  });

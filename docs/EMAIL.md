@@ -1,6 +1,6 @@
 # Account email
 
-The app sends two emails: a password code, and a link that confirms the address on a new hosted account. A separate Worker in `mailer/` sends both through Cloudflare Email Sending. It is built and tested locally with simulated email. It has not been verified with real email.
+The app sends two emails: a password code, and a link that confirms the address on a new hosted account. A separate Worker in `mailer/` sends both through Cloudflare Email Sending. A real password code has arrived from the live app. The confirmation link has only been tested with simulated email.
 
 ## What the mailer does
 

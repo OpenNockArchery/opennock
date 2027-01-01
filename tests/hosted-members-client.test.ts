@@ -17,7 +17,7 @@ describe('member lists and reviews',()=>{
   expect(checkedHostedMemberList({...scope,revision:40,members:[member,owner],nextCursor:'owner',extra:'not returned'},scope)).toEqual({...scope,revision:40,members:[member,owner],nextCursor:'owner'});
   expect(checkedHostedMemberReview({...review,unrelatedPeople:['not returned']},scope,'member')).toEqual(review);
  });
- it.each([{userId:''},{name:''},{email:'invalid'},{active:1},{owner:'yes'},{epoch:-1},{epoch:1.5},{roles:[]},{roles:['owner']},{roles:['coach','coach']}])('rejects an invalid member head %j',change=>{expect(()=>checkedHostedMember({...member,...change})).toThrow(/could not be verified/);});
+ it.each([{userId:''},{name:''},{email:'invalid'},{active:1},{owner:'yes'},{epoch:-1},{epoch:1.5},{roles:[]},{roles:['owner']},{roles:['coach','coach']}])('rejects an invalid member head %j',change=>{expect(()=>checkedHostedMember({...member,...change})).toThrow(/didn’t make sense/);});
  it('requires the owner marker to agree with current owner identity and active admin status',()=>{
   for(const value of [{...member,owner:true},{...owner,active:false},{...owner,roles:['coach']},{...owner,owner:false}])expect(()=>checkedHostedMemberList({...scope,revision:40,members:[value]},scope)).toThrow();
  });
@@ -111,7 +111,7 @@ describe('ownership review and immutable request',()=>{
 
 describe('ownership account recovery',()=>{
  it('accepts only one bounded command reference in the fragment',()=>{expect(readOwnershipFragment('')).toBeNull();expect(readOwnershipFragment('#ownership='+commandId)).toBe(commandId);});
- it.each(['#ownership=bad','?ownership='+commandId,'#ownership='+commandId+'&ownership='+commandId,'#ownership='+commandId+'&origin=https://elsewhere.test','#token='+commandId])('rejects malformed or redirected recovery input %s',fragment=>{expect(()=>readOwnershipFragment(fragment)).toThrow(/reference is invalid/);});
+ it.each(['#ownership=bad','?ownership='+commandId,'#ownership='+commandId+'&ownership='+commandId,'#ownership='+commandId+'&origin=https://elsewhere.test','#token='+commandId])('rejects malformed or redirected recovery input %s',fragment=>{expect(()=>readOwnershipFragment(fragment)).toThrow(/link isn’t working/);});
  it('validates the bounded pending list and excludes private reservation content',()=>{
   expect(checkedPendingOwnership({transfers:[{...pendingTransfer,reservation:{secret:'not returned'}}]})).toEqual([pendingTransfer]);
   for(const transfers of [[pendingTransfer,pendingTransfer],[{...pendingTransfer,createdAt:'invalid'}],[{...pendingTransfer,workspaceName:''}],[{...pendingTransfer,fromUserId:'member'}],Array.from({length:1001},()=>pendingTransfer)])expect(()=>checkedPendingOwnership({transfers})).toThrow();
@@ -145,7 +145,7 @@ describe('recent terminal ownership recovery after reload',()=>{
   expect(checkedOwnershipHistory({transfers:[],recent:[]})).toEqual({transfers:[],recent:[]});
  });
  it('requires the complete new history response and rejects truncation beyond fifty records',()=>{
-  for(const value of [{transfers:[]},{transfers:[],recent:null},{transfers:[],recent:Array.from({length:51},()=>recent)}])expect(()=>checkedOwnershipHistory(value)).toThrow(/could not be verified/);
+  for(const value of [{transfers:[]},{transfers:[],recent:null},{transfers:[],recent:Array.from({length:51},()=>recent)}])expect(()=>checkedOwnershipHistory(value)).toThrow(/didn’t make sense/);
   const rows=Array.from({length:50},(_,index)=>({...recent,commandId:`${index.toString(16).padStart(8,'0')}-a1e3-4c41-b2cd-b627493a4c21`}));
   expect(checkedOwnershipHistory({transfers:[],recent:rows}).recent).toHaveLength(50);
  });

@@ -47,7 +47,7 @@ export function pendingOrderSettings(state:LocalState):OrderSettingItem[]{
 const draftKey=(id:string)=>orderSettingsDraftPrefix+id;
 function findGrant(state:LocalState,grantId:string,entryId:string):{grant:Grant;scope:OrderScope;archerId:string}{
   const grant=state.bootstrap.grants.find(item=>item.id===grantId),entry=state.bootstrap.entries.find(item=>item.id===entryId);
-  if(!grant||!assignmentActive(grant)||grant.userId!==state.bootstrap.user.id||!grantAllows(grant,'score')||grant.mode==='paper'||!grant.entryIds.includes(entryId)||!entry||entry.eventId!==grant.eventId||entry.status!=='accepted')throw new Error('An active digital scoring assignment for this archer is required.');
+  if(!grant||!assignmentActive(grant)||grant.userId!==state.bootstrap.user.id||!grantAllows(grant,'score')||grant.mode==='paper'||!grant.entryIds.includes(entryId)||!entry||entry.eventId!==grant.eventId||entry.status!=='accepted')throw new Error('You need a current scoring assignment for this archer. Ask the organizer.');
   const scope:OrderScope={eventId:grant.eventId,roundId:roundIdOf(grant),entryId,keeperId:grant.keeperId,slot:grant.slot,source:'digital'};
   return {grant,scope,archerId:entry.archerId};
 }
@@ -96,7 +96,7 @@ function highestMarkedEnd(state:LocalState,scope:OrderScope){
 }
 function roundAndPreset(state:LocalState,scope:OrderScope){
   const event=state.bootstrap.events.find(item=>item.id===scope.eventId),round=state.bootstrap.rounds?.find(item=>item.id===scope.roundId&&item.eventId===scope.eventId);
-  if(!event||!round||round.status==='closed')throw new Error('An open scoring round is required to change its shooting-order setting.');
+  if(!event||!round||round.status==='closed')throw new Error('You can only change shooting order while the round is open.');
   const preset=state.bootstrap.presets.find(item=>item.id===round.presetId&&item.version===round.presetVersion);
   if(!preset)throw new Error('The pinned round rules are unavailable.');
   return {round,preset};

@@ -39,11 +39,11 @@ export async function loadAudience<T extends AudienceWatermark>(path:string,sign
     return error;
   };
   if(response.redirected||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type')??'')){
-    throw failure('The server did not return an application response. Sign in again when online; pending device work is retained.',response.status||502);
+    throw failure('Couldn’t reach Open Nock. Check your connection, then sign in again.',response.status||502);
   }
   let payload:{error?:string;requestId?:string};
   try{payload=await response.json();}catch{
-    throw failure('The server response was incomplete. Pending device work is retained for retry.',502,response.headers.get('X-Request-ID')??undefined);
+    throw failure('The server’s reply was incomplete. Check if it worked before you try again.',502,response.headers.get('X-Request-ID')??undefined);
   }
   if(!response.ok)throw failure(payload?.error||`Request failed (${response.status}).`,response.status,payload?.requestId);
   return {status:200,value:payload as T,etag:response.headers.get('ETag'),accessTag:responseTag};
@@ -74,7 +74,7 @@ export class AudienceRefresh<T extends AudienceWatermark> {
       if(response.status===304){
         if(!this.current||!validator||this.etag!==validator||response.etag!==validator){
           this.etag=null;
-          throw new ApiFailure('The results response did not match the retained results. Retrying a full refresh.',502);
+          throw new ApiFailure('Results didn’t update correctly. Reloading them.',502);
         }
         this.accessTag=response.accessTag??null;
         this.options.checked?.();

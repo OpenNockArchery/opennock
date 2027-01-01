@@ -37,7 +37,7 @@ test('D1 receipts are idempotent, independent keepers remain blind, and concurre
     // Even an administrator must not export another independent keeper's records.
     const blocked=await owner.get('/api/export');
     expect(blocked.status()).toBe(403);
-    expect((await blocked.json()).error).toContain('Active double-entry keepers');
+    expect((await blocked.json()).error).toContain('You’re scoring in a round with two records');
     const limited=await json(owner,'/health');
     expect(limited).toEqual({status:'limited',database:'ok',build:expect.any(String)});
     const reviewEmail=`reviewer-${uid}@local-club.test`;

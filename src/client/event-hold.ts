@@ -44,7 +44,7 @@ export function checkedHoldAccess(value:unknown,scope:EventScope,eventId:string,
  if(!parsed.success||parsed.data.siteId!==scope.siteId||parsed.data.generation!==scope.generation||parsed.data.eventId!==eventId||parsed.data.date!==date||(parsed.data.canExtend?parsed.data.assignments.length!==parsed.data.ending:parsed.data.assignments.length))throw new Error('Couldn’t check scoring access.');
  return parsed.data;
 }
-function fail():never{throw new Error('The event response could not be verified. Your draft is kept.');}
+function fail():never{throw new Error('Couldn’t confirm this. Your changes are kept on this device. Try again.');}
 export function checkedHoldReceipt(value:unknown,scope:EventScope,command:EventCommand<HoldInput>):HoldReceipt{
  const key=z.string().refine(isClubKey),integer=z.number().int().positive().safe(),{input}=command;
  const parsed=z.object({siteId:key,generation:integer,revision:integer,eventId:key,commandId:z.uuid(),kind:z.literal('event-hold'),submitted:z.unknown(),result:holdResultSchema}).strict().safeParse(value);

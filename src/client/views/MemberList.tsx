@@ -114,7 +114,6 @@ export function MemberList({refresh,onCancelled}:{refresh:()=>Promise<void>;onCa
  }
  const removed=list?.members.filter(member=>!member.active)??[];
  return <section ref={section} className="panel stack" aria-labelledby="club-members"><h2 id="club-members">Members</h2>
-  <p className="muted">Change what someone can do, or remove them. Their past scores always stay.</p>
   {list&&<p className="muted">{list.owner?'If someone forgets their password, make a reset link. Check who you’re giving it to: anyone with the link can use it.':'Only the club owner can change club admins or reset a member’s password.'}</p>}
   {result&&!made&&<p ref={outcome} tabIndex={-1} role={result.failed?'alert':'status'} className={'member-result notice'+(result.failed?' error':'')}>{result.text}</p>}
   {!list?!result&&<p className="muted">Loading members…</p>:<>

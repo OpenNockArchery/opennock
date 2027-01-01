@@ -73,7 +73,7 @@ describe('encrypted attachment drafts',()=>{
   const afterFailedDelete=await persisted();expect(snapshot([...afterFailedDelete.drafts,...afterFailedDelete.attachments])).toBe(before);
 
   const attachment=afterFailedDelete.attachments[0];await db.delete('attachments',attachment.id);
-  await expect(vault.readDraftAttachment(key)).rejects.toThrow('unavailable');
+  await expect(vault.readDraftAttachment(key)).rejects.toThrow('couldn’t be opened');
   await db.put('attachments',attachment);
 
   await vault.deleteAttachmentDraft(key);
@@ -111,7 +111,7 @@ describe('encrypted attachment drafts',()=>{
   const db=await openDB(dbName),fromA=(await db.getAllFromIndex('attachments','vault',a.data.user.id))[0],forB=(await db.getAllFromIndex('attachments','vault',b.data.user.id))[0];
   expect(fromA.id).not.toBe(forB.id);
   await db.put('attachments',{...forB,cipher:fromA.cipher});
-  await expect(vaultB.readDraftAttachment(key)).rejects.toThrow('could not be unlocked');
+  await expect(vaultB.readDraftAttachment(key)).rejects.toThrow('couldn’t be opened');
   expect([...(await vaultA.readDraftAttachment(key))!]).toEqual([...nextBytes]);
   await vaultA.lock();await stale.lock();await vaultB.lock();db.close();
  });

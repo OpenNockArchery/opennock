@@ -87,7 +87,7 @@ describe('atomic effective-end movement',()=>{
     const f=await fixture(),input=await f.input({firstEnd:1}),refused={status:403,message:'You need permission to change these assignments.'};
     await expect(saveMovement(f.env,f.mover,input)).rejects.toMatchObject(refused);
     expect(await receive(f.env,f.keeper,f.command({laneVisitId:f.initial.find(visit=>visit.entryId===f.members[0].id)!.id}))).toMatchObject({status:'received'});
-    await expect(saveMovement(f.env,f.owner,input)).rejects.toMatchObject({status:409,message:expect.stringContaining('Received scores')});
+    await expect(saveMovement(f.env,f.owner,input)).rejects.toMatchObject({status:409,message:expect.stringContaining('already has scores')});
     await expect(saveMovement(f.env,f.mover,input)).rejects.toMatchObject(refused);
   });
   it('lets a mover change where archers shoot, but not their bow, division, distance or target face',async()=>{
@@ -131,7 +131,7 @@ describe('atomic effective-end movement',()=>{
     const f=await fixture(),input=await f.input({kind:'entry-setup',entryId:f.members[0].id,laneId:'lane-1',affected:[f.members[0]]}),changed={...input,entries:input.entries.map(entry=>({...entry,bow:'Compound',division:'Open',distance:30,unit:'yd' as const,face:'80 cm'}))};
     await expect(saveMovement(f.env,f.owner,{...changed,laneId:'lane-2'})).rejects.toMatchObject({status:400});
     const result=await saveMovement(f.env,f.owner,changed);expect(result.visits[0]).toMatchObject({groupId:f.group.id,laneId:'lane-1',distance:30,unit:'yd',face:'80 cm',setup:{bow:'Compound',division:'Open'}});
-    expect(result.warnings.join(' ')).toMatch(/Equipment readiness needs review/);expect((await get<Movement>(f.db,1,'movements',result.movement.id))!.body.warnings).toEqual(result.warnings);
+    expect(result.warnings.join(' ')).toMatch(/Check their equipment again/);expect((await get<Movement>(f.db,1,'movements',result.movement.id))!.body.warnings).toEqual(result.warnings);
     expect((await get<Entry>(f.db,1,'entries',f.members[0].id))!.body).toEqual(f.members[0]);expect((await get<LaneVisit>(f.db,1,'laneVisits',input.entries[0].expectedVisitId!))!.body).toEqual(f.initial.find(visit=>visit.id===input.entries[0].expectedVisitId));
   });
   it('blocks damaged history for a possible member while allowing an unrelated group to move',async()=>{

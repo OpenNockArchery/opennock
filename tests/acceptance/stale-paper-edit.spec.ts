@@ -53,7 +53,7 @@ test('recover one offline paper edit after the organizer replaces its scan',asyn
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   const box=(name:string)=>page.getByRole('combobox',{name,exact:true});
   const arrow=(n:number)=>box('Value for paper arrow entered position '+n);
-  const scan=box('Original paper evidence');
+  const scan=box('Original scorecard');
   const preview=page.locator('.paper-transcribe').getByRole('region',{name:'Original scorecard',exact:true});
   const image=(n:number)=>preview.getByRole('img',{name:'Original scorecard, page '+n,exact:true});
   const saved=page.getByRole('region',{name:'Saved work review'});

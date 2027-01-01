@@ -39,7 +39,7 @@ export async function submitOnlineAuthentication(page:Page,buttonName='Sign in',
     // The application adds bounded jitter to the server deadline. A normal
     // Sign in button remains enabled for offline unlock during that interval,
     // so button enabled alone does not mean another online attempt is due.
-    await expect(page.getByText(/^Online sign-in can be retried in \d+ seconds\.$/)).toHaveCount(0,{timeout:15_000});
+    await expect(page.getByText(/^Try again in \d+ seconds\.$/)).toHaveCount(0,{timeout:15_000});
     await expect(button).toBeEnabled({timeout:15_000});
   }
   throw Error('Authentication remained throttled after the confirmed server cooldown.');

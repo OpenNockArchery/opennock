@@ -37,7 +37,7 @@ function device(page:Page,origin:string,info:TestInfo){
   },
   prepared:async()=>{
    const connection=page.locator('.connection');await (touch?connection.tap():connection.click());
-   await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+   await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
    await press('Close device status');
   },
   capture:async(name:string)=>{
@@ -145,7 +145,7 @@ async({page,context,browser,emptyOrigin:origin,viewport,hasTouch,isMobile,userAg
    await field.capture('05-continue-without');
    await field.press('Continue without it');await expect(field.shell).toBeVisible();
    const notice=page.getByRole('region',{name:'Earlier saved work'});
-   await field.nav('Home');await expect(notice).toContainText('still locked on this device');await field.capture('06-home');
+   await field.nav('Home');await expect(notice).toContainText('is still locked');await field.capture('06-home');
    // Later work is separate, survives a reload and reaches the server.
    await field.openScoring();await expect(field.marks).toHaveCount(0);
    await field.press('Next end');await field.press('Continue to end 2');await field.score('7','7','7');await expect(field.status).toContainText('Received by server');

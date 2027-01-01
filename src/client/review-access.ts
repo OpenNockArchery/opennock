@@ -34,7 +34,7 @@ export function reviewAccess({bootstrap:data,records,outbox}:Pick<LocalState,'bo
   affectedEntries.add(JSON.stringify([s.eventId,s.entryId]));
   const ends=held.get(key)??new Set<number>();
   ends.add(s.end);held.set(key,ends);
-  restrictions.set(key,{...scope,entryId:s.entryId,reason:'Sync your changes to compare both scores.'});
+  restrictions.set(key,{...scope,entryId:s.entryId,reason:'Send your changes to compare both scores.'});
  }
  for(const {operation} of outbox)hold(operation);
  for(const {score,status} of local){

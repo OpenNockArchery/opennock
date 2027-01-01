@@ -3,10 +3,10 @@ import {DeviceStorageHealth,type StorageProtection} from './storage-health';
 
 const messages:Record<StorageProtection,string>={
   checking:'Checking browser storage protection…',
-  persistent:'Browser storage protection is on. Clearing site data still removes records saved only on this device.',
-  'best-effort':'Browser storage protection is off. This browser may remove device-only work under storage pressure. Sync when a connection is available.',
-  unavailable:'This browser cannot report storage protection. Saved scores remain in its local database; sync when a connection is available.',
-  unknown:'Storage protection could not be checked. This does not change saved scores or confirm their delivery. Try checking again.',
+  persistent:'This browser won’t delete saved work on its own. Clearing its data deletes anything not sent yet.',
+  'best-effort':'If this device runs low on space, the browser may delete work you haven’t sent. Go online to send it.',
+  unavailable:'We can’t tell if this browser protects saved work. Go online to send it.',
+  unknown:'Couldn’t check this browser’s storage. Try again.',
 };
 const size=(bytes:number)=>bytes<1024*1024?`${Math.ceil(bytes/1024)} KB`:`${(bytes/(1024*1024)).toFixed(1)} MB`;
 
@@ -20,8 +20,8 @@ export function StorageHealth(){
   },[health]);
   return <div className="stack">
     <p role="status" aria-label="Device storage protection">{state.requesting?'Requesting browser storage protection…':messages[state.protection]}</p>
-    <p className="hint">Use a normal browser window for offline scoring. Private browsing can discard device-only work when the private session ends.</p>
-    {state.usage!==undefined&&state.quota!==undefined&&<p className="hint">Approximate site usage: {size(state.usage)} of {size(state.quota)} quota, including encrypted records and cached app assets. Quota is not reserved space.</p>}
+    <p className="hint">Don’t score in a private window. Closing it can delete scores you haven’t sent.</p>
+    {state.usage!==undefined&&state.quota!==undefined&&<p className="hint">Storage used: about {size(state.usage)} of {size(state.quota)}.</p>}
     <div className="row">
       {state.canRequest&&state.protection!=='persistent'&&<button className="btn" disabled={state.requesting} onClick={()=>void health.request()}>Protect device storage</button>}
       <button className="btn" disabled={state.requesting} onClick={()=>void health.refresh()}>Check device storage</button>

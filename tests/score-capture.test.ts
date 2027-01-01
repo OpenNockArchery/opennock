@@ -130,7 +130,7 @@ describe('open-page score save recovery',()=>{
     try{
       f.queue.enqueue(f.intent('9'));await vi.waitFor(()=>expect(f.queue.snapshot().error).toBeTruthy());failure.mockRestore();
       await f.vault.refresh({...f.data,generation:2,revision:1});await f.queue.retry();
-      expect(f.queue.snapshot().error).toContain('restored site changed');expect(f.vault.state.outbox).toEqual([]);
+      expect(f.queue.snapshot().error).toContain('account or site changed');expect(f.vault.state.outbox).toEqual([]);
       expect(f.queue.snapshot().items[0]).toMatchObject({description:'Add 9',scope:'Original archer · End 1 · Record A'});
       expect(f.queue.discard()).toBe(true);
       f.queue.enqueue({...f.intent('8'),validate:()=>{throw new Error('Original assignment removed');}});
@@ -157,7 +157,7 @@ describe('open-page score save recovery',()=>{
       const context={...f.context,entryId:'other-entry',end:2},key=scoreRecordKey(context);
       f.queue.enqueue({...f.intent('8'),context,initial:{...f.initial,id:key,entryId:'other-entry',end:2},scope:'Other archer · End 2 · Record A'});
       await vi.waitFor(()=>expect(f.queue.snapshot().saving).toBe(false));
-      expect(f.queue.snapshot().error).toContain('displayed scoring record changed');
+      expect(f.queue.snapshot().error).toContain('archer or end changed while saving');
       expect(f.vault.state.records[f.key].score.marks.map(mark=>mark.symbol)).toEqual(['9']);
       expect(f.vault.state.records[key]).toBeUndefined();
       expect(f.queue.snapshot().items).toMatchObject([{description:'Add 8',scope:'Other archer · End 2 · Record A'}]);
@@ -218,11 +218,11 @@ describe('same-document failed-intent recovery after locking',()=>{
     try{
       queue.enqueue(f.intent('9'));queue.enqueue(f.intent('8'));await vi.waitFor(()=>expect(queue.snapshot().error).toBeTruthy());
       const otherSite={state:{...f.vault.state,bootstrap:{...f.data,siteId:'another-workspace'}},capture:f.vault.capture.bind(f.vault)};
-      expect(registry.acquire(otherSite).snapshot().items).toEqual([]);expect(()=>queue.attach(otherSite)).toThrow('another device account');await registry.release(otherSite);
+      expect(registry.acquire(otherSite).snapshot().items).toEqual([]);expect(()=>queue.attach(otherSite)).toThrow('another account or club');await registry.release(otherSite);
       f.vault.suspend();await registry.release(f.vault);await f.vault.lock();
       expect(f.vault.state).toBeNull();expect((f.vault as unknown as {key:unknown}).key).toBeNull();expect(saved).not.toHaveBeenCalled();
       expect(()=>queue.enqueue(f.intent('10'))).toThrow('Unlock');await queue.retry();expect(queue.snapshot().items).toHaveLength(2);
-      const other=await fixture();try{const isolated=registry.acquire(other.vault);expect(isolated.snapshot().items).toEqual([]);expect(()=>queue.attach(other.vault)).toThrow('another device account');}finally{await registry.release(other.vault);await other.vault.lock();}
+      const other=await fixture();try{const isolated=registry.acquire(other.vault);expect(isolated.snapshot().items).toEqual([]);expect(()=>queue.attach(other.vault)).toThrow('another account or club');}finally{await registry.release(other.vault);await other.vault.lock();}
       failure.mockRestore();await expect(Vault.unlock(f.data.user.email,'incorrect-password')).rejects.toThrow();
       const reopened=await Vault.unlock(f.data.user.email,'test-only-long-password');try{
         const retained=registry.acquire(reopened);expect(retained).toBe(queue);expect(retained.snapshot()).toMatchObject({outstanding:true,saving:false,recovered:true});expect(reopened.state.outbox).toEqual([]);
@@ -251,7 +251,7 @@ describe('same-document failed-intent recovery after locking',()=>{
     const received={...f.initial,revision:1,lastOperationId:'different-device-operation',marks:[{id:'other-arrow',symbol:'10'}],receivedAt:new Date().toISOString()};
     const next={...f.data,generation:change==='generation'?2:1,revision:change==='authority'?42:1,scores:change==='remote-head'?[received]:[]};
     const reopened=await Vault.unlock(f.data.user.email,'test-only-long-password',next);try{
-      const retained=registry.acquire(reopened);expect(reopened.state.outbox).toEqual([]);await retained.retry();expect(validated).toBe(reopened);expect(retained.snapshot().outstanding).toBe(true);expect(retained.snapshot().error).toContain(change==='generation'?'restored site changed':change==='remote-head'?'score changed':'Original assignment removed');expect(retained.snapshot().items[0]).toMatchObject({description:'Add 9',scope:'Original archer · End 1 · Record A'});expect(reopened.state.outbox).toEqual([]);
+      const retained=registry.acquire(reopened);expect(reopened.state.outbox).toEqual([]);await retained.retry();expect(validated).toBe(reopened);expect(retained.snapshot().outstanding).toBe(true);expect(retained.snapshot().error).toContain(change==='generation'?'account or site changed':change==='remote-head'?'score changed':'Original assignment removed');expect(retained.snapshot().items[0]).toMatchObject({description:'Add 9',scope:'Original archer · End 1 · Record A'});expect(reopened.state.outbox).toEqual([]);
       expect(retained.discard()).toBe(true);expect(reopened.state.bootstrap).toEqual(next);expect(reopened.state.outbox).toEqual([]);
     }finally{await registry.release(reopened);await reopened.lock();}
   });

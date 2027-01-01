@@ -28,7 +28,7 @@ describe('server-requested retry cooldown',()=>{
   });
   it('does not lose a valid cooldown when a 503 has HTML or malformed JSON',async()=>{
     const fetch=vi.fn().mockResolvedValueOnce(new Response('<html>Busy</html>',{status:503,headers:{'Content-Type':'text/html','Retry-After':'2'}})).mockResolvedValueOnce(new Response('{',{status:503,headers:{'Content-Type':'application/json','Retry-After':'3'}}));vi.stubGlobal('fetch',fetch);
-    await expect(api('/changes')).rejects.toMatchObject({status:503,retryAfterMs:2000,message:expect.stringContaining('application response')});
+    await expect(api('/changes')).rejects.toMatchObject({status:503,retryAfterMs:2000,message:expect.stringContaining('Couldn’t reach Open Nock')});
     await expect(api('/changes')).rejects.toMatchObject({status:502,retryAfterMs:3000,message:expect.stringContaining('incomplete')});
   });
   it('keeps the authentication message and full account cooldown with a header request ID',async()=>{
@@ -92,7 +92,7 @@ describe('private API transport',()=>{
   });
   it('rejects malformed JSON without treating it as an empty receipt',async()=>{
     vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response('{"receipts":',{headers:{'Content-Type':'application/json'}})));
-    await expect(post('/operations',{operations:[]})).rejects.toThrow('response was incomplete');
+    await expect(post('/operations',{operations:[]})).rejects.toThrow('reply was incomplete');
   });
   it('preserves structured authorization errors and request correlation',async()=>{
     vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response('{"error":"Sign in is required.","requestId":"request-1"}',{status:401,headers:{'Content-Type':'application/json'}})));

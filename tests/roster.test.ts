@@ -29,7 +29,7 @@ describe('roster parsing and review',()=>{
     expect(rows.map(row=>row.externalId)).toEqual(['00007','7','9007199254740993']);
     const review=validateRosterRows(rows);
     expect(review.decisions.map(row=>row.action)).toEqual(['created','rejected','rejected']);
-    expect(review.decisions[1].reasons.join(' ')).toContain('leading zeros are unknown');
+    expect(review.decisions[1].reasons.join(' ')).toContain('may be missing zeros');
   });
   it('shows blank, duplicate and invalid rows rather than silently filtering them',async()=>{
     const book=await parseRosterFile('members.csv',strToU8('ID,Name\n0001,One\n,\n0001,Duplicate\n0002,\n0003,Three\n'));
@@ -39,9 +39,9 @@ describe('roster parsing and review',()=>{
   });
   it('rejects duplicate header names, oversized inputs and workbook formulas',async()=>{
     const book=await parseRosterFile('members.csv',strToU8('ID,ID\n1,Alex'));
-    expect(()=>rosterHeaders(book.sheets[0])).toThrow(/unique/);
+    expect(()=>rosterHeaders(book.sheets[0])).toThrow(/different text name/);
     await expect(parseRosterFile('large.csv',new Uint8Array(ROSTER_LIMITS.fileBytes+1))).rejects.toThrow(/5 MB/);
-    await expect(parseRosterFile('formula.xlsx',rosterWorkbook([{name:'Members',rows:[['ID','Name'],[{formula:'1+1',cached:'2'},'Alex']]}]))).rejects.toThrow(/Formula cells/);
+    await expect(parseRosterFile('formula.xlsx',rosterWorkbook([{name:'Members',rows:[['ID','Name'],[{formula:'1+1',cached:'2'},'Alex']]}]))).rejects.toThrow(/has formulas/);
   });
   it('caps actual expanded bytes even when the ZIP directory lies about them',async()=>{
     const bytes=zipSync({'xl/worksheets/sheet1.xml':strToU8('a'.repeat(ROSTER_LIMITS.expandedBytes+1))});
@@ -68,7 +68,7 @@ describe('roster parsing and review',()=>{
       files['xl/_rels/workbook.xml.rels']=strToU8(strFromU8(files['xl/_rels/workbook.xml.rels']).replace('worksheets/sheet1.xml','custom.xml'));
       files['xl/custom.xml']=strToU8(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${content}</sheetData></worksheet>`);
       delete files['xl/worksheets/sheet1.xml'];
-      await expect(parseRosterFile('crafted.xlsx',zipSync(files))).rejects.toThrow(/1,000 data rows|50 columns|Formula cells/);
+      await expect(parseRosterFile('crafted.xlsx',zipSync(files))).rejects.toThrow(/1,000 data rows|50 columns|has formulas/);
     }
     const tooMany=rosterWorkbook(Array.from({length:21},(_,i)=>({name:'Sheet '+i,rows:[['ID','Name']]})));
     await expect(parseRosterFile('sheets.xlsx',tooMany)).rejects.toThrow(/20 worksheets/);

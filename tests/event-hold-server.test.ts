@@ -195,7 +195,7 @@ describe('entries during a hold',()=>{
 
 describe('who learns about it',()=>{
  it('moves an event with entries only through Postpone, wherever it is edited',async()=>{
-  const locked='Entries are already accepted, so the date and time zone are fixed here. To move the event, postpone it and choose the new date.';
+  const locked='Entries are already accepted, so the date and time zone are fixed. Postpone the event to move it.';
   const f=await visitingArcherFixture(),fields={timezone:'UTC',presetId:'two-ends',presetVersion:1,recordPolicy:'single',status:'draft',participantLive:false,spectatorLive:false,venueLive:false,spectatorIdentity:'numbers',venueIdentity:'numbers'};
   const read=async()=>(await get<Event>(f.env.DB,f.generation,'events','older'))!;
   const save=async(changes:object)=>{const {body,version}=await read();return f.send(f.admin,'admin/events',{item:{...body,_version:version,...changes}});};

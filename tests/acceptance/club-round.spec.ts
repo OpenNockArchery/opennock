@@ -114,7 +114,7 @@ test('club setup to published ten-end scorecards with offline restart and recove
   for(const [i,name] of names.entries())expect(entries.find(e=>e.name===name)?.bow).toBe(bows[i]);
   expect(users.every(p=>p?.source==='quick-archers')).toBe(true);
   await press(page.locator('.connection'));
-  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
   await press(button('Close device status'));
   await press(page.getByRole('button',{name:/^Change group,/}));
   const groups=page.getByRole('dialog',{name:'Change group'});
@@ -247,13 +247,13 @@ test('club setup to published ten-end scorecards with offline restart and recove
     await expect(row.locator('td').nth(5)).toContainText('Complete');
   }
   const standings=page.getByRole('table',{name:'Round standings'});
-  const search=page.getByRole('searchbox',{name:'Find an entry'});
+  const search=page.getByRole('searchbox',{name:'Find an archer'});
   await search.fill(names[2]);await expect(standings.locator('tbody tr')).toHaveCount(1);
   await expect(standings.locator('tbody tr')).toContainText('214');
   await search.fill('');await expect(standings.locator('tbody tr')).toHaveCount(4);
   expect(await page.locator('.result-standings').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
   await press(button('Publish official results'));
-  await expect(page.getByText(/^Official round snapshot published /)).toBeVisible();
+  await expect(page.getByText(/^Published /)).toBeVisible();
   await capture('05-results');
   expect((await snapshot()).rounds?.find(r=>r.eventId===event.id)?.publication).toBeTruthy();
   expect(pageErrors).toEqual([]);

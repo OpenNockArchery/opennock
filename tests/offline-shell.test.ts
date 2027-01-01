@@ -69,8 +69,8 @@ describe('explicit offline shell repair client',()=>{
     const fixture=await setup(),repair=fixture.shell.repairOfflineShell();
     fixture.reply({ready:false,error:'build-mismatch'});expect(await repair).toBe(false);
     expect(fixture.shell.useOfflineShell()).toMatchObject({status:'failed',canRepair:true});
-    expect(fixture.shell.useOfflineShell().message).toContain('sync saved scores');
-    expect(fixture.shell.useOfflineShell().message).toContain('Saved device scores are unchanged');
+    expect(fixture.shell.useOfflineShell().message).toContain('until your scores are sent');
+    expect(fixture.shell.useOfflineShell().message).toContain('This version of the app is out of date');
     expect(fixture.waiting.postMessage).not.toHaveBeenCalled();
   });
 
@@ -124,7 +124,7 @@ describe('explicit offline shell repair client',()=>{
     expect(fixture.reload).not.toHaveBeenCalled();
     fixture.windowListeners.get('online')!();
     await Promise.resolve();await Promise.resolve();
-    expect(fixture.shell.useOfflineShell()).toMatchObject({status:'failed',canRepair:false,message:expect.stringContaining('update is incomplete')});
+    expect(fixture.shell.useOfflineShell()).toMatchObject({status:'failed',canRepair:false,message:expect.stringContaining('update didn’t finish')});
   });
 
   it('avoids forced activation on an offline restart and reload if connectivity drops during activation',async()=>{

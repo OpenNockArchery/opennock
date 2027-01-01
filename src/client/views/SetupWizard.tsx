@@ -202,7 +202,7 @@ export function SetupWizard({data,vault,refresh,onOpenScoring,onManageEvents}:Pr
    if(!value.independent&&!club)throw Error('Choose who is hosting first.');
    if(incomplete)throw Error('Return to Archers and choose a bow for each person.');
    if(!Number.isFinite(Number(value.distance))||Number(value.distance)<=0||Number(value.distance)>1000){
-    distance.current?.focus();throw Error('Enter a distance greater than zero and no more than 1,000.');
+    distance.current?.focus();throw Error('Enter a distance above 0, up to 1,000.');
    }
    if(!links)throw Error('Check the scorers and try again.');
    if(blocked||unavailable.length||chosen.some(([id,a])=>!scorers.some(u=>u.id===a.scorerId)&&links.get(id)?.selfScorerId!==a.scorerId)||value.policy==='double'&&(!second||chosen.some(([,a])=>a.scorerId===second))){
@@ -278,7 +278,7 @@ export function SetupWizard({data,vault,refresh,onOpenScoring,onManageEvents}:Pr
     </select></Field>}
     {!club&&<Field label="Club name"><input required maxLength={200} value={value.clubName} placeholder="Your club or team" onChange={e=>void edit({clubName:e.target.value})} autoComplete="organization"/></Field>}
    </fieldset>
-   <p className="guide-hint">You can keep score for everyone. Only the person entering scores needs an account.</p>
+   <p className="guide-hint">Only people entering scores need an account.</p>
    <button className="btn primary" disabled={busy||draft.saving}>{busy?'Saving…':value.clubCommand?'Retry creating club':club?'Continue to archers':'Create club'}<ChevronRight aria-hidden="true" size={17}/></button>
   </form>
   :step===2?<section className="panel stack">

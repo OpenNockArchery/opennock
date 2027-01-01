@@ -54,7 +54,7 @@ async function prepare(page:Page){
  if(await toggle.isVisible())await toggle.tap();
  await expect(page.locator('.score-card h2')).toHaveText(entries[0].name);
  await page.locator('.connection').tap();
- await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+ await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
  await page.getByRole('button',{name:'Close device status'}).tap();
  return {email,entries,event,group,userId:data.user.id};
 }
@@ -148,10 +148,10 @@ test('storage protection and cached app repair preserve unreceived encrypted sco
  expect(JSON.parse(before).operations).toHaveLength(1);expect(JSON.parse(before).records).toHaveLength(1);
  await page.locator('.connection').tap();
  const protection=page.getByRole('status',{name:'Device storage protection'});
- await expect(protection).toContainText('protection is off');
- await page.getByRole('button',{name:'Protect device storage',exact:true}).tap();await expect(protection).toContainText('protection is off');
+ await expect(protection).toContainText('low on space');
+ await page.getByRole('button',{name:'Protect device storage',exact:true}).tap();await expect(protection).toContainText('low on space');
  await page.evaluate(()=>{navigator.storage.persist=async()=>true;navigator.storage.persisted=async()=>true;});
- await page.getByRole('button',{name:'Protect device storage',exact:true}).tap();await expect(protection).toContainText('protection is on');
+ await page.getByRole('button',{name:'Protect device storage',exact:true}).tap();await expect(protection).toContainText('won’t delete saved work on its own');
  expect(await encryptedScores(page)).toBe(before);
  const damaged=await page.evaluate(async()=>{
   const names=(await caches.keys()).filter(name=>name.startsWith('opennock-shell-'));
@@ -163,16 +163,16 @@ test('storage protection and cached app repair preserve unreceived encrypted sco
   return {cache:names[0],path:new URL(url).pathname};
  });
  const prepared=page.getByRole('status',{name:'Offline preparation'});
- await expect(prepared).not.toContainText('Offline app prepared');
+ await expect(prepared).not.toContainText('Ready to work offline');
  gateway.setFault(damaged.path,'login-html');
- await page.getByRole('button',{name:'Repair cached app assets',exact:true}).tap();
- await expect(page.getByRole('button',{name:'Repair cached app assets',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Repair offline app',exact:true}).tap();
+ await expect(page.getByRole('button',{name:'Repair offline app',exact:true})).toBeEnabled();
  expect(gateway.requests(damaged.path).filter(record=>record.fault==='login-html'&&record.injectedResponseStatus===200&&record.completion==='responded')).toHaveLength(1);
- await expect(prepared).not.toContainText('Offline app prepared');
+ await expect(prepared).not.toContainText('Ready to work offline');
  expect(await page.evaluate(async value=>!!await(await caches.open(value.cache)).match(value.path),damaged)).toBe(false);
  expect(await encryptedScores(page)).toBe(before);
  gateway.setFault(damaged.path,null);
- await page.getByRole('button',{name:'Repair cached app assets',exact:true}).tap();await expect(prepared).toContainText('Offline app prepared');
+ await page.getByRole('button',{name:'Repair offline app',exact:true}).tap();await expect(prepared).toContainText('Ready to work offline');
  expect(await page.evaluate(async value=>!!await(await caches.open(value.cache)).match(value.path),damaged)).toBe(true);
  expect(await encryptedScores(page)).toBe(before);
  await noPageOverflow(page);await page.screenshot({path:info.outputPath('storage-and-repair.png'),fullPage:true});
@@ -479,7 +479,7 @@ test('one sign-in action rejects wrong credentials and changed identity without 
  gateway.setJsonPage('/api/bootstrap',body=>({...body,user:{...(body.user as Record<string,unknown>),id:'different-synthetic-identity'}}));
  await page.getByLabel('Password',{exact:true}).fill(password);
  await page.getByRole('button',{name:'Sign in',exact:true}).tap();
- await expect(page.getByRole('alert')).toContainText('Account identity changed');
+ await expect(page.getByRole('alert')).toContainText('The signed-in account changed');
  await expect(page.locator('.topbar')).toHaveCount(0);expect(await encryptedScores(page)).toBe(before);
  gateway.setJsonPage('/api/bootstrap',null);
 });

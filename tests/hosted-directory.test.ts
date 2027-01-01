@@ -237,7 +237,7 @@ describe('directory completion and recoverable workspace provisioning',()=>{
 
  it('fails closed on a failed directory read without exposing raw database errors or changing the reservation',async()=>{
   const f=fixture();await f.register('alpha');const input=request(),pending=await reserveWorkspace(f.ctx,actor,input),before=f.snapshot();f.control.failRead=true;
-  await expect(completeWorkspaceReservation(f.ctx,actor,input.commandId,receipt(pending.reservation))).rejects.toMatchObject({status:503,reason:'unavailable',message:'Workspace enrollment is temporarily unavailable. Retry the original request.'});expect(f.snapshot()).toEqual(before);
+  await expect(completeWorkspaceReservation(f.ctx,actor,input.commandId,receipt(pending.reservation))).rejects.toMatchObject({status:503,reason:'unavailable',message:'Workspace setup isn’t available right now. Try again shortly.'});expect(f.snapshot()).toEqual(before);
  });
 
  it.each([0,1,2])('does not report success when D1 flags reservation statement %s unsuccessful',async index=>{

@@ -15,7 +15,7 @@ export function audienceErrorMessage(error:unknown):string {
 }
 
 export function audienceInformationMessage():string {
- return 'Scores are not available for this view yet. Results appear when the organizer shares them.';
+ return 'Results appear here when the organizer shares them.';
 }
 
 /** Public wording for participation and ranking exceptions only. */

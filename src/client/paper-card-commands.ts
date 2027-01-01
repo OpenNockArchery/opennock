@@ -19,7 +19,7 @@ const commandKey=(id:string)=>commandPrefix+id;
 const receiptKey=(id:string)=>receiptPrefix+id;
 function scoped(vault:DraftVault,command:PaperCardCommand){
  const boot=vault.state.bootstrap;
- if(command.siteId!==boot.siteId||command.generation!==boot.generation)throw new ApiFailure('This paper command belongs to an earlier workspace. Keep it for recovery.',409);
+ if(command.siteId!==boot.siteId||command.generation!==boot.generation)throw new ApiFailure('The club or account changed, so this card can’t be sent. Don’t clear this browser’s data.',409);
  return boot.user.id;
 }
 function parsePending(key:string,value:unknown):PendingPaperCardCommand|undefined{
@@ -71,7 +71,7 @@ export async function queuePaperCardCommand(vault:DraftVault,command:PaperCardCo
  if(existing!==undefined){const prior=parsePending(key,existing);if(!prior||prior.actorId!==actorId||!equal(prior.command,parsed)||!equal(prior.before??null,before??null)||!equal(prior.target??null,target??null))throw new Error('This paper command ID already has retained content.');if(!clearDraftKey)return;}
  for(const item of pendingPaperCardCommands(vault)){
   if(item.command.commandId===parsed.commandId)continue;
-  if(item.command.cardId===parsed.cardId)throw new Error('A paper command for this card is already awaiting confirmation.');
+  if(item.command.cardId===parsed.cardId)throw new Error('This card already has an unconfirmed change. Retry it first.');
   if(item.command.commandId===parsed.commandId)throw new Error('This paper command ID is already in use.');
  }
  for(const [receiptDraftKey,value]of Object.entries(vault.state.drafts??{}))if(receiptDraftKey.startsWith(receiptPrefix)){
@@ -80,12 +80,12 @@ export async function queuePaperCardCommand(vault:DraftVault,command:PaperCardCo
  }
  await vault.mutate(state=>{
   state.drafts??={};
-  const boot=vault.state.bootstrap;if(parsed.siteId!==boot.siteId||parsed.generation!==boot.generation||actorId!==boot.user.id)throw new Error('The current account or workspace changed while this paper command was being saved.');
+  const boot=vault.state.bootstrap;if(parsed.siteId!==boot.siteId||parsed.generation!==boot.generation||actorId!==boot.user.id)throw new Error('The club or account changed, so this card wasn’t saved.');
   const current=state.drafts[key];
   if(current!==undefined){const prior=parsePending(key,current);if(!prior||prior.actorId!==actorId||!equal(prior.command,parsed)||!equal(prior.before??null,before??null)||!equal(prior.target??null,target??null))throw new Error('This paper command ID already has retained content.');}
   else {
    for(const [draftKey,value]of Object.entries(state.drafts))if(draftKey.startsWith(commandPrefix)){
-    const other=parsePending(draftKey,value);if(other?.command.commandId===parsed.commandId)continue;if(other?.command.cardId===parsed.cardId)throw new Error('A paper command for this card is already awaiting confirmation.');
+    const other=parsePending(draftKey,value);if(other?.command.commandId===parsed.commandId)continue;if(other?.command.cardId===parsed.cardId)throw new Error('This card already has an unconfirmed change. Retry it first.');
    }
    state.drafts[key]=pending;
   }
@@ -97,7 +97,7 @@ export async function retryPaperCardCommand(vault:DraftVault,commandId:string):P
  await vault.mutate(state=>{
   const drafts=state.drafts;if(!drafts||drafts[receiptKey(commandId)]!==undefined)return;
   const current=parsePending(key,drafts[key]);if(!current||!matchesCommand(current,draft))return;
-  if(scoped(vault,current.command)!==current.actorId)throw new ApiFailure('This paper command belongs to an earlier account. Keep it for recovery.',409);
+  if(scoped(vault,current.command)!==current.actorId)throw new ApiFailure('The club or account changed, so this card can’t be sent. Don’t clear this browser’s data.',409);
   drafts[key]={...current,status:'pending',error:undefined} satisfies PendingPaperCardCommand;
  },{skipUnchanged:true});
 }
@@ -117,7 +117,7 @@ export async function deliverPaperCardCommand(vault:DraftVault,signal:AbortSigna
  if(!draft||signal.aborted)return false;
  const key=commandKey(draft.command.commandId);
  try{
-  if(scoped(vault,draft.command)!==draft.actorId)throw new ApiFailure('This paper command belongs to an earlier account or workspace. Keep it for recovery.',409);
+  if(scoped(vault,draft.command)!==draft.actorId)throw new ApiFailure('The club or account changed, so this card can’t be sent. Don’t clear this browser’s data.',409);
   const response=await send<unknown>('/api/paper-cards',{method:'POST',body:JSON.stringify(draft.command),signal});
   if(signal.aborted)return false;
   const overlay=await verifiedReceipt(response,draft);

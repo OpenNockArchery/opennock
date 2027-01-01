@@ -113,7 +113,7 @@ test('two archers on one page receive only their own card after the sheet is rev
     archerNumber:String(85+index),bow:p.bowTypes[0],division:'Open',distance:18,unit:'m',face:'40 cm',groupId:null,laneId:null,status:'accepted',shootingOrder:false}));
    await open(page,owner,'Paper & photos');
    await combo('Event').selectOption(event.id);
-   await combo('Entry (optional for shared pages)').selectOption('');
+   await combo('Archer (optional for shared pages)').selectOption('');
    await combo('Record copy').selectOption('A');
    const sourceBytes=await sharedPage(),name='Indoor practice.pdf';
    await page.getByLabel('Original file',{exact:true}).setInputFiles({name,mimeType:'application/pdf',buffer:sourceBytes});
@@ -154,9 +154,9 @@ test('two archers on one page receive only their own card after the sheet is rev
    await press(sheet.getByText('Page review',{exact:true}));
    await combo('Page 1 status',sheet).selectOption('excluded');
    const skipping=page.waitForResponse(r=>r.url()===origin+'/api/evidence/'+source.id&&r.request().method()==='POST');
-   await press(button('Save evidence review',sheet));
+   await press(button('Save page review',sheet));
    expect((await skipping).status()).toBe(200);
-   await expect(sheet.getByText('Evidence review saved.',{exact:true})).toBeVisible();
+   await expect(sheet.getByText('Page review saved.',{exact:true})).toBeVisible();
    expect((await boot(admin)).evidence.find(e=>e.id===source.id)?.pages).toMatchObject([{page:1,status:'excluded'}]);
    for(const [client,index] of [[archer.request,0],[guardian.request,1]] as const){
     expect((await client.get(origin+'/api/evidence/'+source.id+'/file')).status()).toBe(404);
@@ -168,10 +168,10 @@ test('two archers on one page receive only their own card after the sheet is rev
    // coach, or make Avery's issued copy disappear from the guardian's view.
    await combo('Archer',sheet).selectOption(entries[0].id);
    await combo('Page 1 status',sheet).selectOption('bound');
-   await combo('Page 1 entry',sheet).selectOption(entries[0].id);
+   await combo('Page 1 archer',sheet).selectOption(entries[0].id);
    await sheet.getByLabel('Page 1 review note').fill('Staff-only review');
-   await press(button('Save evidence review',sheet));
-   await expect(sheet.getByText('Evidence review saved.',{exact:true})).toBeVisible();
+   await press(button('Save page review',sheet));
+   await expect(sheet.getByText('Page review saved.',{exact:true})).toBeVisible();
    const original='/api/evidence/'+source.id+'/file';
    expect(await (await admin.get(origin+original)).body()).toEqual(sourceBytes);
    for(const [client,index] of [[archer.request,0],[guardian.request,1],[request,0]] as const){
@@ -188,10 +188,10 @@ test('two archers on one page receive only their own card after the sheet is rev
    await combo('Page 1 status',sheet).selectOption({label:'Cards separated'});
    await expect(combo('Archer',sheet)).toBeDisabled();
    await expect(combo('Archer',sheet)).toHaveValue('');
-   await expect(combo('Page 1 entry',sheet)).toHaveCount(0);
+   await expect(combo('Page 1 archer',sheet)).toHaveCount(0);
    const areas=sheet.getByRole('spinbutton',{name:'Areas on page 1',exact:true});
    const shared=sheet.getByRole('region',{name:'Shared page 1',exact:true});
-   const save=button('Save evidence review',sheet);
+   const save=button('Save page review',sheet);
    await expect(shared.getByRole('img',{name:'Original scorecard, page 1',exact:true})).toBeVisible();
    await expect(areas).toHaveValue('');
    await expect(save).toBeDisabled();
@@ -202,7 +202,7 @@ test('two archers on one page receive only their own card after the sheet is rev
    await expect(shared).toContainText('2 of 2 areas saved');
    await expect(save).toBeEnabled();
    const split=page.waitForResponse(r=>r.url()===origin+'/api/evidence/'+source.id&&r.request().method()==='POST');
-   await press(button('Save evidence review',sheet));
+   await press(button('Save page review',sheet));
    const update=await split;expect(update.status()).toBe(200);
    const reviewed=(await update.json()).evidence as Evidence;
    expect(reviewed).toMatchObject({entryId:null,jobStatus:'complete',
@@ -332,7 +332,7 @@ test('resume a missing area, withdraw a misdirected copy and restore the three r
    const pageReview=sheet.getByText('Page review',{exact:true});
    const shared=sheet.getByRole('region',{name:'Shared page 1',exact:true});
    const count=shared.getByRole('spinbutton',{name:'Areas on page 1',exact:true});
-   const save=button('Save evidence review',sheet);
+   const save=button('Save page review',sheet);
    const records=sheet.getByRole('region',{name:'Individual card copies'});
    const copyUrl=(file:Evidence)=>'/api/card-copies/'+file.id;
    const fileUrl=(file:Evidence)=>'/api/evidence/'+file.id+'/file';

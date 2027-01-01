@@ -70,7 +70,7 @@ export type MembershipAt={status:'member';membership:CohortMembership}|{status:'
 /** Sequences establish append order; dates establish effective membership. Neither uses wall-clock ordering. */
 export function latestMembership(memberships:readonly CohortMembership[],scope:MembershipScope):LatestMembership {
   const selected=memberships.filter(item=>item.cohortId===scope.cohortId&&item.archerId===scope.archerId);
-  if(!selected.length)return {status:'missing',reason:'No effective membership history has been recorded.'};
+  if(!selected.length)return {status:'missing',reason:'No membership dates recorded.'};
   if(selected.length>10000)return {status:'ambiguous',reason:'Membership history exceeds its supported bound.'};
   const ordered=[...selected].sort((a,b)=>a.sequence-b.sequence),ids=new Set<string>();
   for(let index=0;index<ordered.length;index++){
@@ -87,7 +87,7 @@ export function membershipAt(memberships:readonly CohortMembership[],scope:Membe
   const latest=latestMembership(memberships,scope);
   if(latest.status!=='resolved')return {status:latest.status==='missing'?'unknown':'ambiguous',reason:latest.reason};
   const membership=memberships.filter(item=>item.cohortId===scope.cohortId&&item.archerId===scope.archerId&&item.effectiveOn<=date).sort((a,b)=>b.sequence-a.sequence)[0];
-  return membership?{status:membership.member?'member':'not-member',membership}:{status:'unknown',reason:'The activity predates the first recorded membership declaration.'};
+  return membership?{status:membership.member?'member':'not-member',membership}:{status:'unknown',reason:'This round was before the archer’s first recorded membership.'};
 }
 
 const text=(value:unknown,max:number):value is string=>typeof value==='string'&&!!value.trim()&&value.length<=max;
@@ -97,18 +97,18 @@ const columns:ComparisonColumn[]=['total','arrowMean','rings','halves','position
 export function validateComparisonViewDefinition(definition:ComparisonViewDefinition):string[] {
   if(!definition||typeof definition!=='object')return ['A comparison definition is required.'];
   const issues:string[]=[],d=definition;
-  if(!isClassificationDate(d.from)||!isClassificationDate(d.to)||d.from>d.to)issues.push('Choose a real, inclusive date range in chronological order.');
+  if(!isClassificationDate(d.from)||!isClassificationDate(d.to)||d.from>d.to)issues.push('Choose a start date, then an end date on or after it.');
   if(d.population?.kind==='cohort'){if(!text(d.population.cohortId,200))issues.push('Choose a cohort.');}
   else if(d.population?.kind==='club'){if(!isClubKey(d.population.clubId))issues.push('Choose a club.');}
-  else if(d.population?.kind==='archers'){if(!Array.isArray(d.population.archerIds)||!d.population.archerIds.length||d.population.archerIds.length>500||d.population.archerIds.some(id=>!text(id,200))||new Set(d.population.archerIds).size!==d.population.archerIds.length)issues.push('Choose up to 500 distinct archers.');}
+  else if(d.population?.kind==='archers'){if(!Array.isArray(d.population.archerIds)||!d.population.archerIds.length||d.population.archerIds.length>500||d.population.archerIds.some(id=>!text(id,200))||new Set(d.population.archerIds).size!==d.population.archerIds.length)issues.push('Choose between 1 and 500 archers.');}
   else issues.push('Choose an explicit population.');
   const s=d.setup;
-  if(!s||!text(s.presetId,200)||!count(s.presetVersion,1e9)||!text(s.bow,200)||!text(s.face,200)||!Number.isFinite(s.distance)||s.distance<=0||s.distance>1000||!['m','yd'].includes(s.unit))issues.push('Pin a scoring format and known bow, distance, unit, and face.');
+  if(!s||!text(s.presetId,200)||!count(s.presetVersion,1e9)||!text(s.bow,200)||!text(s.face,200)||!Number.isFinite(s.distance)||s.distance<=0||s.distance>1000||!['m','yd'].includes(s.unit))issues.push('Choose a scoring format, bow, distance and target face.');
   issues.push(...validateAnalysisMetrics(d.metrics));
   if(typeof d.includeProvisional!=='boolean'||typeof d.doubleOnly!=='boolean')issues.push('Declare provisional and double-scoring filters.');
   if(d.selection?.kind==='explicit'){
     const refs=d.selection.rounds;
-    if(!Array.isArray(refs)||refs.length>2000||refs.some(ref=>!ref||![ref.eventId,ref.roundId,ref.entryId].every(id=>text(id,200)))||new Set(refs.map(refKey)).size!==refs.length)issues.push('Select up to 2000 distinct event, round, and entry references.');
+    if(!Array.isArray(refs)||refs.length>2000||refs.some(ref=>!ref||![ref.eventId,ref.roundId,ref.entryId].every(id=>text(id,200)))||new Set(refs.map(refKey)).size!==refs.length)issues.push('Choose up to 2,000 rounds.');
   }else if(d.selection?.kind!=='matching')issues.push('Choose matching rounds or explicit round references.');
   if(!d.display||!['archers','rounds'].includes(d.display.tab)||!['date-desc','date-asc','archer'].includes(d.display.sort)||!Array.isArray(d.display.columns)||!d.display.columns.length||d.display.columns.length>columns.length||d.display.columns.some(column=>!columns.includes(column))||new Set(d.display.columns).size!==d.display.columns.length)issues.push('Choose supported display settings and distinct columns.');
   return issues;
@@ -171,16 +171,16 @@ export function evaluateComparisonView(definition:ComparisonViewDefinition,data:
     let low=0,high=selected.ordered.length;
     while(low<high){const middle=Math.floor((low+high)/2);if(selected.ordered[middle].effectiveOn<=date)low=middle+1;else high=middle;}
     const membership=selected.ordered[low-1];
-    return membership?{status:membership.member?'member':'not-member',membership}:{status:'unknown',reason:'The activity predates the first recorded membership declaration.'};
+    return membership?{status:membership.member?'member':'not-member',membership}:{status:'unknown',reason:'This round was before the archer’s first recorded membership.'};
   };
   const pinnedPresets=data.presets.filter(preset=>preset.id===definition.setup.presetId&&preset.version===definition.setup.presetVersion),pinnedPreset=unique(pinnedPresets);
-  if(!pinnedPreset){result.status='invalid';result.issues.push('The pinned format is unavailable or conflicting.');return result;}
+  if(!pinnedPreset){result.status='invalid';result.issues.push('This scoring format isn’t available.');return result;}
   const metricIssues=validateAnalysisMetrics(definition.metrics,pinnedPreset);if(metricIssues.length){result.status='invalid';result.issues.push(...metricIssues);return result;}
   result.method+=definition.metrics.algorithmVersion==='2'&&definition.metrics.halfComparison==='mean-end'?' Half differences are explicitly normalized as second-range mean points per end minus first-range mean points per end.':' Half differences use second-range total points minus first-range total points; unequal-length total comparisons are unavailable.';
   const clubMembers=new Map<string,CoachingMember>();
   let ids:string[]=[];
   if(definition.population.kind==='archers'){
-    if(definition.population.archerIds.some(id=>!allowed.has(id)||!unique(people.get(id)??[]))){result.status='invalid';result.issues.push('The selected population is unavailable under current coaching access.');return result;}
+    if(definition.population.archerIds.some(id=>!allowed.has(id)||!unique(people.get(id)??[]))){result.status='invalid';result.issues.push('You don’t have access to all of these archers.');return result;}
     ids=[...definition.population.archerIds];
     result.roster=ids.map(archerId=>({archerId,name:unique(people.get(archerId)!)!.name,membership:'member',reason:null}));
   }else if(definition.population.kind==='club'){
@@ -199,7 +199,7 @@ export function evaluateComparisonView(definition:ComparisonViewDefinition,data:
     result.method+=' Club membership includes the joining day and ends before the leaving day.';
   }else{
     const cohortId=definition.population.cohortId,cohort=unique(data.cohorts.filter(item=>item.id===cohortId));
-    if(!allowedCohorts.has(cohortId)||!cohort){result.status='invalid';result.issues.push('The selected cohort is unavailable under current coaching access.');return result;}
+    if(!allowedCohorts.has(cohortId)||!cohort){result.status='invalid';result.issues.push('You don’t have access to this team.');return result;}
     const candidateIds=new Set([...cohort.archerIds,...memberships.filter(item=>item.cohortId===cohortId).map(item=>item.archerId)]);
     for(const archerId of candidateIds){
       if(!allowed.has(archerId))continue;
@@ -213,7 +213,7 @@ export function evaluateComparisonView(definition:ComparisonViewDefinition,data:
       const overlaps=dates.some(date=>datedMembership(cohortId,archerId,date).status==='member');
       if(!overlaps&&!currentRoster)continue;
       const before=datedMembership(cohortId,archerId,definition.from);
-      result.roster.push({archerId,name:person.name,membership:overlaps?'member':before.status==='unknown'?'unknown':'not-member',reason:overlaps?null:before.status==='unknown'?before.reason:'No declared membership interval overlaps the selected dates.'});
+      result.roster.push({archerId,name:person.name,membership:overlaps?'member':before.status==='unknown'?'unknown':'not-member',reason:overlaps?null:before.status==='unknown'?before.reason:'Not a member during these dates.'});
     }
     ids=result.roster.map(row=>row.archerId);
   }
@@ -231,24 +231,24 @@ export function evaluateComparisonView(definition:ComparisonViewDefinition,data:
     if(!entry){const copy=copies.find(candidate=>selectedPeople.has(candidate.archerId))!;result.excluded.push({id:JSON.stringify([copy.eventId,copy.id]),eventId:copy.eventId,entryId:copy.id,archerId:copy.archerId,reason:'Conflicting copies of this entry require review.'});continue;}
     if(!selectedPeople.has(entry.archerId))continue;
     const event=unique(events.get(entry.eventId)??[]);
-    if(!event){result.excluded.push({id:entry.id,eventId:entry.eventId,entryId:entry.id,archerId:entry.archerId,reason:'The event context is unavailable or conflicting.'});continue;}
+    if(!event){result.excluded.push({id:entry.id,eventId:entry.eventId,entryId:entry.id,archerId:entry.archerId,reason:'This event isn’t available.'});continue;}
     for(const round of roundsForEvent(data,event)){
       const ref={eventId:event.id,roundId:round.id,entryId:entry.id},id=refKey(ref);
       if(seen.has(id))continue;seen.add(id);
       const exclude=(reason:string)=>result.excluded.push({id,...ref,archerId:entry.archerId,reason});
-      if(requested&&!requested.has(id)){exclude('This round is not in the explicit selected records.');continue;}
-      if(restrictions.has(id)){exclude('This round is restricted by independent-keeper privacy.');continue;}
+      if(requested&&!requested.has(id)){exclude('You didn’t select this round.');continue;}
+      if(restrictions.has(id)){exclude('Waiting for both scorers to finish.');continue;}
       const roundCopies=rounds.get(JSON.stringify([event.id,round.id]));
       if(roundCopies&&!unique(roundCopies)){exclude('Conflicting round definitions require review.');continue;}
       const activity=latestActivity(activityGroups.get(JSON.stringify([event.id,round.id]))??[],{eventId:event.id,roundId:round.id});
       if(activity.status!=='resolved'){exclude(activity.reason);continue;}
       const declaration=activity.declaration;
-      if(declaration.environment==='unknown'){exclude('The activity environment is unknown.');continue;}
-      if(declaration.occurredOn<definition.from||declaration.occurredOn>definition.to){exclude('The declared activity date is outside the selected range.');continue;}
+      if(declaration.environment==='unknown'){exclude('Not set as practice or competition.');continue;}
+      if(declaration.occurredOn<definition.from||declaration.occurredOn>definition.to){exclude('This round is outside the selected dates.');continue;}
       let affiliation:Pick<ComparisonRound,'membershipId'|'membershipRevision'|'membershipPeriodId'>={};
       if(definition.population.kind==='cohort'){
         const membership=datedMembership(definition.population.cohortId,entry.archerId,declaration.occurredOn);
-        if(membership.status!=='member'){exclude(membership.status==='not-member'?'The archer was not a declared cohort member on this activity date.':membership.reason);continue;}
+        if(membership.status!=='member'){exclude(membership.status==='not-member'?'The archer wasn’t in this team that day.':membership.reason);continue;}
         affiliation={membershipId:membership.membership.id};
       }else if(definition.population.kind==='club'){
         const member=clubMembers.get(entry.archerId)!;
@@ -258,42 +258,42 @@ export function evaluateComparisonView(definition:ComparisonViewDefinition,data:
       }
       if(entry.status!=='accepted'){exclude('The entry is not accepted.');continue;}
       const preset=roundPreset(data,round);
-      if(!preset||preset.id!==pinnedPreset.id||preset.version!==pinnedPreset.version){exclude('The pinned scoring format does not match this view.');continue;}
-      if(!round.policyDeclarations.length||round.legacyCaptureAmbiguous){exclude('Historical scoring requirements are unknown.');continue;}
+      if(!preset||preset.id!==pinnedPreset.id||preset.version!==pinnedPreset.version){exclude('This round uses a different scoring format.');continue;}
+      if(!round.policyDeclarations.length||round.legacyCaptureAmbiguous){exclude('This round’s scoring rules are unknown.');continue;}
       const policy=roundPolicy(round);
-      if(definition.doubleOnly&&policy!=='double'){exclude('This view requires a declared double-scoring policy.');continue;}
+      if(definition.doubleOnly&&policy!=='double'){exclude('This round doesn’t use double scoring.');continue;}
       const raw=records.get(id)??[];
       if(raw.some(score=>reusedScores.has(score.id))||scoreIdentityIssue(raw)){exclude('Conflicting score identities or revisions require review.');continue;}
       const scores=latestScores(raw);
-      if(scores.some(score=>!score.receivedAt||!score.policyDeclarationId||!round.policyDeclarations.some(item=>item.id===score.policyDeclarationId))){exclude('Current records must have durable receipts and captured scoring requirements.');continue;}
+      if(scores.some(score=>!score.receivedAt||!score.policyDeclarationId||!round.policyDeclarations.some(item=>item.id===score.policyDeclarationId))){exclude('Some scores aren’t received yet or have unknown rules.');continue;}
       // Attendance and an assigned lane do not mean anyone has scored an arrow.
       if(!scores.some(score=>score.marks.length)){exclude('No arrows have been recorded for this round.');continue;}
       const laneVisits=visits.get(id)??[],projection=capturedEntryProjection(entry,scores,laneVisits,round.id,{classificationOverlay:!!round.classificationPolicy});
-      if(scores.length&&projection.contextStatus!=='known'){exclude(projection.reason??'Captured shooting conditions are unresolved.');continue;}
+      if(scores.length&&projection.contextStatus!=='known'){exclude(projection.reason??'The shooting setup needs review.');continue;}
       const analysis=analyzeRound(scores,preset,{...ref,archerId:entry.archerId,environment:declaration.environment,recordPolicy:policy,metrics:definition.metrics,laneVisits});
       // Old first-round display keys contain ':' and can collide across valid
       // event/entry identities. Aggregation uses the complete structured scope.
       analysis.resultId=id;
-      if(!analysis.context.comparable){exclude(analysis.context.reason??'Captured shooting conditions are unresolved.');continue;}
-      if(analysis.context.segments.some(segment=>!segment.setup||(['bow','distance','unit','face'] as const).some(key=>segment.setup![key]!==definition.setup[key]))){exclude('Captured shooting conditions do not match this view.');continue;}
+      if(!analysis.context.comparable){exclude(analysis.context.reason??'The shooting setup needs review.');continue;}
+      if(analysis.context.segments.some(segment=>!segment.setup||(['bow','distance','unit','face'] as const).some(key=>segment.setup![key]!==definition.setup[key]))){exclude('This round uses a different setup.');continue;}
       if(round.classificationPolicy){
         const row=standings([entry],scores,preset,policy,round.id,laneVisits,{round,assignments:data.classificationAssignments??[],schemes:data.classificationSchemes??[]})[0];
-        if(row.classificationStatus!=='eligible'){exclude('Configured event eligibility is unresolved or not met.');continue;}
+        if(row.classificationStatus!=='eligible'){exclude('This archer has no eligible division in this round.');continue;}
       }
-      if(analysis.status==='invalid'||analysis.status==='disputed'){exclude(`The result is ${analysis.status}; unresolved results are excluded.`);continue;}
+      if(analysis.status==='invalid'||analysis.status==='disputed'){exclude(`These scores need review.`);continue;}
       const item:ComparisonRound={id,...ref,archerId:entry.archerId,date:declaration.occurredOn,environment:declaration.environment,eventName:event.name,roundName:round.name,analysis,scoreRefs:scores.map(score=>({id:score.id,revision:score.revision})).sort((a,b)=>a.id.localeCompare(b.id)),activityDeclarationId:declaration.id,...affiliation,provisional:analysis.status!=='valid'};
       if(!analysis.complete){result.active.push(item);continue;}
-      if(!analysis.eligible&&(!definition.includeProvisional||analysis.status!=='awaiting'||definition.doubleOnly)){exclude(definition.doubleOnly?'A complete, fulfilled double-scored result is required.':'Only completed valid results enter this benchmark unless provisional inclusion is selected.');continue;}
+      if(!analysis.eligible&&(!definition.includeProvisional||analysis.status!=='awaiting'||definition.doubleOnly)){exclude(definition.doubleOnly?'Both scores must be complete and matching.':'Waiting for a second check. Include provisional rounds to count it.');continue;}
       result.included.push(item);
     }
   }
-  if(definition.selection.kind==='explicit')for(const ref of definition.selection.rounds){const id=refKey(ref);if(!seen.has(id))result.excluded.push({id,...ref,reason:'This selected record is unavailable in the permitted population.'});}
+  if(definition.selection.kind==='explicit')for(const ref of definition.selection.rounds){const id=refKey(ref);if(!seen.has(id))result.excluded.push({id,...ref,reason:'This round isn’t available for this selection.'});}
   const sort=(a:ComparisonRound,b:ComparisonRound)=>definition.display.sort==='archer'?(result.roster.find(row=>row.archerId===a.archerId)!.name.localeCompare(result.roster.find(row=>row.archerId===b.archerId)!.name)||a.date.localeCompare(b.date)||a.id.localeCompare(b.id)):(definition.display.sort==='date-desc'?-1:1)*a.date.localeCompare(b.date)||a.id.localeCompare(b.id);
   result.included.sort(sort);result.active.sort(sort);
   const practice=result.included.filter(item=>item.environment==='practice'),competition=result.included.filter(item=>item.environment==='competition'),options={includeProvisional:definition.includeProvisional};
   result.comparison=compareRoundSets(practice.map(item=>item.analysis),competition.map(item=>item.analysis),options);
   result.coverage={practice:coverage(practice),competition:coverage(competition)};
   result.contributors={practice:[...new Set(practice.map(item=>item.archerId))].sort(),competition:[...new Set(competition.map(item=>item.archerId))].sort()};
-  result.archers=result.roster.map(row=>{const selected=result.included.filter(item=>item.archerId===row.archerId),comparison=compareRoundSets(selected.filter(item=>item.environment==='practice').map(item=>item.analysis),selected.filter(item=>item.environment==='competition').map(item=>item.analysis),options);return {archerId:row.archerId,name:row.name,comparison,hasEligibleRounds:selected.length>0,missingReason:selected.length?null:row.reason??result.excluded.find(item=>item.archerId===row.archerId)?.reason??(result.active.some(item=>item.archerId===row.archerId)?'Only active or incomplete rounds are available.':'No eligible rounds match these dates, setup, and record selections.')};});
+  result.archers=result.roster.map(row=>{const selected=result.included.filter(item=>item.archerId===row.archerId),comparison=compareRoundSets(selected.filter(item=>item.environment==='practice').map(item=>item.analysis),selected.filter(item=>item.environment==='competition').map(item=>item.analysis),options);return {archerId:row.archerId,name:row.name,comparison,hasEligibleRounds:selected.length>0,missingReason:selected.length?null:row.reason??result.excluded.find(item=>item.archerId===row.archerId)?.reason??(result.active.some(item=>item.archerId===row.archerId)?'Only unfinished rounds so far.':'No rounds match these dates and setup.')};});
   return result;
 }

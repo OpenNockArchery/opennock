@@ -21,7 +21,7 @@ const commandSchema=z.discriminatedUnion('action',[
 ]);
 type Session={generation:number;owner:string;id:string;expires:number;version:number;finished:number;body:string};
 type DB=D1Database;
-const linkedError='This code is unavailable. Check the code and workspace, or ask the scorer for a new one.';
+const linkedError='This code doesn’t work here. Check it, or ask the scorer for a new one.';
 function fail(message:string,status:400|403|404|409|410|413|429=400):never{throw new HTTPException(status,{message});}
 const unavailable=()=>fail(linkedError,404);
 const changed=()=>fail('This practice changed on another device. Your local scores have been kept.',409);

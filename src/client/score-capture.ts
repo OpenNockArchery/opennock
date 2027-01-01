@@ -50,7 +50,7 @@ export class ScoreCaptureQueue {
   }
   /** A new key and state come only from a successful unlock. No old vault is revived. */
   attach(vault:CaptureVault){
-    if(vault.state.bootstrap.user.id!==this.identity.userId||vault.state.bootstrap.siteId!==this.identity.siteId)throw new Error('These unsaved changes belong to another device account or workspace.');
+    if(vault.state.bootstrap.user.id!==this.identity.userId||vault.state.bootstrap.siteId!==this.identity.siteId)throw new Error('These unsaved changes belong to another account or club.');
     if(this.vault&&this.vault!==vault)throw new Error('Finish locking the original device account before reopening its unsaved changes.');
     this.vault=vault;this.paused=false;this.publish();
   }
@@ -78,11 +78,11 @@ export class ScoreCaptureQueue {
     this.listeners.forEach(listener=>listener());
   }
   enqueue(intent:CaptureIntent):void {
-    if(this.paused||!this.vault)throw new Error('Unlock the original device account before entering a score.');
+    if(this.paused||!this.vault)throw new Error('Unlock this device before entering a score.');
     const key=scoreRecordKey(intent.context),last=this.pending.at(-1);
     // Disabled controls may not have rendered yet. Retain such a tap rather
     // than silently dropping it, and require review before another write.
-    if(last&&scoreRecordKey(last.context)!==key&&!this.failure)this.failure='The displayed scoring record changed during saving. This new tap has not been saved. Review every retained archer and end below before retrying.';
+    if(last&&scoreRecordKey(last.context)!==key&&!this.failure)this.failure='The archer or end changed while saving, so your last tap isn’t saved. Check each archer and end below before you retry.';
     const predecessor=[...this.pending].reverse().find(item=>scoreRecordKey(item.context)===key);
     const previous=this.vault.state.records[key]?.score??intent.initial;
     this.pending.push({...intent,id:crypto.randomUUID(),context:structuredClone(intent.context),initial:structuredClone(intent.initial),expected:{revision:previous.revision,lastOperationId:previous.lastOperationId},predecessor});

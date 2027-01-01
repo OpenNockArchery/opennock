@@ -108,7 +108,7 @@ export function RoundOverview(props:Props){
    <div className="order-coverage" data-partial={order.arrows!==order.expectedArrows}>
     <b>Shooting order · {order.ends} of {order.expectedEnds} ends</b>
     <span>{order.arrows} of {order.expectedArrows} arrows{sources.length?' · '+sources.join(', '):''}</span>
-    {unverified.length>0&&<span>Order recorded by one keeper only · {unverified.length} {unverified.length===1?'end':'ends'}</span>}
+    {unverified.length>0&&<span>Order recorded by one scorer only · {unverified.length} {unverified.length===1?'end':'ends'}</span>}
     {omitted.length===1&&<span>End {omitted[0].end} · {omitted[0].reason}</span>}
     {omitted.length>1&&<details><summary>{omitted.length} received ends excluded from order</summary>
      {omitted.map(e=><p key={e.end}>End {e.end} · {e.reason}</p>)}
@@ -116,7 +116,7 @@ export function RoundOverview(props:Props){
    </div>
   </div>
   <div className="overview-status">{resultState(a.status)} · {confirmed}/{preset.ends} confirmed ends</div>
-  {!a.context.comparable&&a.knownArrows>0&&<p className="hint">{a.context.reason??'The shooting setup varies.'} Position comparisons are unavailable. Check individual ends below.</p>}
+  {!a.context.comparable&&a.knownArrows>0&&<p className="hint">{a.context.reason??'The shooting setup varies.'} Shots can’t be compared by position.</p>}
   <div className="review-charts">
    <EndPlot {...props}/>
    <section aria-label="Average by shot" className="review-positions">

@@ -26,9 +26,9 @@ const MAX_SCOPE_ROWS=2048,MAX_CHANGE_BYTES=1_800_000;
 interface MemberRow {user_id:string;name:string;email:string;roles:string;active:number;hosted_epoch:number;issuer:string;subject:string;device_login_identifier:string}
 interface ScopeRow {collection:'people'|'grants'|'cohorts'|'identities'|'clubAuthorities'|'eventAuthorities';id:string;version:number;body:string}
 interface CommandRow {actor_id:string;target_id:string;action:string;generation:number;request_hash:string;receipt:string}
-const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Workspace membership is temporarily unavailable. Retry the same request.');
-const denied=()=>new HostedEnrollmentError(403,'identity-required','Current workspace owner access is required.');
-const conflict=(message='Membership or workspace permissions changed. Review the current state before retrying.')=>new HostedEnrollmentError(409,'command-conflict',message);
+const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Members aren’t available right now. Try again shortly.');
+const denied=()=>new HostedEnrollmentError(403,'identity-required','Only the workspace owner can do this.');
+const conflict=(message='Something changed in this workspace. Review it again before you try again.')=>new HostedEnrollmentError(409,'command-conflict',message);
 function parse<T>(schema:z.ZodType<T>,input:unknown):T {const result=schema.safeParse(input);if(!result.success)throw new HostedEnrollmentError(400,'invalid-request','The membership request is invalid.');return result.data;}
 async function safe<T>(work:()=>Promise<T>):Promise<T>{try{return await work();}catch(error){if(error instanceof HostedEnrollmentError)throw error;throw unavailable();}}
 const markerGate='EXISTS(SELECT 1 FROM mutations WHERE id=?)';
@@ -67,7 +67,7 @@ async function scopes(env:Env,state:Site,userId:string){
   OR (collection='cohorts' AND EXISTS(SELECT 1 FROM json_each(body,'$.coachIds') WHERE value=?))
   OR (collection IN ('clubAuthorities','eventAuthorities') AND json_extract(body,'$.userId')=? AND json_extract(body,'$.revoked')=0)
   OR (collection='identities' AND id=?)) ORDER BY collection,id LIMIT ?`).bind(state.generation,userId,userId,userId,userId,userId,userId,MAX_SCOPE_ROWS+1).all<ScopeRow>();
- if(result.success!==true)throw unavailable();if(result.results.length>MAX_SCOPE_ROWS)throw conflict('This member has too many access links for one bounded review. No changes were made.');return result.results;
+ if(result.success!==true)throw unavailable();if(result.results.length>MAX_SCOPE_ROWS)throw conflict('This member has too much access to review at once. Nothing was changed.');return result.results;
 }
 function impact(rows:ScopeRow[],userId:string):HostedMemberImpact{
  const result:HostedMemberImpact={activeGrantIds:[],coachPersonIds:[],guardianPersonIds:[],cohortIds:[],clubAuthorityIds:[],eventAuthorityIds:[]};
@@ -75,7 +75,7 @@ function impact(rows:ScopeRow[],userId:string):HostedMemberImpact{
  return result;
 }
 async function review(env:Env,user:User,userId:string){
- parse(key,userId);const {config,state,ownerId}=await context(env,user),row=await readMember(env,config,state,userId);if(!row)throw new HostedEnrollmentError(403,'identity-required','This workspace member is unavailable.');
+ parse(key,userId);const {config,state,ownerId}=await context(env,user),row=await readMember(env,config,state,userId);if(!row)throw new HostedEnrollmentError(403,'identity-required','This member wasn’t found.');
  const links=await scopes(env,state,userId),value={...scope(config,state,ownerId),member:member(row,ownerId),impact:impact(links,userId)};
  const reviewHash=await hash(JSON.stringify({value,links}));return {config,state,row,links,value:{...value,reviewHash}};
 }
@@ -114,7 +114,7 @@ async function changes(rows:ScopeRow[],target:HostedMember,commandId:string,acto
   const indexed=body as unknown as {eventId?:string;entryId?:string;keeperId?:string};result.push({collection:row.collection,id:row.id,version:row.version+1,body,eventId:indexed.eventId??null,entryId:indexed.entryId??null,keeperId:indexed.keeperId??null});
  }
  if(!rows.some(row=>row.collection==='identities'))result.push({collection:'identities',id:target.userId,version:1,body:{id:target.userId,name:target.name,email:target.email,roles:target.roles},eventId:null,entryId:null,keeperId:null});
- const encoded=JSON.stringify(result);if(new TextEncoder().encode(encoded).byteLength>MAX_CHANGE_BYTES)throw conflict('This access review exceeds the transaction size limit. No changes were made.');return encoded;
+ const encoded=JSON.stringify(result);if(new TextEncoder().encode(encoded).byteLength>MAX_CHANGE_BYTES)throw conflict('This member has too much access to change at once. Nothing was changed.');return encoded;
 }
 
 export async function changeHostedMember(env:Env,user:User,input:unknown):Promise<HostedMemberReceipt>{return safe(async()=>{
@@ -124,8 +124,8 @@ export async function changeHostedMember(env:Env,user:User,input:unknown):Promis
  const prior=await readReceipt();if(prior)return verify(prior);
  const reviewed=await review(env,user,value.userId),{state,config,row,links}=reviewed;
  if(initial.state.generation!==state.generation||value.expectedGeneration!==state.generation||value.expectedRevision!==state.revision||value.expectedMemberEpoch!==row.hosted_epoch||value.reviewHash!==reviewed.value.reviewHash)throw conflict();
- if(value.userId===user.id)throw conflict('The current owner cannot be removed or have roles changed here. Transfer ownership first.');
- if(value.action==='restore'?row.active===1:row.active!==1)throw conflict(value.action==='restore'?'This member is already active.':'This member is inactive. Use an explicit restoration review.');
+ if(value.userId===user.id)throw conflict('The owner can’t be changed or removed here. Transfer ownership first.');
+ if(value.action==='restore'?row.active===1:row.active!==1)throw conflict(value.action==='restore'?'This member is already active.':'This member was removed. Restore their access first.');
  const nextRoles=value.roles??reviewed.value.member.roles;if(value.action==='roles'&&JSON.stringify(nextRoles)===JSON.stringify(reviewed.value.member.roles))throw conflict('Choose different roles before submitting a role change.');
  const clock=await env.DB.prepare('SELECT epoch FROM hosted_membership_clock WHERE id=1').first<{epoch:number}>();if(!clock||!Number.isSafeInteger(clock.epoch)||clock.epoch>=Number.MAX_SAFE_INTEGER)throw unavailable();
  const at=now(),mutation=id(),target:HostedMember={...reviewed.value.member,roles:nextRoles,active:value.action!=='remove',epoch:clock.epoch+1},payload=await changes(links,target,value.commandId,user,at,value.reason,fingerprint),guard=ownerGate(user,config);
@@ -152,7 +152,7 @@ export async function changeHostedMember(env:Env,user:User,input:unknown):Promis
   env.DB.prepare(`UPDATE site SET revision=(SELECT MAX(seq) FROM journal) WHERE id=1 AND ${markerGate}`).bind(mutation),
   env.DB.prepare(`INSERT INTO hosted_member_commands(command_id,actor_id,target_id,action,generation,request_hash,receipt,mutation_id,created_at) SELECT ?,?,?,?,?,?,json_set(?,'$.revision',(SELECT revision FROM site WHERE id=1)),?,? WHERE ${markerGate}`).bind(value.commandId,user.id,target.userId,value.action,state.generation,fingerprint,JSON.stringify(receipt),mutation,at,mutation)];
  const results=await env.DB.batch(statements);if(results.length!==statements.length||results.some(result=>result.success!==true)||![0,1].includes(results[0].meta.changes))throw unavailable();
- const saved=await readReceipt();if(saved)return verify(saved);throw conflict('The owner, member, workspace, or command capacity changed. Review membership before retrying.');
+ const saved=await readReceipt();if(saved)return verify(saved);throw conflict('Something changed in this workspace. Review it again before you try again.');
 });}
 
 export interface HostedOwnershipReservation {version:1;id:string;commandId:string;requestHash:string;workspaceId:string;siteId:string;generation:number;issuer:string;fromSubject:string;fromUserId:string;toSubject:string;toUserId:string;expectedOwnerEpoch:number;expectedTargetEpoch:number;expectedRevision:number;reviewHash:string;reason:string;createdAt:string}
@@ -181,7 +181,7 @@ async function ownershipOutcome(env:Env,reservation:HostedOwnershipReservation,f
  * issuer subject and supplies its retained reservation, never browser fields. */
 export async function readHostedOwnershipOutcome(env:Env,input:HostedOwnershipReservation):Promise<HostedOwnershipOutcome|null>{return safe(async()=>{const {reservation,fingerprint}=await transferContext(env,input);return ownershipOutcome(env,reservation,fingerprint);});}
 export async function reviewHostedOwnership(env:Env,user:User,targetId:string){return safe(async()=>{
- const result=await review(env,user,targetId),from=await readMember(env,result.config,result.state,user.id),to=result.row;if(!from||to.active!==1||!parse(roles,JSON.parse(to.roles)).includes('admin')||to.user_id===user.id)throw conflict('Choose a different active workspace administrator as the next owner.');
+ const result=await review(env,user,targetId),from=await readMember(env,result.config,result.state,user.id),to=result.row;if(!from||to.active!==1||!parse(roles,JSON.parse(to.roles)).includes('admin')||to.user_id===user.id)throw conflict('Choose another admin as the new owner.');
  const current=await context(env,user);if(current.state.generation!==result.state.generation||current.state.revision!==result.state.revision)throw conflict();
  return {review:result.value,from:{userId:from.user_id,issuer:from.issuer,subject:from.subject,epoch:from.hosted_epoch},to:{userId:to.user_id,issuer:to.issuer,subject:to.subject,epoch:to.hosted_epoch}};
 });}

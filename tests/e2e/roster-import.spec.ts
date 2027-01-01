@@ -26,14 +26,14 @@ test('worksheet selection, eligible-row confirmation and repeat import preserve 
   await page.getByLabel('Roster file').setInputFiles({name:'roster.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(bytes)});
   await expect(page.getByRole('combobox',{name:'Worksheet',exact:true})).toHaveValue('');
   await page.getByRole('combobox',{name:'Worksheet',exact:true}).selectOption({label:'Members (6 data rows)'});
-  await page.getByLabel('Source identity',{exact:true}).fill(source);
+  await page.getByLabel('Source name',{exact:true}).fill(source);
   await page.getByRole('combobox',{name:'ID column',exact:true}).selectOption('Member ID');
   await expect(page.getByRole('cell',{name:'00007',exact:true})).toBeVisible();
   await expect(page.getByText('6 rows reviewed; 4 excluded.',{exact:false})).toBeVisible();
   const people=async()=>(await json<Bootstrap>(client,'/bootstrap')).people.filter(person=>person.source===source);
   expect(await people()).toHaveLength(0);
-  await page.getByRole('button',{name:'Review with server',exact:true}).click();
-  await expect(page.getByText('Server review: create 2, update 0, unchanged 0, exclude 4.',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Review import',exact:true}).click();
+  await expect(page.getByText('Create 2, update 0, unchanged 0, exclude 4.',{exact:false})).toBeVisible();
   expect(await people()).toHaveLength(0);
   const confirm=page.getByRole('button',{name:'Confirm import of 2 eligible people',exact:true});
   await expect(confirm).toBeEnabled();
@@ -41,8 +41,8 @@ test('worksheet selection, eligible-row confirmation and repeat import preserve 
   await expect(page.getByRole('status').filter({hasText:'Import received:'})).toContainText('Import received: created 2; updated 0; unchanged 0; excluded 4.');
   const imported=await people(),identities=imported.map(person=>[person.externalId,person.id]).sort();
   expect(imported.map(person=>person.externalId).sort()).toEqual(['00007','00010']);
-  await page.getByRole('button',{name:'Review with server',exact:true}).click();
-  await expect(page.getByText('Server review: create 0, update 0, unchanged 2, exclude 4.',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Review import',exact:true}).click();
+  await expect(page.getByText('Create 0, update 0, unchanged 2, exclude 4.',{exact:false})).toBeVisible();
   await confirm.click();
   await expect(page.getByRole('status').filter({hasText:'Import received:'})).toContainText('Import received: created 0; updated 0; unchanged 2; excluded 4.');
   expect((await people()).map(person=>[person.externalId,person.id]).sort()).toEqual(identities);

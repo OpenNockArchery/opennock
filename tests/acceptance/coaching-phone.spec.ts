@@ -18,7 +18,7 @@ test('coaching opens straight on an archer, goal or note and keeps typing betwee
   for(const part of [season,detail,comparison,tracker,goals])await expect(part).toBeVisible({visible:part===shown});
  };
  await page.goto('/');await enter();await nav('Coaching');await box('Archer').selectOption(f.first.id);
- const endNote=page.getByRole('textbox',{name:'Note',exact:true}),target=page.getByRole('spinbutton',{name:'Target',exact:true}),chooser=box('Goal to create or revise');
+ const endNote=page.getByRole('textbox',{name:'Note',exact:true}),target=page.getByRole('spinbutton',{name:'Target',exact:true}),chooser=box('Choose a goal');
  if(!phone){
   // Wider screens keep everything on one page.
   await expect(sections).toBeHidden();await expect(page.getByRole('navigation',{name:'Progress views'})).toBeVisible();

@@ -62,7 +62,7 @@ export function SeasonOverview({onSeason,data,archerId,vault,openRound,goals,his
     <option value="custom">Custom dates</option>
    </select></Field>
    <Field label="Shooting setup"><select value={result?.key??''} disabled={!result||!result.contexts.size&&!selected.setup} onChange={e=>change({setup:e.target.value})}>
-    {!context&&<option value={selected.setup}>{selected.setup?'Setup unavailable':'No captured setup'}</option>}
+    {!context&&<option value={selected.setup}>{selected.setup?'Setup unavailable':'No setup recorded'}</option>}
     {Array.from(result?.contexts??[],([id,c])=><option key={id} value={id}>{contextLabel(c)} · {c.format.name} v{c.setup.presetVersion}</option>)}
    </select></Field>
    <Field label="Scoring mode"><select value={selected.mode} onChange={e=>change({mode:e.target.value as SeasonSelection['mode']})}>
@@ -84,7 +84,7 @@ export function SeasonOverview({onSeason,data,archerId,vault,openRound,goals,his
      {context?.setup.face==='Not specified'&&<p className="hint">Compare this round only with others that have no target face listed.</p>}
      {included.length?<Trend key={scope} rows={included} open={openRound}/>:<div className="season-empty">
       <h3>No qualifying scores</h3>
-      <p>{selected.mode==='double'?'Only rounds with two matching records under a double-scoring policy count here.':'Complete a recorded practice or publish a competition result to start this history.'}</p>
+      <p>{selected.mode==='double'?'Only rounds with two matching records count here.':'Finish a practice or publish competition results to see scores here.'}</p>
       {selected.setup&&!context&&<button onClick={()=>change({setup:''})}>Show available setups</button>}
      </div>}
      {last&&<div className="season-latest">
@@ -93,8 +93,8 @@ export function SeasonOverview({onSeason,data,archerId,vault,openRound,goals,his
        <button onClick={()=>setCard(last.id)}>View scorecard <ChevronRight size={16}/></button></div>
      </div>}
      <details className="season-ledger"><summary>Round history · {included.length} included · {result.excluded.length} excluded</summary>
-      <p className="muted">Only complete, valid practice scores and published competition results count. We use the original setup even when the shooting order is unknown.</p>
-      <p className="hint">Check the date or setup for these rounds. Switch setups for another bow or distance.</p>
+      <p className="muted">Complete practices and published competition results count.</p>
+      <p className="hint">Switch setups to see another bow or distance.</p>
       {included.slice().reverse().map(r=><article key={r.id}>
        <div><strong>{calendarDate(r.occurredOn)} · {r.eventName} · {r.roundName}</strong><p>{modeLabel(r)} · {r.completeEnds} of {r.format.ends} ends</p></div>
        <button onClick={()=>setCard(r.id)}>{r.achievement.value} pts · Scorecard</button>
@@ -111,13 +111,13 @@ export function SeasonOverview({onSeason,data,archerId,vault,openRound,goals,his
      {!result.goals.length&&<p className="muted">Set a target or track a routine.</p>}
      {result.goals.map(({goal,value,preview,count})=>{
       const score=goal.type==='score',unit=goal.unit??'points';
-      const description=value===null?'No qualifying evidence':score?value<goal.target?(goal.target-value)+' points below goal':value===goal.target?'Goal reached':(value-goal.target)+' points above goal':value+' of '+goal.target+' complete';
+      const description=value===null?'Nothing counted yet':score?value<goal.target?(goal.target-value)+' points below goal':value===goal.target?'Goal reached':(value-goal.target)+' points above goal':value+' of '+goal.target+' complete';
       return <section className="season-goal" key={goal.id}>
        <h3>{goal.text||(score?'Score goal':goal.type==='activity'?'Practice goal':'Process goal')}</h3>
        <p>{goal.target} {unit} · Due {calendarDate(goal.due)}</p>
        <strong>{description}</strong>
        {value!==null&&<progress value={Math.max(0,Math.min(value,goal.target))} max={goal.target} aria-label={goal.text||goal.type+' goal'}/>}
-       <small>{preview?'Double-only preview':score&&goal.criteria?.doubleOnly?'Double scoring only':score?'Eligible scores':'Declared evidence'} · {count} {score?(count===1?'round':'rounds'):(count===1?'entry':'entries')} from {goal.startsOn?calendarDate(goal.startsOn):'start'}</small>
+       <small>{preview?'Double-only preview':score&&goal.criteria?.doubleOnly?'Double scoring only':score?'Eligible scores':'Logged activity'} · {count} {score?(count===1?'round':'rounds'):(count===1?'entry':'entries')} from {goal.startsOn?calendarDate(goal.startsOn):'start'}</small>
        <button onClick={()=>goals(goal.id)}>Review goal <ChevronRight size={15}/></button>
       </section>;
      })}
@@ -203,7 +203,7 @@ export function HistoryCard({row,data,open,close}:{row:SeasonRound;data:Bootstra
      <span>{end.end}</span><strong>{arrowText(arrows.marks)}</strong><strong>{end.total}</strong>
     </button>
     {arrows.unavailable&&<small>{arrows.label} · {arrows.unavailable}</small>}
-    <p>{record.slot} · {record.keeperName} · {sourceLabel(record)} · Revision {record.revision}</p>
+    <p>{record.slot} · {record.keeperName} · {sourceLabel(record)} · Version {record.revision}</p>
     <small>{shotOrderLabel(record)}</small>
     {context.status==='resolved'&&<small>{shootingPlace(data,context.visit)} · {context.setup.distance} {context.setup.unit} · {context.setup.face}</small>}
     <OriginalCard source={source}/>

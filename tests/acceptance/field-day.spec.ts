@@ -165,7 +165,7 @@ test('offline field day survives browser shutdown and a lost first delivery',asy
  try{
   await launch(0);await unlock(false);
   await click(page.locator('.connection'));
-  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
   await click(button('Close device status'));
   await choose('Group 1');
   await expect(page.locator('.archer-option')).toHaveCount(8);
@@ -208,7 +208,7 @@ test('offline field day survives browser shutdown and a lost first delivery',asy
      await screenshot('99-offline-return');
      await enter(i,end,target,2);
      await click(button('Out of order for this end'));plan(i,end,target,'order',true);
-     await expect(button('Out of order declared')).toHaveAttribute('aria-pressed','true');
+     await expect(button('Marked out of order')).toHaveAttribute('aria-pressed','true');
     }else await enter(i,end,target,i===0&&end===1?1:0);
    }
    await expect(page.getByLabel('Group progress')).toContainText('8/8 complete · 0 received');
@@ -219,8 +219,8 @@ test('offline field day survives browser shutdown and a lost first delivery',asy
   await reopen(12);await check(7,5,values(7,5));
   await current().selectOption('3');
   await check(7,3,values(7,3));
-  await expect(button('Out of order declared')).toHaveAttribute('aria-pressed','true');
-  await click(button('Out of order declared'));plan(7,3,values(7,3),'order',false);
+  await expect(button('Marked out of order')).toHaveAttribute('aria-pressed','true');
+  await click(button('Marked out of order'));plan(7,3,values(7,3),'order',false);
   await expect(button('Out of order for this end')).toHaveAttribute('aria-pressed','false');
   await expect(status()).toContainText('Saved on this device');
   await current().selectOption('5');

@@ -12,9 +12,9 @@ export type WorkspaceManifest=z.infer<typeof manifestSchema>;
 class WorkspaceError extends Error {
   constructor(readonly status:404|409|503,readonly reason:'configuration'|'unknown-origin'|'site-mismatch',message:string){super(message);}
 }
-const unavailable=()=>new WorkspaceError(503,'configuration','This workspace is temporarily unavailable. No server receipt has been issued; saved work is retained.');
+const unavailable=()=>new WorkspaceError(503,'configuration','This club isn’t available right now. Nothing was received, so your unsent work is still on your device. Try again shortly.');
 const unknown=()=>new WorkspaceError(404,'unknown-origin','This workspace is not available.');
-const mismatch=()=>new WorkspaceError(409,'site-mismatch','The workspace changed. Open the original workspace before syncing; saved work is retained.');
+const mismatch=()=>new WorkspaceError(409,'site-mismatch','Your saved work belongs to a different club. Open that club to send it.');
 const isLocal=(env:Env)=>(env.APP_ENV??env.ENVIRONMENT)==='local';
 const isApi=(request:Request)=>{const path=new URL(request.url).pathname;return path==='/api'||path.startsWith('/api/');};
 function validOrigin(value:string,local:boolean):boolean {

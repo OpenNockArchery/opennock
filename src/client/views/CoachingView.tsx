@@ -46,7 +46,7 @@ function ContextHistory({data,scores}:{data:Bootstrap;scores:ScoreEnd[]}){
   const entry=data.entries.find(row=>row.id===score.entryId);
   return [setup.bow,entry?capturedDivision(entry,setup.division):setup.division].filter(Boolean).join(' · ');
  };
- return <section className="panel stack"><h2>Recorded shooting history</h2><div className="table-wrap"><table aria-label="Recorded shooting history"><thead><tr><th>End / record</th><th>Group / lane</th><th>Bow / division</th><th>Shooting line / face</th><th>Context status</th></tr></thead><tbody>{[...scores].sort((a,b)=>a.end-b.end||a.slot.localeCompare(b.slot)).map(score=>{const context=scoreContext(data,score);return <tr key={score.id}><td>{score.end} · {score.slot}</td><td>{context.visit?shootingPlace(data,context.visit):'Unknown'}</td><td>{context.status==='resolved'?setupName(score,context.setup):'Not captured'}</td><td>{context.status==='resolved'?`${context.setup.distance} ${context.setup.unit} · ${context.setup.face}`:'Not captured'}</td><td>{score.contextReview?'Needs context review':context.status==='resolved'?'Captured':context.reason}</td></tr>;})}</tbody></table></div>{!scores.length&&<p className="muted">No received records for this entry and round.</p>}</section>;
+ return <section className="panel stack"><h2>Recorded shooting history</h2><div className="table-wrap"><table aria-label="Recorded shooting history"><thead><tr><th>End / record</th><th>Group / lane</th><th>Bow / division</th><th>Shooting line / face</th><th>Setup</th></tr></thead><tbody>{[...scores].sort((a,b)=>a.end-b.end||a.slot.localeCompare(b.slot)).map(score=>{const context=scoreContext(data,score);return <tr key={score.id}><td>{score.end} · {score.slot}</td><td>{context.visit?shootingPlace(data,context.visit):'Unknown'}</td><td>{context.status==='resolved'?setupName(score,context.setup):'Not recorded'}</td><td>{context.status==='resolved'?`${context.setup.distance} ${context.setup.unit} · ${context.setup.face}`:'Not recorded'}</td><td>{score.contextReview?'Setup needs review':context.status==='resolved'?'Recorded':context.reason}</td></tr>;})}</tbody></table></div>{!scores.length&&<p className="muted">No scores yet for this round.</p>}</section>;
 }
 // Phones show one section at a time. Every section stays mounted, so typing and choices survive a switch.
 type Section='season'|'round'|'notes'|'setup'|'compare'|'team'|'goals';
@@ -122,7 +122,7 @@ export function CoachingView({data,refresh,vault,freshness,initial}:ViewProps&{v
   <div>{person&&<p className="eyebrow">{coach?'Coaching and progress':'My progress'}</p>}<h1>{person?person.name+' · Progress':coach?'Coaching and progress':'My progress'}</h1></div>
   {!!people.length&&<Field label="Archer"><select value={personId} onChange={e=>{setArcherId(e.target.value);setEntryId('');setRoundId('');setEnd(1);}}>{people.map(p=><option key={p.id} value={p.id}>{names.get(p.id)}</option>)}</select></Field>}
  </header>
- {!person&&<p className="panel">Your permitted archers and recorded scores will appear here.</p>}
+ {!person&&<p className="panel">Archers and scores you can see will appear here.</p>}
  {person&&<nav className="club-nav progress-sections" aria-label="Coaching sections">
   {sections.map(([id,label])=><button key={id} type="button" aria-pressed={current===id} onClick={()=>setSection(id)}>{label}</button>)}
  </nav>}
@@ -133,7 +133,7 @@ export function CoachingView({data,refresh,vault,freshness,initial}:ViewProps&{v
   {entry&&<button onClick={()=>jump('round-review')}>Review a round</button>}
   <button onClick={()=>{setCompareScope(undefined);jump('practice-comparison');}}>Practice comparison</button>
   <button onClick={()=>jump('team-tracker')}>{coach?'Team tracker':'Saved comparisons'}</button>
-  <button onClick={()=>jump('progress-goals')}>Goals and evidence</button>
+  <button onClick={()=>jump('progress-goals')}>Goals and progress</button>
  </nav>}
  <div {...part('notes')}>{!!notes.length&&<details className="panel progress-notes" onToggle={e=>setListing(e.currentTarget.open)}><summary>Find a note · {notes.length}</summary>
   {listing&&notes.map(({note,entry,round})=><article key={note.id}><p>{note.text}</p>
@@ -148,7 +148,7 @@ export function CoachingView({data,refresh,vault,freshness,initial}:ViewProps&{v
  <div {...part('setup')}>{event&&selectedRound&&<RoundActivity key={`${event.id}:${selectedRound.id}`} data={data} eventId={event.id} round={selectedRound} refresh={refresh} vault={vault}/>}</div>
  <div {...part('round','notes','setup')}>{restriction&&<p className="notice" role="status" aria-label="Coaching privacy restriction">{restriction.reason}</p>}</div>
  <div {...part('round')}>{entry&&selectedRound&&preset&&<RoundReview compare={compareRound} openNotes={n=>{setEnd(n);jump('end-detail');}} card={card&&isSeasonRound(card)?card:undefined} key={`${entry.eventId}:${selectedRound.id}:${entry.id}`} data={data} entry={entry} round={selectedRound} preset={preset} vault={vault} selectedEnd={end} onSelectEnd={setEnd} restricted={!!restriction} freshness={freshness}/>}</div>
- <div {...part('setup')}>{entry&&selectedRound&&!restriction&&<section className="panel stack"><ClassificationHistory data={data} assignments={(data.classificationAssignments??[]).filter(a=>a.entryId===entry.id&&a.roundId===selectedRound.id).sort((a,b)=>b.sequence-a.sequence)}/><p className="muted">Reviewed classification and captured shooting history are separate. The original bow, shooting line and target face remain recorded below.</p></section>}
+ <div {...part('setup')}>{entry&&selectedRound&&!restriction&&<section className="panel stack"><ClassificationHistory data={data} assignments={(data.classificationAssignments??[]).filter(a=>a.entryId===entry.id&&a.roundId===selectedRound.id).sort((a,b)=>b.sequence-a.sequence)}/></section>}
  {entry&&selectedRound&&!restriction&&<ContextHistory data={data} scores={data.scores.filter(score=>score.entryId===entry.id&&roundIdOf(score)===selectedRound.id)}/>}</div>
  <div {...part('notes')}>{entry&&event&&selectedRound&&preset&&<section className="panel stack" id="end-detail" tabIndex={-1}>
   <div className="row spread"><h2>End detail</h2>
@@ -160,7 +160,7 @@ export function CoachingView({data,refresh,vault,freshness,initial}:ViewProps&{v
    </select></Field>
    <ArrowOrderButtons name="End detail order" control={order} choose={setArrowOrder}/>
   </div>
-  {endRestricted?<p className="notice">Both scorers need to finish and sync this end.</p>:<>
+  {endRestricted?<p className="notice">Both scorers need to finish and send this end.</p>:<>
    {sources.map(source=>{
     const s=source.record,arrows=viewArrows(source,preset,order.value);
     return <article key={s.id} className="coaching-end-source" aria-label={'Record '+s.slot+' · '+s.keeperName}>

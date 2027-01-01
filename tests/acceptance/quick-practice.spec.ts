@@ -48,7 +48,7 @@ test('private practice survives offline restart and links one card to a later ac
   expect(result.status()).toBe(200);return await result.json() as T;
  }
  await press(page.locator('.connection'));
- await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+ await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
  await press(button('Close device status'));
  await press(button('Start quick practice'));
  await expect(page.getByRole('textbox',{name:'Guest names'})).toHaveCount(0);
@@ -89,7 +89,7 @@ test('private practice survives offline restart and links one card to a later ac
  await press(button('Next Archer'));await score('9','9','M');
  await press(button('Finish practice'));await capture('03-finish');
  await press(button('Finish and lock scores'));
- await expect(page.getByText('Sharing will be available after this practice syncs.')).toBeVisible();
+ await expect(page.getByText('You can share once this practice is sent.')).toBeVisible();
  await expect(button('Share scorecard')).toHaveCount(0);
  await context.setOffline(false);
  await expect(button('Share scorecard')).toBeVisible({timeout:30000});
@@ -134,7 +134,7 @@ test('private practice survives offline restart and links one card to a later ac
   if(!await page.getByLabel('Link code').isVisible())await press(button('Scan or enter code'));
   await page.getByLabel('Link code').fill(code);await press(button('Save scorecard'));
  };
- await claim(codes[0]);await expect(page.getByRole('alert')).toContainText('unavailable');
+ await claim(codes[0]);await expect(page.getByRole('alert')).toContainText('doesn’t work here');
  if(info.project.name==='desktop-chromium'){
   // Feed the actual generated image through video frames into the production decoder.
   await page.evaluate(async src=>{
@@ -157,7 +157,7 @@ test('private practice survives offline restart and links one card to a later ac
  await expect(page.locator('.quick-card')).not.toContainText(codes[1]);
  await capture('05-linked');
  await press(button('My practices'));await expect(page.getByRole('button',{name:/My scorecard.*36 pts/})).toBeVisible();
- await claim(token);await expect(page.getByRole('alert')).toContainText('unavailable');
+ await claim(token);await expect(page.getByRole('alert')).toContainText('doesn’t work here');
  await expect(page.locator('.quick-row')).toHaveCount(1);
  expect((await boot(page)).scores).toEqual([]);
  expect(errors).toEqual([]);

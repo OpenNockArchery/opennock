@@ -111,7 +111,7 @@ test('an event is paused, postponed, cancelled and restored without losing an of
   // A new date is refused where the event is edited directly. Entries are accepted, so only Postpone may move it.
   await advanced('Events');await pick('Choose an event',eventId);
   await official.getByLabel('Date',{exact:true}).fill(newDate);await press(button(official,'Save event'));
-  const refused=official.getByRole('alert').filter({hasText:'To move the event, postpone it and choose the new date.'});
+  const refused=official.getByRole('alert').filter({hasText:'Postpone the event to move it.'});
   await expect(refused).toBeVisible();expect((await stored()).date).not.toBe(newDate);
   await refused.scrollIntoViewIfNeeded();await capture(official,'paused-date-refused');
   await go('Events');await press(button(official,'Open event '+eventName));await expect(notice(panel)).toContainText('Paused');

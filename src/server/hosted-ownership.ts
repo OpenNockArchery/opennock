@@ -16,11 +16,11 @@ const cancellationSchema=z.object({version:z.literal(1),reservationId:z.uuid(),w
 export type HostedOwnershipOutcome={status:'transferred';receipt:HostedOwnershipReceipt}|{status:'cancelled';receipt:HostedOwnershipCancellation};
 export type HostedOwnershipRecord={status:'reserved';reservation:HostedOwnershipReservation}|({reservation:HostedOwnershipReservation}&HostedOwnershipOutcome);
 const outcomeSchema=z.discriminatedUnion('status',[z.object({status:z.literal('transferred'),receipt:receiptSchema}).strict(),z.object({status:z.literal('cancelled'),receipt:cancellationSchema}).strict()]);
-const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Workspace ownership is temporarily unavailable. Retry the original transfer.');
-const conflict=()=>new HostedEnrollmentError(409,'command-conflict','Workspace ownership or this transfer changed. Review the original transfer.');
-const denied=()=>new HostedEnrollmentError(403,'identity-required','The verified account that started this transfer is required.');
+const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Ownership transfers aren’t available right now. Try again shortly.');
+const conflict=()=>new HostedEnrollmentError(409,'command-conflict','This transfer changed. Check its result.');
+const denied=()=>new HostedEnrollmentError(403,'identity-required','Sign in with the account that started this transfer.');
 const invalid=()=>new HostedEnrollmentError(400,'invalid-request','The ownership transfer request is invalid.');
-const capacity=()=>new HostedEnrollmentError(503,'capacity','Ownership transfer capacity is unavailable. Retry the same transfer after reviewing pending transfers.');
+const capacity=()=>new HostedEnrollmentError(503,'capacity','There are too many unfinished transfers. Finish or cancel one, then try again.');
 async function safe<T>(work:()=>Promise<T>):Promise<T>{try{return await work();}catch(error){if(error instanceof HostedEnrollmentError)throw error;throw unavailable();}}
 function parse<T>(schema:z.ZodType<T>,input:unknown):T{const result=schema.safeParse(input);if(!result.success)throw invalid();return result.data;}
 function actorFor(ctx:DirectoryContext,input:HostedActor){

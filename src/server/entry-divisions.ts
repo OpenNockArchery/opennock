@@ -87,7 +87,7 @@ async function anyAccess(env:Env,user:User,eventId:string){
   try{return await authorizeEventAction(env.DB,state,user,eventId,action);}
   catch(error){if(!(error instanceof HTTPException)||error.status!==403)throw error;}
  }
- return deny('Current permission is required for this event action.',403);
+ return deny('You don’t have permission to do this for this event.',403);
 }
 export async function readMissingDivisions(env:Env,user:User,eventId:string,input:unknown):Promise<MissingDivisions>{
  const query=z.object({entryId:key.optional()}).strict().safeParse(input);if(!query.success)deny('Choose a valid entry.',400);

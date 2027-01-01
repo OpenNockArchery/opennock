@@ -49,7 +49,7 @@ describe('the command an official sends',()=>{
   const receipt={...scope,revision:12,eventId:'open',commandId:command.commandId,kind:'event-hold',submitted:command,result:{hold:{state:'postponed',newDate:'2027-01-09'},date:'2027-01-09',version:5}};
   expect(checkedHoldReceipt(receipt,scope,command).result.version).toBe(5);
   for(const changed of [{siteId:'other'},{eventId:'other'},{commandId:crypto.randomUUID()},{submitted:{...command,kind:'other'}},{result:{...receipt.result,version:6}},{result:{...receipt.result,hold:null}},{result:{...receipt.result,date:'2026-12-12'}}])
-   expect(()=>checkedHoldReceipt({...receipt,...changed},scope,command)).toThrow('could not be verified');
+   expect(()=>checkedHoldReceipt({...receipt,...changed},scope,command)).toThrow('Couldn’t confirm this');
  });
 });
 

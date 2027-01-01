@@ -9,7 +9,7 @@ export type DivisionReceipt=EventCommandReceipt<AddDivisionInput,AddDivisionResu
 export type DivisionCommand=EventCommand<AddDivisionInput>&{kind:DivisionChange};
 export interface DivisionDraft extends EventDraftBase {values:Record<string,string>}
 export const divisionsPath=(eventId:string,entryId?:string)=>'/event-management/'+encodeURIComponent(eventId)+'/operations/divisions'+(entryId?'?entryId='+encodeURIComponent(entryId):'');
-function fail():never{throw new Error('The division response could not be verified. Your draft is kept.');}
+function fail():never{throw new Error('Couldn’t confirm this. Your changes are kept on this device. Try again.');}
 /** A part-recorded division is the only valid answer, so it always wins over typed text. */
 export const divisionValue=(row:MissingDivision,values:Record<string,string>)=>(row.known??values[row.id]??'').trim();
 export const chosenDivisions=(rows:readonly MissingDivision[],values:Record<string,string>)=>rows.filter(row=>row.status==='ready'&&divisionValue(row,values));

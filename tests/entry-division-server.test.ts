@@ -409,7 +409,7 @@ describe('correcting an added division',()=>{
  it('stays out of a moved setup unless an official names a different one',async()=>{
   const f=await visitingArcherFixture();
   await f.enter('');await f.post(f.admin,path,await fill(f,typo,false));await f.assign();
-  const equipment=(reply:{warnings:string[]})=>reply.warnings.some(text=>text.includes('Equipment readiness'));
+  const equipment=(reply:{warnings:string[]})=>reply.warnings.some(text=>text.includes('Check their equipment again'));
   // The official saves the division as shown, or leaves it alone.
   for(const division of ['Opne Recurve',' Opne Recurve ','']){
    const reply=await move(f,recurve.id,{division});

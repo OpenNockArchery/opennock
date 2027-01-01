@@ -23,7 +23,7 @@ export function validateRosterRows(input:unknown):{rows:RosterRow[];decisions:Ro
     if(!raw||typeof raw!=='object')reasons.push('This row is not a valid record.');
     if((lineNumbers.get(row)??0)>1)reasons.push('Source row number is duplicated.');
     if(raw?.row!==undefined&&(!Number.isInteger(raw.row)||raw.row<1||raw.row>1001))reasons.push('Source row number must be between 1 and 1,001.');
-    if(!externalId)reasons.push('A stable text ID is required.');
+    if(!externalId)reasons.push('Each row needs an ID.');
     else if(externalId.length>200||control.test(externalId))reasons.push('The ID must contain at most 200 plain text characters.');
     if((ids.get(externalId)??0)>1)reasons.push('This ID appears more than once, so each of its rows is left out.');
     if(!name||name.length>200||control.test(name))reasons.push('Name must contain 1–200 plain text characters.');

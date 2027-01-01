@@ -54,13 +54,13 @@ export async function spectatorHandout(input:{name:string;date:string;status:str
   const title=input.titleImage??renderHandoutTitle(input.name),titleImage=await document.embedPng(title.url);
   page.drawImage(titleImage,{x:48,y:755-title.height,width:499,height:title.height});
   let y=wrapped(`${eventWhen(input)} · ${eventStanding(input)}`,755-title.height-22,12);
-  y=wrapped('Scan the QR code or open the readable link below. No account is needed.',y-15,13);
+  y=wrapped('Scan the QR code or open the link below. No account needed.',y-15,13);
   const qr=await QRCode.toDataURL(input.url,{width:600,margin:4,errorCorrectionLevel:'M'}),image=await document.embedPng(qr);
   page.drawImage(image,{x:177.64,y:y-230,width:240,height:240});y-=250;
   y=wrapped(input.url,y,10);
-  y=wrapped('The organizer controls which results and identities appear. When live viewing is off, this link shows event information and any permitted published results.',y-24,12);
-  y=wrapped('This unlisted link can be forwarded. It grants viewing only; it does not grant scoring or access to private profiles, notes or source evidence.',y-15,12);
-  wrapped('Event details can change. Open the link for the current date and status. Replaced or revoked links and printed QR codes stop working.',y-15,12);
+  y=wrapped('This link shows event details and any results the organizer shares.',y-24,12);
+  y=wrapped('Anyone with this link can open it. It is for viewing only.',y-15,12);
+  wrapped('Event details can change, so check the link for the current date and status. If the organizer replaces or turns off the link, this code stops working.',y-15,12);
   return {bytes:await document.save(),qr};
 }
 export function downloadBytes(name:string,bytes:Uint8Array,mime:string){

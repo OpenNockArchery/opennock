@@ -49,7 +49,7 @@ it('retains site metadata for an empty projection and excludes deleted/other-gen
   sql.prepare('INSERT INTO aggregates(generation,collection,id,version,body) VALUES(?,?,?,?,?)').run(2,'people','future',1,'{}');
   expect((await rawBootstrap(db,state,user)).people).toEqual([]);
   sql.exec('UPDATE site SET generation=2');
-  await expect(rawBootstrap(db,state,user)).rejects.toThrow('generation changed');
+  await expect(rawBootstrap(db,state,user)).rejects.toThrow('data was replaced');
 });
 
 it('reads one metadata-only paper index for a batch, with no historical score scan or paper-card payload',async()=>{

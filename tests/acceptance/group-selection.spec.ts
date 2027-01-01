@@ -121,7 +121,7 @@ test('Live scoring drops vanished group and lane choices while preserving the ot
   const rows=live.locator('tbody tr'),toggle=live.locator('.live-toggle');
   await expect(rows).toHaveCount(3);
   if(await toggle.isVisible())await press(toggle);
-  const search=live.getByRole('searchbox',{name:'Find an entry'});
+  const search=live.getByRole('searchbox',{name:'Find an archer'});
   const lanes=live.getByRole('combobox',{name:'Lane',exact:true}),groups=live.getByRole('combobox',{name:'Group',exact:true});
   await search.fill('Alex');
   await groups.selectOption({label:'Individual'});await lanes.selectOption({label:'North'});

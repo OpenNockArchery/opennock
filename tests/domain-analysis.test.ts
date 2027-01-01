@@ -83,7 +83,7 @@ describe('independently calculated round diagnostics', () => {
     expect(result.halves.first!.total).toBe(18);
     expect(result.halves.second!.total).toBe(30);
     expect(result.halves.difference).toBeNull();
-    expect(result.halves.reason).toContain('Unequal');
+    expect(result.halves.reason).toContain('different lengths');
   });
   it('uses an identified partner sequence when only that source records actual order', () => {
     const a = round(fixture, { orderKnown: false }), b = round(fixture, { slot: 'B', keeperId: 'b', keeperName: 'B' });
@@ -99,7 +99,7 @@ describe('independently calculated round diagnostics', () => {
     const result = analyzeRound([...a, ...b], preset, { recordPolicy: 'double' });
     expect(result).toMatchObject({ total: 91, eligible: true, complete: true });
     expect(result.pairedPosition.pairs).toBe(3);
-    expect(result.excludedEnds[0].reason).toContain('Conflicting');
+    expect(result.excludedEnds[0].reason).toContain('different shooting orders');
     expect(result.shotPositions[0]).toEqual({position:1,arrows:3,mean:17/3});
   });
 });

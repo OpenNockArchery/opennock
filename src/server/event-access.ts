@@ -13,7 +13,7 @@ export interface EventAccessContext {
 /** Better Auth D1 stores canonical ISO dates; retained local numeric epochs are
  * also supported. Malformed or absent expiry is never an active session. */
 export const sessionExpiry=`CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER) WHEN typeof(s.expiresAt)='text' THEN julianday(s.expiresAt)>julianday('now') ELSE 0 END`;
-function denied():never{throw new HTTPException(403,{message:'Current permission is required for this event action.'});}
+function denied():never{throw new HTTPException(403,{message:'You don’t have permission to do this for this event.'});}
 function changed():never{throw new HTTPException(409,{message:'The event or permissions changed. Refresh and review before continuing.'});}
 const sameState=(a:Site,b:Site)=>a.site_id===b.site_id&&a.generation===b.generation&&a.revision===b.revision;
 

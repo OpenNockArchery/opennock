@@ -9,7 +9,7 @@ test('someone signing in to a club can reset their account password and carry on
  await page.route('**/api/hosted/session',route=>route.fulfill({json:{user:null,signupEnabled:true,canCreateWorkspace:false,passwordEmail:true}}));
  await page.route('**/api/hosted/password-code**',route=>{
   const path=new URL(route.request().url()).pathname;posts.push({path,body:route.request().postDataJSON()});
-  if(path.endsWith('/redeem')&&refuse){refuse=false;return route.fulfill({status:400,json:{error:'That code didn’t work. Check the newest email, or ask for a new code.'}});}
+  if(path.endsWith('/redeem')&&refuse){refuse=false;return route.fulfill({status:400,json:{error:'That code didn’t work. Use the one in the newest email, or ask for a new code.'}});}
   return route.fulfill({json:path.endsWith('/redeem')?{ok:true,signedOut:false}:{ok:true}});
  });
  await page.route('**/api/auth/sign-in/email',route=>{posts.push({path:'/api/auth/sign-in/email',body:route.request().postDataJSON()});return route.fulfill({json:{}});});
@@ -27,7 +27,7 @@ test('someone signing in to a club can reset their account password and carry on
  await field('Code from the email').fill('123 456');await field('New password').fill('synthetic-New7!');await field('New password again').fill('synthetic-New7!');
  await press('Save new password');await expect(page.getByRole('alert')).toContainText('That code didn’t work.');await capture('account-wrong-code');
  await press('Save new password');await expect(page.getByRole('heading',{name:'Password changed',exact:true})).toBeFocused();
- await expect(page.getByText('Any club still open signs out within 15 minutes.')).toBeVisible();await expect(page.getByText('The password that opens saved work on a device hasn’t changed.')).toBeVisible();
+ await expect(page.getByText('Other devices may stay signed in for up to 15 minutes.')).toBeVisible();await expect(page.getByText('Your password for this device hasn’t changed.')).toBeVisible();
  await capture('account-changed');await press('Go to sign in');
  await expect(field('Email')).toHaveValue(email);await field('Account password').fill('synthetic-New7!');await press('Sign in');
  await expect(page.getByRole('heading',{name:'Back to the club',exact:true})).toBeVisible();expect(new URL(page.url()).search).toBe('?'+query);
@@ -53,6 +53,6 @@ test('someone who hasn’t confirmed their email can ask for the link again',asy
  await expect(page.getByRole('alert')).toContainText('Confirm your email before you sign in.');await press('Send the email again');
  await expect(page.getByRole('status')).toContainText('look for a new email');await expect(page.getByRole('button',{name:/^Send it again in \d+s$/})).toBeDisabled();await capture('account-unconfirmed');
  await press('Create an adult account');await field('Your name').fill('Mia Member');await field('Email').fill(email);await field('Account password').fill('synthetic-New7!');await press('Create account');
- await expect(page.getByText('Check your email to verify your account')).toBeVisible();await press('Send the email again');await expect(page.getByText('look for a new email')).toBeVisible();await capture('account-confirm-sent');
+ await expect(page.getByText('Open the link in your email to confirm your account')).toBeVisible();await press('Send the email again');await expect(page.getByText('look for a new email')).toBeVisible();await capture('account-confirm-sent');
  expect(asked).toEqual([{email},{email}]);
 });

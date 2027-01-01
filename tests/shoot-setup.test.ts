@@ -12,7 +12,7 @@ afterEach(()=>{vi.restoreAllMocks();});
 it('refuses to issue a grant once the practice scoring window has ended',()=>{
  const {input,data}=fixture();
  vi.mocked(Date.now).mockReturnValue(Date.parse('2026-12-03T23:59:59.000Z'));
- expect(()=>buildShootSetupPlan(input,data)).toThrow('future scoring access');
+ expect(()=>buildShootSetupPlan(input,data)).toThrow('today or a later date');
 });
 const checkScorers=async({personIds,...scope}:PracticeScorerRequest)=>({...scope,people:personIds.map(personId=>({personId}))});
 function fixture(){
@@ -61,9 +61,9 @@ describe('guided shoot commands',()=>{
   const plan=buildShootSetupPlan(input,data),grants=plan.steps.filter(isPreparation).filter(s=>s.body.kind==='task-save').map(s=>s.body.input as {userId:string;keeperId:string;slot:string;entryIds:string[]});
   expect(grants).toHaveLength(2);expect(grants.map(g=>g.slot)).toEqual(['A','B']);expect(grants[0].entryIds).toEqual(grants[1].entryIds);expect(grants.map(g=>g.userId)).toEqual(['scorer-a','scorer-b']);
   expect(grants.every(g=>g.userId===g.keeperId)).toBe(true);
-  expect(()=>buildShootSetupPlan({...input,secondScorerId:'scorer-a'},data)).toThrow('distinct');
-  expect(()=>buildShootSetupPlan({...input,participants:[{...input.participants[0],personId:'missing'}]},data)).toThrow('existing archer');
-  expect(()=>buildShootSetupPlan({...input,scorers:[{id:'scorer-a',name:'Alice'}]},data)).toThrow('distinct');
+  expect(()=>buildShootSetupPlan({...input,secondScorerId:'scorer-a'},data)).toThrow('Choose a second scorer');
+  expect(()=>buildShootSetupPlan({...input,participants:[{...input.participants[0],personId:'missing'}]},data)).toThrow('choose the archer and bow again');
+  expect(()=>buildShootSetupPlan({...input,scorers:[{id:'scorer-a',name:'Alice'}]},data)).toThrow('Choose a second scorer');
  });
  it('adds a selected bow to a versioned profile without changing its other fields',()=>{
   const {data,input}=fixture();input.participants=input.participants.slice(0,1);
@@ -79,7 +79,7 @@ describe('guided shoot commands',()=>{
   const {data,input}=fixture();delete data.clubs;
   let plan=buildShootSetupPlan(input,data);const save=vi.fn(async(value:ShootSetupPlan)=>{plan=structuredClone(value);});
   const read=vi.fn(async(path:string)=>path==='/event-management/options'?{siteId:plan.siteId,generation:plan.generation,revision:10,canCreate:true,clubs:[],presets:[]}:path==='/admin/users'?{users:eligibleUsers(plan)}:{siteId:plan.siteId,generation:plan.generation,presets:[]});
-  const post=vi.fn();await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('selected club');expect(post).not.toHaveBeenCalled();
+  const post=vi.fn();await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('This club or your access changed');expect(post).not.toHaveBeenCalled();
  });
  it('narrows a full club-list record to the exact managed host reference',()=>{
   const {data,input}=fixture();
@@ -115,7 +115,7 @@ describe('durable guided setup runner',()=>{
  });
  it('never overwrites a conflicting preset identity',async()=>{
   const {data,input}=fixture();const plan=buildShootSetupPlan(input,data),read=reads(plan,()=>[{...preset(plan),distance:30}]),post=vi.fn(),save=vi.fn();
-  await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('different rules');expect(post).not.toHaveBeenCalled();
+  await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('scoring format changed');expect(post).not.toHaveBeenCalled();
  });
  it('reconciles an ambiguous profile update and refuses to overwrite a changed profile',async()=>{
   const {data,input}=fixture();input.participants=input.participants.slice(0,1);
@@ -127,12 +127,12 @@ describe('durable guided setup runner',()=>{
   await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('Stop at preset');
   expect(plan.steps[0]).toMatchObject({kind:'person',done:true});expect(post.mock.calls.filter(([path])=>path==='/admin/people')).toHaveLength(1);
   const changed=buildShootSetupPlan(input,data),stale=vi.fn(async(path:string)=>path==='/bootstrap'?{siteId:changed.siteId,generation:changed.generation,people:[{...data.people[0],name:'Updated name',_version:4}],presets:[]} :path==='/admin/users'?{users:eligibleUsers(changed)}:{siteId:changed.siteId,generation:changed.generation,revision:10,canCreate:true,clubs:[changed.club],presets:[]});
-  const unsafe=vi.fn();await expect(runShootSetupPlan(changed,{checkScorers,read:stale,post:unsafe,save:vi.fn()})).rejects.toThrow('identity changed');expect(unsafe).not.toHaveBeenCalled();
+  const unsafe=vi.fn();await expect(runShootSetupPlan(changed,{checkScorers,read:stale,post:unsafe,save:vi.fn()})).rejects.toThrow('name or profile changed');expect(unsafe).not.toHaveBeenCalled();
  });
  it('retains the exact pending grant when receipt scope or command is wrong',async()=>{
   const {data,input}=fixture();let plan=buildShootSetupPlan(input,data);plan={...plan,steps:plan.steps.map(s=>s.kind==='preparation'&&s.body.kind==='task-save'?s:{...s,done:true})};
   const save=vi.fn(async(value:ShootSetupPlan)=>{plan=structuredClone(value);}),read=reads(plan,()=>[preset(plan)]),post=vi.fn(async(_path:string,body:unknown)=>({siteId:'other-site',generation:plan.generation,eventId:plan.eventId,commandId:(body as {commandId:string}).commandId}));
-  await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('verified');
+  await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('Couldn’t confirm this');
   expect(plan.steps.find(s=>s.kind==='preparation'&&s.body.kind==='task-save')).toMatchObject({done:false,attempted:true});expect(plan.complete).toBe(false);
  });
  it('does not send when encrypted draft persistence fails',async()=>{
@@ -167,7 +167,7 @@ describe('durable guided setup runner',()=>{
   const save=vi.fn(async(value:ShootSetupPlan)=>{plan=structuredClone(value);});
   const read=vi.fn(async(path:string)=>path==='/bootstrap'?{siteId:plan.siteId,generation:plan.generation,revision:20,user:data.user,rounds:[activityRound(plan)],activityDeclarations:[]}:path==='/admin/users'?{users:eligibleUsers(plan)}:{siteId:plan.siteId,generation:plan.generation,revision:20,canCreate:true,clubs:[plan.club],presets:[]});
   const post=vi.fn(async(_path:string,body:unknown)=>({declaration:{...(body as object),actorId:'other',sequence:1,at,requestHash:'a'.repeat(64)}}));
-  await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('could not be verified');
+  await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('Couldn’t confirm this practice was set up');
   expect(plan.complete).toBe(false);expect(plan.steps.find(s=>s.kind==='activity')).toMatchObject({done:false,attempted:true});
  });
  it('checks permission again on a frozen retry and never sends if activity persistence fails',async()=>{
@@ -175,7 +175,7 @@ describe('durable guided setup runner',()=>{
   plan={...plan,steps:plan.steps.map(step=>step.kind==='activity'?{...step,attempted:true,body:{...step.body,expectedRevision:22}}:{...step,done:true})};
   const save=vi.fn(async(value:ShootSetupPlan)=>{plan=structuredClone(value);});
   const denied=vi.fn(async(path:string)=>path==='/event-management/options'?{siteId:plan.siteId,generation:plan.generation,revision:23,canCreate:false,clubs:[plan.club],presets:[]}:null),post=vi.fn();
-  await expect(runShootSetupPlan(plan,{checkScorers,read:denied,post,save})).rejects.toThrow('permission changed');expect(post).not.toHaveBeenCalled();
+  await expect(runShootSetupPlan(plan,{checkScorers,read:denied,post,save})).rejects.toThrow('your access changed');expect(post).not.toHaveBeenCalled();
   plan={...plan,steps:plan.steps.map(step=>step.kind==='activity'?{...step,attempted:false,body:{...step.body,expectedRevision:null}}:step)};
   const fresh=vi.fn(async(path:string)=>path==='/bootstrap'?{siteId:plan.siteId,generation:plan.generation,revision:24,user:data.user,rounds:[activityRound(plan)],activityDeclarations:[]}:path==='/admin/users'?{users:eligibleUsers(plan)}:{siteId:plan.siteId,generation:plan.generation,revision:24,canCreate:true,clubs:[plan.club],presets:[]});
   let writes=0;const failingSave=vi.fn(async(value:ShootSetupPlan)=>{writes++;if(writes===2)throw Error('Storage failed before activity');plan=structuredClone(value);});
@@ -187,7 +187,7 @@ describe('durable guided setup runner',()=>{
   const save=vi.fn(async(value:ShootSetupPlan)=>{plan=structuredClone(value);});
   const read=vi.fn(async(path:string)=>path==='/bootstrap'?{siteId:plan.siteId,generation:plan.generation,revision,user:data.user,rounds:[activityRound(plan)],activityDeclarations:[]}:path==='/admin/users'?{users:eligibleUsers(plan)}:{siteId:plan.siteId,generation:plan.generation,revision,canCreate:true,clubs:[plan.club],presets:[]});
   let original:unknown;const stale=vi.fn(async(_path:string,body:unknown)=>{original=structuredClone(body);revision=41;throw new ApiFailure('The site changed. Review activity classification before retrying.',409);});
-  await expect(runShootSetupPlan(plan,{checkScorers,read,post:stale,save})).rejects.toThrow('fresh practice declaration was saved');
+  await expect(runShootSetupPlan(plan,{checkScorers,read,post:stale,save})).rejects.toThrow('Something else changed during setup');
   const prepared=plan.steps.find(step=>step.kind==='activity');expect(prepared).toMatchObject({done:false,attempted:false,body:{expectedRevision:41,environment:'practice',occurredOn:input.date}});
   expect(prepared?.body.id).not.toBe((original as any).id);
   const retry=vi.fn(async(_path:string,body:unknown)=>({declaration:{id:(body as any).id,eventId:plan.eventId,roundId:plan.eventId,environment:'practice',occurredOn:input.date,actorId:plan.actorId,sequence:1,at,reason:'Set up a club practice shoot.',requestHash:'a'.repeat(64)}}));
@@ -199,7 +199,7 @@ describe('durable guided setup runner',()=>{
   const save=vi.fn(async(value:ShootSetupPlan)=>{plan=structuredClone(value);});
   const read=vi.fn(async(path:string)=>path==='/bootstrap'?{siteId:plan.siteId,generation:plan.generation,revision,user:data.user,rounds:[activityRound(plan)],activityDeclarations:declarations}:path==='/admin/users'?{users:eligibleUsers(plan)}:{siteId:plan.siteId,generation:plan.generation,revision,canCreate:true,clubs:[plan.club],presets:[]});
   const post=vi.fn(async()=>{revision=41;declarations=[{id:crypto.randomUUID(),eventId:plan.eventId,roundId:plan.eventId,environment:'competition',occurredOn:input.date,sequence:1,actorId:'other',at,reason:'Actual competition',requestHash:''}];throw new ApiFailure('The site changed.',409);});
-  await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('another activity declaration');
+  await expect(runShootSetupPlan(plan,{checkScorers,read,post,save})).rejects.toThrow('another activity type');
   const activity=plan.steps.find(step=>step.kind==='activity');expect(activity).toMatchObject({done:false,attempted:true,body:{expectedRevision:40}});expect(post).toHaveBeenCalledTimes(1);
  });
  it('keeps the original activity ID and revision after an uncertain response, even if the site later advances',async()=>{
@@ -271,7 +271,7 @@ describe('guided self-scoring',()=>{
   input.allowSelfScoring=true;input.scorers=[];input.participants=[a];
   expect(assignments(buildShootSetupPlan(input,data))).toMatchObject([{userId:'archer',selfScoring:true}]);
   input.participants.push({...b,scorerId:'archer'});
-  expect(()=>buildShootSetupPlan(input,data)).toThrow('chosen scoring account');
+  expect(()=>buildShootSetupPlan(input,data)).toThrow('Choose a scorer for every archer');
  });
  it('separates two bows on Record B and keeps both primary records with the other keeper',()=>{
   const {data,input,a}=linked('scorer-b');

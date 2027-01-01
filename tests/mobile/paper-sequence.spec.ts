@@ -39,11 +39,11 @@ test('paper arrow identity, sequence, Undo, and local transaction recovery on a 
   const pdf=await PDFDocument.create();pdf.addPage([300,400]).drawText('Original paper scorecard');const bytes=Buffer.from(await pdf.save());
   const upload=await owner.post('/api/evidence',{headers:{Origin:origin},multipart:{file:{name:'paper.pdf',mimeType:'application/pdf',buffer:bytes},eventId,roundId:eventId,entryId,slot:'A',kind:'scorecard'}});expect(upload.status(),await upload.text()).toBe(200);const {evidence}=await upload.json() as {evidence:{id:string;_version:number}};await json(owner,'/evidence/'+evidence.id,{_version:evidence._version,entryId,slot:'A',pages:[{page:1,status:'bound',entryId}],hold:false,keep:true});
   await page.goto('/');await signIn(page);await open(page,'Paper & photos');const view=page.getByRole('heading',{name:'Transcribe a paper record'});await expect(view).toBeVisible();
-  await page.getByRole('combobox',{name:'Paper event'}).selectOption(eventId);await page.getByRole('combobox',{name:'Paper round'}).selectOption(eventId);await page.getByRole('combobox',{name:'Paper keeper assignment'}).selectOption(grantId);await page.getByRole('combobox',{name:'Paper entry'}).selectOption(entryId);await page.getByRole('combobox',{name:'Original paper evidence'}).selectOption(evidence.id);
+  await page.getByRole('combobox',{name:'Paper event'}).selectOption(eventId);await page.getByRole('combobox',{name:'Paper round'}).selectOption(eventId);await page.getByRole('combobox',{name:'Paper scorer'}).selectOption(grantId);await page.getByRole('combobox',{name:'Paper archer'}).selectOption(entryId);await page.getByRole('combobox',{name:'Original scorecard'}).selectOption(evidence.id);
   const panel=page.locator('section').filter({has:page.getByRole('heading',{name:'Transcribe a paper record',exact:true})}).first();
   const keypad=page.getByLabel('Paper scoring keypad');
   await page.locator('.connection').tap();
-  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
   await page.getByRole('button',{name:'Close device status'}).tap();
   for(let n=1;n<=2;n++){
    await keypad.getByRole('button',{name:'9',exact:true}).tap();

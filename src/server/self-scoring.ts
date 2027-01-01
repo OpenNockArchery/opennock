@@ -156,7 +156,7 @@ export async function validateScoringAccess(env:Env,state:Site,item:Grant,entrie
   }
   const owners=await profileOwners(env.DB,state,people);
   if(scoresOwnEntry(item,people,owners)){
-    throw new HTTPException(400,{message:item.mode==='paper'?'Choose a different keeper and transcriber for this archer.':'Use a separate self-scoring assignment for the archer’s own entry.'});
+    throw new HTTPException(400,{message:item.mode==='paper'?'The scorekeeper and the person entering the paper scores must be different people.':'Use a separate self-scoring assignment for the archer’s own entry.'});
   }
   return profileGuard(state,people,owners,prior);
 }

@@ -116,7 +116,7 @@ describe('round review settings on several devices',()=>{
  it('does not mistake a save whose reply was lost for another device',async()=>{
   const f=account(),phone=memory(f);
   await phone.use(f.low(4));f.server.loseReply=true;
-  await expect(phone.sync()).rejects.toThrow('could not be reached');
+  await expect(phone.sync()).rejects.toThrow('Can’t reach the server');
   // Changed again before the retry. The first save did arrive.
   await phone.use(f.low(5));await phone.sync();
   expect(phone.offered()).toEqual([]);expect(phone.now()).toBe(5);

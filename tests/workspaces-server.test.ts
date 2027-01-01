@@ -266,7 +266,7 @@ describe('trusted workspace origin and binding boundary',()=>{
    expect((await request(env,a,progress)).status).toBe(403);
    const view=await analytics(a);
    expect(view.status).toBe('ready');
-   expect(view.excluded).toMatchObject([{...a.ref,reason:expect.stringContaining('restricted')}]);
+   expect(view.excluded).toMatchObject([{...a.ref,reason:expect.stringContaining('both scorers')}]);
    expect(view.included).toEqual([]);
    expect(view.active).toEqual([]);
    expect(view.coverage.practice).toMatchObject({archers:0,rounds:0});

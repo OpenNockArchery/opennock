@@ -78,7 +78,7 @@ test('owner enrollment, explicit sample setup, actual scoring, offline restart a
   expect(after).toEqual(before);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await page.locator('.connection').click();
-  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
   const cachedIcon=await page.evaluate(async()=>{
     const names=(await caches.keys()).filter(name=>name.startsWith('opennock-shell-'));
     if(names.length!==1)throw Error('Expected one active shell cache in this isolated fixture.');
@@ -91,8 +91,8 @@ test('owner enrollment, explicit sample setup, actual scoring, offline restart a
   await page.reload();
   await expect(page.locator('.topbar')).toBeVisible();
   await page.locator('.connection').click();
-  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Cached app assets are incomplete');
-  await expect(page.getByRole('status',{name:'Offline preparation'})).not.toContainText('Offline app prepared');
+  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('This app may not open offline');
+  await expect(page.getByRole('status',{name:'Offline preparation'})).not.toContainText('Ready to work offline');
   await page.evaluate(async saved=>{
     const cache=await caches.open(saved.cache);
     await cache.put('/icon.svg',new Response(saved.body,{headers:{'Content-Type':saved.contentType}}));
@@ -100,7 +100,7 @@ test('owner enrollment, explicit sample setup, actual scoring, offline restart a
   await page.reload();
   await expect(page.locator('.topbar')).toBeVisible();
   await page.locator('.connection').click();
-  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Offline app prepared');
+  await expect(page.getByRole('status',{name:'Offline preparation'})).toContainText('Ready to work offline');
   await page.getByRole('button',{name:'Close device status'}).click();
   await page.reload();
   await expect(page.locator('.topbar')).toBeVisible();
@@ -109,7 +109,7 @@ test('owner enrollment, explicit sample setup, actual scoring, offline restart a
   await page.getByRole('button',{name:'7',exact:true}).click();
   await expect(page.getByRole('status',{name:'Current end save status'}).filter({hasText:'Saved on this device'})).toBeVisible();
   await page.getByRole('button',{name:'Out of order for this end',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Out of order declared',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Marked out of order',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Undo',exact:true}).click();
   await expect(page.getByRole('button',{name:'Out of order for this end',exact:true})).toBeVisible();
   await reloadOffline(page);
@@ -129,7 +129,7 @@ test('owner enrollment, explicit sample setup, actual scoring, offline restart a
   await expect(page.getByRole('status',{name:'Current end save status'}).filter({hasText:'Saved on this device'})).toBeVisible();
   await page.getByRole('button',{name:/^Device and sync/}).click();
   await expect(page.getByRole('status',{name:'Delivery status'})).toContainText('1 unsynced change');
-  await expect(page.getByText(/did not return an application response/)).toBeVisible();
+  await expect(page.getByText(/Couldn’t reach Open Nock/)).toBeVisible();
   await page.route('**/api/access/reauth',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><h1>Secure access gate fixture</h1>'}));
   await page.route('**/cdn-cgi/access/login',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><h1>Secure access gate fixture</h1>'}));
   const reauthNavigation=page.waitForRequest(request=>request.isNavigationRequest()&&new URL(request.url()).pathname==='/api/access/reauth');

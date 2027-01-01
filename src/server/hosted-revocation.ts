@@ -11,7 +11,7 @@ export const HOSTED_LOGOUT_COMPLETE_MS=60*60*1000;
 /** Internal orchestration value, never a browser-provided revocation command. */
 export interface HostedRevocation {issuer:string;subject:string;version:number;receiptId:string;expiresAt:number;complete:boolean}
 interface StoredReceipt {id:string;subject:string;version:number;expires_at:number;complete:number}
-const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Hosted sign-out is temporarily unavailable. Retry to finish signing out.');
+const unavailable=()=>new HostedEnrollmentError(503,'unavailable','Sign-out didn’t finish. Try again.');
 const denied=()=>new HostedEnrollmentError(403,'identity-required','Sign in again to manage this account.');
 export const validLogoutVersion=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0&&value<Number.MAX_SAFE_INTEGER;
 function expiry(value:unknown){

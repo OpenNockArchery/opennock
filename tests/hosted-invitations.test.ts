@@ -115,7 +115,7 @@ describe('explicit hosted member acceptance',()=>{
  });
  it('retains historical accepted status and original receipt after expiry, while refusing generation changes',async()=>{
   const f=await fixture();await f.invite();const receipt=await f.accept(),current=f.snapshot();vi.setSystemTime(instant+7*86400000);expect(await f.accept()).toEqual(receipt);expect((await reviewHostedInvitation(f.env,f.actor,f.input.token)).invitation.status).toBe('accepted');expect(f.snapshot()).toEqual(current);
-  await rejected(revokeHostedInvitation(f.env,f.owner,{commandId:crypto.randomUUID(),invitationId:f.input.commandId}),409,'membership management');expect(f.snapshot()).toEqual(current);
+  await rejected(revokeHostedInvitation(f.env,f.owner,{commandId:crypto.randomUUID(),invitationId:f.input.commandId}),409,'already accepted');expect(f.snapshot()).toEqual(current);
   f.sql.exec('UPDATE site SET generation=2');await rejected(f.accept(),403);
  });
  it('refuses expired pending invitations and never appends commands for repeated revoked-token retirement',async()=>{
@@ -128,12 +128,12 @@ describe('explicit hosted member acceptance',()=>{
   const input={...f.input,commandId:crypto.randomUUID(),token:'d'.repeat(64)};await createHostedInvitation(f.env,f.owner,input);expect((await reviewHostedInvitation(f.env,f.actor,input.token)).existingUserId).toBe(first.userId);expect((await acceptHostedInvitation(f.env,f.actor,input.token,{...f.reservation,invitationId:input.commandId})).userId).toBe(first.userId);expect(count(f.sql,'user')).toBe(2);
  });
  it('never matches an existing local account by email',async()=>{
-  const f=await fixture();await f.invite();f.sql.prepare('INSERT INTO user(id,name,email,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').run(crypto.randomUUID(),'Unrelated local identity',f.actor.email,instant,instant);const before=f.snapshot();await rejected(f.accept(),409,'Email never links');expect(f.snapshot()).toEqual(before);
+  const f=await fixture();await f.invite();f.sql.prepare('INSERT INTO user(id,name,email,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').run(crypto.randomUUID(),'Unrelated local identity',f.actor.email,instant,instant);const before=f.snapshot();await rejected(f.accept(),409,'different account with your email');expect(f.snapshot()).toEqual(before);
  });
  it('reuses only the exact active binding with unchanged roles and refuses inactive membership restoration',async()=>{
   const f=await fixture();await f.invite();await f.accept();const newInput={...f.input,commandId:crypto.randomUUID(),token:'b'.repeat(64)};await createHostedInvitation(f.env,f.owner,newInput);expect((await reviewHostedInvitation(f.env,f.actor,newInput.token)).existingUserId).toBe(f.reservation.userId);
   const reservation={...f.reservation,invitationId:newInput.commandId};await acceptHostedInvitation(f.env,f.actor,newInput.token,reservation);expect(count(f.sql,'user')).toBe(2);expect(count(f.sql,'workspace_owners')).toBe(1);
-  const adminInvite={...f.input,commandId:crypto.randomUUID(),token:'c'.repeat(64),roles:['admin'] as HostedInvitationInput['roles']};await createHostedInvitation(f.env,f.owner,adminInvite);await rejected(reviewHostedInvitation(f.env,f.actor,adminInvite.token),409,'cannot change');
-  f.sql.prepare('UPDATE members SET active=0 WHERE user_id=?').run(f.reservation.userId);await rejected(reviewHostedInvitation(f.env,f.actor,adminInvite.token),409,'restoration');expect(f.sql.prepare('SELECT roles,active FROM members WHERE user_id=?').get(f.reservation.userId)).toEqual({roles:'["scorer"]',active:0});
+  const adminInvite={...f.input,commandId:crypto.randomUUID(),token:'c'.repeat(64),roles:['admin'] as HostedInvitationInput['roles']};await createHostedInvitation(f.env,f.owner,adminInvite);await rejected(reviewHostedInvitation(f.env,f.actor,adminInvite.token),409,'already a member');
+  f.sql.prepare('UPDATE members SET active=0 WHERE user_id=?').run(f.reservation.userId);await rejected(reviewHostedInvitation(f.env,f.actor,adminInvite.token),409,'access was removed');expect(f.sql.prepare('SELECT roles,active FROM members WHERE user_id=?').get(f.reservation.userId)).toEqual({roles:'["scorer"]',active:0});
  });
 });

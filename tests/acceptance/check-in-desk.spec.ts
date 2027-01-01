@@ -49,7 +49,7 @@ test('A check-in desk works through a searchable list one archer at a time',asyn
   await tick(form.getByLabel('Bow and string (required for ready)',{exact:true}));
   await tick(form.getByLabel('Equipment ready',{exact:true}));
   await press(form.getByRole('button',{name:'Save equipment check',exact:true}));
-  await expect(form.getByText('Entry equipment check received.',{exact:true})).toBeVisible();
+  await expect(form.getByText('Equipment check saved.',{exact:true})).toBeVisible();
  };
  async function layout(name:string){
   const found=await page.locator('.check-in').evaluate(root=>{
@@ -131,7 +131,7 @@ test('A check-in desk works through a searchable list one archer at a time',asyn
   await expect(notes).toHaveValue('Checked elsewhere');
   await expect(card.getByText(new RegExp('^Checked by '+owner.name+' · '))).toHaveCount(2);
   await tick(card.getByLabel('Equipment ready',{exact:true}));await press(button('Save equipment check'));
-  await expect(card.getByText('Entry equipment check received.',{exact:true})).toBeVisible();
+  await expect(card.getByText('Equipment check saved.',{exact:true})).toBeVisible();
   // An untouched form follows the other organizer without a warning.
   await toList();await open('Robin Hall');await expect(notes).toHaveValue('Checked elsewhere');await expect(card.locator('.notice')).toHaveCount(0);
   await toList();await summary('3 of 6 ready');
@@ -201,7 +201,7 @@ test('A helper with check-in access only can work through 200 entries',async({pa
  await press(card.getByLabel('Arrived',{exact:true}).locator('..'));await press(button('Save arrival'));
  await expect(card.getByText('Arrival saved.',{exact:true})).toBeVisible();
  await press(card.getByLabel('Equipment ready',{exact:true}).locator('..'));await press(button('Save equipment check'));
- await expect(card.getByText('Entry equipment check received.',{exact:true})).toBeVisible();
+ await expect(card.getByText('Equipment check saved.',{exact:true})).toBeVisible();
  await expect(card.getByText(/^Checked by Sam Helper · /)).toHaveCount(2);
  if(await button('All archers').isVisible()){
   await press(button('All archers'));await expect(target).toBeFocused();await expect(target).toBeInViewport();

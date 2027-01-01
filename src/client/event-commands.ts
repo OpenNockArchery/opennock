@@ -52,7 +52,7 @@ const hostCurrentSchema=z.object({...currentFields,...eventHostDefinitionSchema.
 const registrationCurrentSchema=z.object({...currentFields,...eventRegistrationDefinitionSchema.shape,captureLocked:z.boolean()}).strict().refine(value=>{const {id,revision,historyCount,captureLocked,...definition}=value;return revision===historyCount&&eventRegistrationDefinitionSchema.safeParse(definition).success;});
 const authorityCurrentSchema=z.object({...currentFields,...eventAuthorityDefinitionSchema.shape}).strict().refine(value=>{const {id,revision,historyCount,...definition}=value;return revision===historyCount&&eventAuthorityDefinitionSchema.safeParse(definition).success;});
 const audienceSchema=z.object({participantLive:z.boolean(),spectatorLive:z.boolean(),venueLive:z.boolean(),spectatorIdentity:z.enum(['names','numbers']),venueIdentity:z.enum(['names','numbers']),spectatorSharing:z.boolean(),venueSharing:z.boolean()}).strict();
-const fail=()=>new Error('The event response could not be verified. The original draft and command are retained.');
+const fail=()=>new Error('Couldn’t confirm this. Your changes are kept on this device. Try again.');
 function parse<T>(schema:z.ZodType<T>,value:unknown):T {const result=schema.safeParse(value);if(!result.success)throw fail();return result.data;}
 function bound<T extends EventScope>(value:T,scope:EventScope){if(value.siteId!==scope.siteId||value.generation!==scope.generation)throw fail();return value;}
 const unique=(values:{id:string}[])=>new Set(values.map(value=>value.id)).size===values.length;
@@ -86,7 +86,7 @@ export function buildEventCommand(kind:EventCommandKind,draft:EventDraft,scope:E
  if(kind==='registration'){
   const value=draft as RegistrationDraft,{setup}=value.definition,
    definition=parse(eventRegistrationDefinitionSchema,{...value.definition,setup:{...setup,division:setup.division.trim()}}),newPerson=value.newPerson?parse(personSchema,{...value.newPerson,name:value.newPerson.name.trim(),bowTypes:value.newPerson.bowTypes.map(v=>v.trim()).filter(Boolean)}):undefined;
-  if(newPerson&&(!newPerson.bowTypes.length||newPerson.id!==definition.personId||value.expectedVersion!==0))throw new Error('Review the new archer name, bow and original registration.');return {...base,definition,...(newPerson?{newPerson}:{})};
+  if(newPerson&&(!newPerson.bowTypes.length||newPerson.id!==definition.personId||value.expectedVersion!==0))throw new Error('Check the new archer’s name and bow.');return {...base,definition,...(newPerson?{newPerson}:{})};
  }
  const value=draft as EventAuthorityDraft,parsed=parse(eventAuthorityDefinitionSchema,{...value.definition,issuedSiteId:scope.siteId,issuedGeneration:scope.generation}),{issuedSiteId,issuedGeneration,...definition}=parsed;return {...base,definition};
 }
@@ -119,7 +119,7 @@ export function checkedEventHistory(input:unknown,scope:EventScope,kind:EventHis
 }
 export function mergeEventPage(previous:EventDetail,next:EventDetail,kind:'registrations'|'access'|'people'|'accounts'):EventDetail {
  if(canonicalEventValue(previous.guestProfile)!==canonicalEventValue(next.guestProfile))throw fail();
- if(previous.siteId!==next.siteId||previous.generation!==next.generation||previous.eventId!==next.eventId||previous.revision!==next.revision)throw new Error('Event data changed while loading. Refresh the event before loading more; your draft is retained.');
+ if(previous.siteId!==next.siteId||previous.generation!==next.generation||previous.eventId!==next.eventId||previous.revision!==next.revision)throw new Error('This event changed while loading. Refresh, then load more.');
  const field=kind==='access'?'authorities':kind;
  const combine=<T extends {id:string}>(a:T[],b:T[])=>{const rows=new Map(a.map(row=>[row.id,row]));for(const row of b){if(rows.has(row.id)&&canonicalEventValue(rows.get(row.id))!==canonicalEventValue(row))throw fail();rows.set(row.id,row);}return [...rows.values()];};
  return {...previous,people:combine(previous.people,next.people),accounts:combine(previous.accounts,next.accounts),[field]:combine(previous[field] as {id:string}[],next[field] as {id:string}[]),[kind+'Next']:next[(kind+'Next') as 'registrationsNext']};
@@ -135,14 +135,14 @@ export function representationLabel(value:EventRegistrationDefinition['represent
 
 /** Conflict review never converts an uncertain command into a new write. */
 export async function reviewEventDraft(kind:EventCommandKind,draft:EventDraft,scope:EventScope,read:(path:string)=>Promise<unknown>):Promise<{value:EventDraft;description:string;detail?:EventDetail;current?:RegistrationCurrent|EventAuthorityCurrent|null}>{
- if(draft.submitted&&!draft.rejection)throw new Error('The original outcome is uncertain. Retry the exact saved command to confirm its receipt.');
+ if(draft.submitted&&!draft.rejection)throw new Error('We can’t tell if your last change was saved. Retry it to check.');
  const rejectedCreate=draft.expectedVersion===0&&!!draft.submitted&&!!draft.rejection;
  if(kind==='configuration'){
-  if(rejectedCreate){const options=checkedEventOptions(await read('/event-management/options'),scope),list=checkedEventList(await read('/event-management'),scope);if(!options.canCreate||!list.canCreate)throw new Error('Current permission does not allow event creation. Your draft is retained.');if(list.events.some(row=>row.event.id===draft.id))throw new Error('This event already exists. Confirm the original command receipt before starting another change.');return {value:draft,description:'Event creation permission checked. Original event identity and intended details are retained.'};}
-  const current=checkedEventDetail(await read('/event-management/'+encodeURIComponent(draft.id)),scope,draft.id);if(!current.actions.includes('configure'))throw new Error('Current permission does not allow editing this event.');if(current.event.version<draft.expectedVersion)throw fail();
+  if(rejectedCreate){const options=checkedEventOptions(await read('/event-management/options'),scope),list=checkedEventList(await read('/event-management'),scope);if(!options.canCreate||!list.canCreate)throw new Error('You can’t create events now. Your draft is saved.');if(list.events.some(row=>row.event.id===draft.id))throw new Error('This event already exists. Refresh to check what was saved.');return {value:draft,description:'You can still create this event. Check the details before saving.'};}
+  const current=checkedEventDetail(await read('/event-management/'+encodeURIComponent(draft.id)),scope,draft.id);if(!current.actions.includes('configure'))throw new Error('You can’t edit this event now.');if(current.event.version<draft.expectedVersion)throw fail();
   // A postponed event is moved only by postponing it, so an older draft must not carry the previous day.
   const value=current.event.hold?.state==='postponed'?{...draft,definition:{...draft.definition as EventConfiguration,date:current.event.date}} as ConfigurationDraft:draft as ConfigurationDraft;
-  return {value:{...value,expectedVersion:current.event.version,...(!current.canChangeHost?{host:current.host?.host??{kind:'unknown'}}:{})},detail:current,description:`Current event: ${current.event.name}, ${current.event.date}, revision ${current.event.version}. ${registrationStatus(current.host)} ${!current.canChangeHost?'The current fixed host has replaced any conflicting draft host. ':''}Your intended editable details remain in the form.`};
+  return {value:{...value,expectedVersion:current.event.version,...(!current.canChangeHost?{host:current.host?.host??{kind:'unknown'}}:{})},detail:current,description:`Saved now: ${current.event.name}, ${current.event.date}. ${registrationStatus(current.host)} ${!current.canChangeHost?'The host can’t be changed, so the form shows the current one. ':''}Your other changes are still in the form.`};
  }
  const definition=draft.definition as EventRegistrationDefinition|EventAuthorityDefinition,eventId=definition.eventId,current=checkedEventDetail(await read('/event-management/'+encodeURIComponent(eventId)),scope,eventId);
  if(kind==='registration'&&rejectedCreate&&'newPerson'in draft&&draft.newPerson){
@@ -157,9 +157,9 @@ export async function reviewEventDraft(kind:EventCommandKind,draft:EventDraft,sc
     throw new Error('This registration already exists. Check your entries before trying again.');
    return {value:{...draft,definition:{...request,hostRef:{id:host.id,version:host.revision}}},detail:current,current:null,description:'Guest requests are open. Review your entry before sending it again.'};
   }
-  if(!current.actions.includes('register')||!current.canCreatePerson)throw new Error('Current permission does not allow adding a new archer.');
-  if(current.people.some(person=>person.id===draft.newPerson!.id)||current.registrations.some(row=>row.id===draft.id||row.personId===draft.newPerson!.id))throw new Error('This archer or registration already exists. Confirm the original command receipt before editing it.');
-  return {value:{...draft,definition:{...draft.definition,hostRef:current.host?{id:current.host.id,version:current.host.revision}:null}},detail:current,current:null,description:'New archer registration permission checked. The current event host has been recaptured for review. Original archer and entry identities are retained; the server will reject any conflicting record.'};
+  if(!current.actions.includes('register')||!current.canCreatePerson)throw new Error('You can’t add new archers now.');
+  if(current.people.some(person=>person.id===draft.newPerson!.id)||current.registrations.some(row=>row.id===draft.id||row.personId===draft.newPerson!.id))throw new Error('This archer or registration already exists. Refresh to check what was saved.');
+  return {value:{...draft,definition:{...draft.definition,hostRef:current.host?{id:current.host.id,version:current.host.revision}:null}},detail:current,current:null,description:'You can still add this archer. The entry now uses the event’s current host.'};
  }
  const targetId='personId'in definition?definition.personId:definition.userId,bow='bow'in definition?definition.bow:undefined;
  const result=checkedEventRelationship(await read(`/event-management/${encodeURIComponent(eventId)}/relationship?kind=${kind}&targetId=${encodeURIComponent(targetId)}${bow?'&bow='+encodeURIComponent(bow):''}`),scope,eventId,kind,targetId,bow),record=result.record;
@@ -167,7 +167,7 @@ export async function reviewEventDraft(kind:EventCommandKind,draft:EventDraft,sc
  if(kind==='registration'){
   const intended=(draft as RegistrationDraft).definition,registration=record as RegistrationCurrent|null,locked=registration?.captureLocked;
   const definition={...intended,entryId:registration?.entryId??intended.entryId,...(locked?{setup:registration.setup,hostRef:registration.hostRef,representation:registration.representation,representationSource:registration.representationSource}: {setup:{...intended.setup,name:result.person!.name},hostRef:current.host?{id:current.host.id,version:current.host.revision}:null}),...(!current.actions.includes('register')?{decisionReason:registration?.decisionReason??null}:{})};
-  return {value:{...draft,id:registration?.id??draft.id,expectedVersion:registration?.revision??0,definition},detail:current,current:registration,description:locked?'This entry was accepted. Its original entry identity, name, setup, host and representation replace any conflicting draft capture. Review the retained decision and choose accepted or withdrawn.':`${registration?'Current registration revision '+registration.revision+'. Its original entry identity is retained.':'No existing registration is recorded.'} The current permitted archer name (${result.person!.name}) and event host have been recaptured. Review the retained setup, representation and decision before applying.`};
+  return {value:{...draft,id:registration?.id??draft.id,expectedVersion:registration?.revision??0,definition},detail:current,current:registration,description:locked?'This entry was accepted, so its saved name, setup, host and club replace yours. Choose accepted or withdrawn.':`${registration?'A registration is already saved.':'No registration is saved yet.'} The form now has the current name (${result.person!.name}) and event host. Check the rest before saving.`};
  }
- return {value:{...draft,id:record?.id??draft.id,expectedVersion:record?.revision??0},detail:current,current:record,description:record?'Current revision '+record.revision+': '+((record as EventAuthorityCurrent).revoked?'revoked':(record as EventAuthorityCurrent).actions.join(', '))+'. Your intended changes remain in the form.':'No existing organizer record was selected. Review the proposed access before applying it.'};
+ return {value:{...draft,id:record?.id??draft.id,expectedVersion:record?.revision??0},detail:current,current:record,description:record?'Saved now: '+((record as EventAuthorityCurrent).revoked?'revoked':(record as EventAuthorityCurrent).actions.join(', '))+'. Your changes are still in the form.':'No organizer access is saved yet. Check it before saving.'};
 }

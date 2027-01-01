@@ -15,12 +15,12 @@ test('analysis settings for a round follow the person and never replace a differ
    const review=view.getByRole('region',{name:'Individual round review'}),form=review.locator('#review-definitions');
    const press=async(l:ReturnType<Page['locator']>)=>{if(info.project.use.hasTouch)await l.tap();else await l.click();};
    return {review,form,press,choice:review.getByRole('region',{name:'Choose analysis settings'}),
-    threshold:form.getByLabel('Diagnostic low-shot threshold'),summary:review.getByText(/^Highlighted arrows scored/),
+    threshold:form.getByLabel('Low-shot threshold'),summary:review.getByText(/^Highlighted arrows scored/),
     apply:async(value:string)=>{
-     await form.getByLabel('Diagnostic low-shot threshold').fill(value);
-     await expect(form.getByLabel('Diagnostic low-shot threshold')).toHaveValue(value);
-     await press(form.getByRole('button',{name:'Apply diagnostic definitions'}));
-     await expect(form.getByRole('status',{name:'Diagnostic settings status'})).toHaveText('Diagnostic definitions applied and saved on this device.');
+     await form.getByLabel('Low-shot threshold').fill(value);
+     await expect(form.getByLabel('Low-shot threshold')).toHaveValue(value);
+     await press(form.getByRole('button',{name:'Apply settings'}));
+     await expect(form.getByRole('status',{name:'Analysis settings status'})).toHaveText('Settings applied and saved on this device.');
     }};
   };
   const open=async(view:Page,tool:ReturnType<typeof tools>)=>{

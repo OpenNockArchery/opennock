@@ -43,7 +43,7 @@ export function ResultsView({data,refresh,vault,onOpen,pendingRounds}:ResultsPro
   </section>
  </div>;
  const pending=pendingRounds?.filter(r=>r.eventId===event.id);
- const waitForScores=<p className="notice" role="status">Sync your changes to see results.</p>;
+ const waitForScores=<p className="notice" role="status">Send your scores to see results.</p>;
  const eventField=<Field label="Results event">
   <select value={event.id} onChange={e=>{setEventId(e.target.value);setSearch('');setRoundId('');setDivision('');}}>
    {data.events.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
@@ -84,9 +84,9 @@ export function ResultsView({data,refresh,vault,onOpen,pendingRounds}:ResultsPro
   {pending?.some(r=>r.roundId===round?.id)?waitForScores:round&&preset?<><section className="panel stack">
    <div className="row"><h2>{event.name} · {round.name}</h2><span className="badge">{round.publication?'Published':roundState(round.status)}</span></div>
    <p>{preset.name}{preset.name.includes(preset.ends+' × '+preset.arrowsPerEnd)?'':' · '+preset.ends+' × '+preset.arrowsPerEnd+' arrows'} · {policy==='double'?'Double scoring':'Single record'}</p>
-   {round.publication&&<p className="notice">Official round snapshot published {dateTime(round.publication.at)}.</p>}
+   {round.publication&&<p className="notice">Published {dateTime(round.publication.at)}.</p>}
    {rows.length?<><p className="muted">{entries.length} {entries.length===1?'entry':'entries'} · {receipt?'Last score received '+dateTime(receipt):'No scores yet'}</p>
-    <Field label="Find an entry"><input type="search" placeholder="Name, archer number or bow" value={search} onChange={e=>setSearch(e.target.value)}/></Field>
+    <Field label="Find an archer"><input type="search" placeholder="Name, archer number or bow" value={search} onChange={e=>setSearch(e.target.value)}/></Field>
     {visible.length?<ResultsTable rows={visible}/>:<div className="row">
      <p>No matching entries.</p><button className="btn" onClick={()=>{setDivision('');setSearch('');}}>Clear filters</button>
     </div>}
@@ -101,7 +101,7 @@ export function ResultsView({data,refresh,vault,onOpen,pendingRounds}:ResultsPro
    </>}
    <Feedback action={publishing}/>
    <div className="row">
-    <button className="btn primary" disabled={publishing.busy||!!round.publication||!accepted.length||needsReview>0} onClick={()=>void publishing.run(()=>post('/api/publish',{eventId:event.id,roundId:round.id}),'Official round snapshot published.')}>Publish official results</button>
+    <button className="btn primary" disabled={publishing.busy||!!round.publication||!accepted.length||needsReview>0} onClick={()=>void publishing.run(()=>post('/api/publish',{eventId:event.id,roundId:round.id}),'Results published.')}>Publish official results</button>
     <button className="btn" onClick={()=>download(`results-${event.id}-${round.id}.json`,JSON.stringify({event,round,preset,standings:rows},null,2))}>Download result snapshot</button>
    </div>
   </section>}

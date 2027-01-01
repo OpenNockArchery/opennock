@@ -118,7 +118,7 @@ test('organizer who scores cannot use live review or publish while an edit is wa
    await context.setOffline(false);
    await expect.poll(()=>attempts).toBeGreaterThan(0);
    await live();
-   const notice=page.getByText('Sync your changes before reviewing this event.',{exact:true});
+   const notice=page.getByText('Send your changes before reviewing this event.',{exact:true});
    await expect(notice).toBeVisible();
    await expect(field).toHaveCount(0);
    await press(button('Event details'));
@@ -126,7 +126,7 @@ test('organizer who scores cannot use live review or publish while an edit is wa
    await expect(notice).toBeVisible();
    await expect(page.getByRole('region',{name:'Event review and publication'})).toHaveCount(0);
    await nav('Results');
-   await expect(page.getByText('Sync your changes to see results.',{exact:true})).toBeVisible();
+   await expect(page.getByText('Send your scores to see results.',{exact:true})).toBeVisible();
    await expect(page.locator('.result-standings')).toHaveCount(0);
    await expect(button('Publish official results')).toHaveCount(0);
    await expect(button('Download result snapshot')).toHaveCount(0);

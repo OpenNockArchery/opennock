@@ -132,7 +132,7 @@ test('Live scoring keeps a 200-entry field in place through scores and arrivals'
    const list=field.getByRole('region',{name:'Live scores',exact:true});
    const rows=list.locator('tbody tr');
    await expect(rows).toHaveCount(200);
-   const search=field.getByRole('searchbox',{name:'Find an entry'});
+   const search=field.getByRole('searchbox',{name:'Find an archer'});
    const inspect=(number:number)=>button('Inspect '+nameFor(number)+' '+number);
    const row=(number:number)=>rows.filter({has:inspect(number)});
    const toggle=field.locator('.live-toggle');

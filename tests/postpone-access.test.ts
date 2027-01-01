@@ -13,7 +13,7 @@ const show=(found:HoldAccess|undefined,state:object={})=>renderToStaticMarkup(cr
 describe('what an organizer reads before postponing',()=>{
  it('names each scorer, when they lose access where the event is held, and leaves the choice off',()=>{
   const html=show(access([row('a',{actions:['check-in']}),row('b',{selfScoring:true,archers:1,round:'Afternoon'}),row('c',{actions:['score','correct']})]));
-  for(const text of ['Sam a','Round 1 · 4 archers','Afternoon · Own card','<span>Check in archers</span>','<span>Record scores</span>','<span>Record scores, Correct scores</span>','These assignments end before Jan 9 is over','Extend all of these tasks to the end of Jan 10','The extra day lets phones that reconnect late send their scores.','starts off so nobody gets extra time by accident'])expect(html).toContain(text);
+  for(const text of ['Sam a','Round 1 · 4 archers','Afternoon · Own card','<span>Check in archers</span>','<span>Record scores</span>','<span>Record scores, Correct scores</span>','These assignments end before Jan 9 is over','Extend all of these tasks to the end of Jan 10','The extra day lets phones that reconnect late send their scores.','If you leave this off, their access still ends at the times above.'])expect(html).toContain(text);
   expect(html).toMatch(/Ends Jan 1, 5:00\sPM/);expect(html).toContain('type="checkbox"');expect(html).not.toContain('checked=""');
  });
  it('keeps access that can’t be extended apart, and offers nothing for it',()=>{
@@ -45,7 +45,7 @@ describe('the command that keeps scorers’ access',()=>{
   const command=buildHoldCommand({...holdDraft(event),action:'postpone',newDate:date,extendAccess},scope,'open');
   const receipt=(extended?:number)=>({...scope,revision:12,eventId:'open',commandId:command.commandId,kind:'event-hold',submitted:command,result:{hold:{state:'postponed',newDate:date},date,version:5,...(extended?{extended}:{})}});
   expect(checkedHoldReceipt(receipt(2),scope,command).result.extended).toBe(2);
-  for(const extended of [undefined,1,3])expect(()=>checkedHoldReceipt(receipt(extended),scope,command)).toThrow('could not be verified');
+  for(const extended of [undefined,1,3])expect(()=>checkedHoldReceipt(receipt(extended),scope,command)).toThrow('Couldn’t confirm this');
  });
  it('accepts a check only for this event and day, and notices any change since',()=>{
   const found=access([row('a')]);expect(checkedHoldAccess(found,scope,'open',date)).toEqual(found);

@@ -152,7 +152,7 @@ describe('group photos',()=>{
   const card=()=>f.upload({id:'paper',kind:'scorecard',entryId:f.entry.id,slot:'B',photoContext:undefined},f.reader);
   async function unavailable(response:Response){
    expect(response.status).toBe(404);
-   expect(await response.text()).toBe('Evidence is not available.');
+   expect(await response.text()).toBe('This scan or photo isn’t available.');
   }
   if(order==='group first'){
    expect((await f.upload()).status).toBe(200);

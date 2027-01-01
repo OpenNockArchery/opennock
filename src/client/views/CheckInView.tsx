@@ -56,7 +56,7 @@ function ArrivalForm({eventId,archerId,arrival,allowed,data,vault,refresh,hold,c
     <label className="check-label"><input type="checkbox" checked={value.arrived} disabled={disabled} onChange={event=>draft.edit({arrived:event.target.checked})}/>Arrived</label>
     <Field label="Arrival notes"><input value={value.notes} maxLength={2000} disabled={disabled} onChange={event=>draft.edit({notes:event.target.value})}/></Field>
     {arrival&&<Checked by={arrival.actorId} at={arrival.at} checker={checker}/>}
-    {allowed?<button className="btn" disabled={action.busy||stale}>Save arrival</button>:<p className="muted">A check-in assignment is required to update arrival.</p>}
+    {allowed?<button className="btn" disabled={action.busy||stale}>Save arrival</button>:<p className="muted">You need a check-in assignment to change this.</p>}
     <DraftState draft={draft} action={action} what="Arrival" noun="arrival" keep={allowed?()=>draft.keep(value):undefined} rows={[
       {label:'Arrived',now:yesNo(current.arrived),yours:yesNo(value.arrived)},{label:'Notes',now:current.notes,yours:value.notes}]}/>
   </form>;
@@ -75,7 +75,7 @@ function LaneAssignment({entry,available,data,vault,refresh,hold}:{entry:Entry;a
     event.preventDefault();
     void action.run(()=>refreshAfterConflict(draft.send((value,expectedVersion)=>({entryId:entry.id,expectedVersion,laneId:value.laneId||null,reason:'Assign starting lane.'}),
       body=>post<{entry:Entry&{_version:number}}>('/api/starting-lane',body),
-      ({entry:saved})=>({value:{laneId:saved.laneId??''},version:saved._version})),refresh),'Starting lane received.');
+      ({entry:saved})=>({value:{laneId:saved.laneId??''},version:saved._version})),refresh),'Starting lane saved.');
   }}>
     <Field label="Individual starting lane"><select value={draft.value.laneId} disabled={disabled} onChange={event=>draft.edit({laneId:event.target.value})}>
       <option value="">Unassigned</option>
@@ -125,14 +125,14 @@ function EquipmentForm({entry,event,arrival,data,vault,refresh,hold,checker}:{
       <button className="btn" type="button" onClick={()=>setMovement(null)}>Close assignments</button>
       <MovementView key={movement} vault={vault} data={data} refresh={refresh} {...(movement==='group'?{initialGroupId:entry.groupId??undefined}:{initialEntryId:entry.id})}/>
     </div>}
-    {warnings.map(warning=><p className="notice" key={warning}>{warning} The check below describes this entry’s original event equipment.</p>)}
-    <div className="check-in-facts"><p role="status">{status.needsReview?'Classification or equipment needs review':status.equipmentReady?(warnings.length?'Original entry equipment ready · changed shooting setup needs review':'Equipment ready'):'Equipment needs attention'}{status.required&&!status.arrived?' · Arrival pending':''}</p>
+    {warnings.map(warning=><p className="notice" key={warning}>{warning} The check below is for their original equipment.</p>)}
+    <div className="check-in-facts"><p role="status">{status.needsReview?'Classification or equipment needs review':status.equipmentReady?(warnings.length?'Original equipment ready · new setup needs a check':'Equipment ready'):'Equipment needs attention'}{status.required&&!status.arrived?' · Arrival pending':''}</p>
     {entry.checkIn&&<Checked by={entry.checkIn.actorId} at={entry.checkIn.at} checker={checker}/>}</div>
     <form className="stack" onSubmit={submit=>{
       submit.preventDefault();
       void action.run(()=>refreshAfterConflict(draft.send((value,expectedVersion)=>({entryId:entry.id,expectedVersion,...value}),
         body=>post<{entry:Entry&{_version:number}}>('/api/check-in',body),
-        ({entry:saved})=>({value:initialEquipment(saved,event),version:saved._version})),refresh),'Entry equipment check received.');
+        ({entry:saved})=>({value:initialEquipment(saved,event),version:saved._version})),refresh),'Equipment check saved.');
     }}>
       <fieldset className="stack" disabled={!allowed||action.busy||stale}><legend>Entry equipment check</legend>
         <div className="grid">
@@ -149,14 +149,14 @@ function EquipmentForm({entry,event,arrival,data,vault,refresh,hold,checker}:{
         <Field label="Equipment notes"><textarea maxLength={2000} value={value.notes} onChange={event=>edit({notes:event.target.value})}/></Field>
       </fieldset>
       {!stale&&problems.map(problem=><p className="notice" key={problem}>{problem}</p>)}
-      {allowed?<button className="btn primary" disabled={action.busy||stale||!draft.pending&&problems.length>0}>Save equipment check</button>:<p className="muted">A check-in assignment is required to update this entry.</p>}
+      {allowed?<button className="btn primary" disabled={action.busy||stale||!draft.pending&&problems.length>0}>Save equipment check</button>:<p className="muted">You need a check-in assignment to change this.</p>}
       <DraftState draft={draft} action={action} what="This entry or its checks" noun="equipment check" note={status.needsReview?`This entry is now ${[entry.bow,entry.division].filter(Boolean).join(' · ')} and needs another equipment check.`:undefined} rows={[
         {label:'Bow',now:current.bow,yours:value.bow},{label:'Arrows',now:String(current.arrowsBrought),yours:String(value.arrowsBrought)},
         ...(event.checkIn?.checklist??[]).map(check=>({label:check.label,now:yesNo(current.checks[check.id]),yours:yesNo(value.checks[check.id]??false)})),
         {label:'Ready',now:yesNo(current.ready),yours:yesNo(value.ready)},{label:'Notes',now:current.notes,yours:value.notes}]}
         // The event may have a different checklist now.
         keep={allowed?()=>draft.keep({...value,checks:Object.fromEntries(Object.keys(current.checks).map(id=>[id,value.checks[id]??false]))}):undefined}/>
-      <p className="hint">These are the event’s own checks, not formal equipment certification.</p>
+      <p className="hint">This isn’t an official equipment inspection.</p>
     </form>
   </section>;
 }

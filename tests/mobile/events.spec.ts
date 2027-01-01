@@ -37,7 +37,7 @@ test('visiting archer registration survives a lost receipt and supports scoring 
  await form.getByLabel('New archer name',{exact:true}).fill(visitorName);const bow=form.getByRole('combobox',{name:'Bow type',exact:true});
  await expect(bow.locator('option')).toHaveText(['Choose a bow','Recurve','Compound','Barebow','Longbow']);
  await bow.selectOption('Recurve');await form.getByLabel('Archer number',{exact:true}).fill('Guest-1');await form.getByRole('combobox',{name:'Representing',exact:true}).selectOption('external-club');await form.getByLabel('Other club name',{exact:true}).fill('Synthetic Visiting Club');
- await expect(form.getByRole('combobox',{name:'Registration state',exact:true})).toHaveValue('accepted');await expect(form.getByRole('complementary',{name:'Registration audience identity'})).toBeVisible();
+ await expect(form.getByRole('combobox',{name:'Registration state',exact:true})).toHaveValue('accepted');await expect(form.getByRole('complementary',{name:'Results visibility'})).toBeVisible();
  await expect.poll(async()=>JSON.parse(await draftBytes(page)).length).toBeGreaterThan(0);await noOverflow(page);
  const encrypted=await draftBytes(page);expect(JSON.parse(encrypted).length).toBeGreaterThan(0);expect(encrypted).not.toContain(visitorName);expect(encrypted).not.toContain('Synthetic Visiting Club');
  gateway.setFault('/api/event-management/registration','drop-after-commit-then-hold');await form.getByRole('button',{name:'Create archer registration',exact:true}).tap();await expect(form.getByRole('button',{name:'Retry event change',exact:true})).toBeEnabled({timeout:25_000});
@@ -60,10 +60,10 @@ test('visiting archer registration survives a lost receipt and supports scoring 
  const boot=await json<Bootstrap>(page.request,'/bootstrap'),person=boot.people.find(row=>row.id===original.definition.personId)!,entry=boot.entries.find(row=>row.id===original.definition.entryId)!;
  expect(person.name).toBe(visitorName);expect(person.coachIds).toEqual([]);expect(person.guardianIds).toEqual([]);expect(entry.status).toBe('accepted');expect((await json(page.request,'/clubs/'+club.record.id)).memberships).toEqual([]);expect(boot.eventRegistrations).toBeUndefined();expect(boot.eventAuthorities).toBeUndefined();
  // History left open follows the entry when its decision changes elsewhere.
- const revisions=card.getByRole('heading',{name:/^Revision /});
- await card.getByText('Registration history',{exact:true}).tap();await expect(revisions).toHaveText(['Revision 1']);
+ const revisions=card.getByRole('heading',{name:/^Change /});
+ await card.getByText('Registration history',{exact:true}).tap();await expect(revisions).toHaveText(['Change 1']);
  for(const [index,state] of ['withdrawn','accepted'].entries())await json(page.request,'/event-management/registration',{commandId:crypto.randomUUID(),id:original.id,expectedGeneration:original.expectedGeneration,expectedVersion:index+1,reason:'Record the archer’s plans.',definition:{...original.definition,state}});
- await expect(revisions).toHaveText(['Revision 3','Revision 2','Revision 1']);
+ await expect(revisions).toHaveText(['Change 3','Change 2','Change 1']);
  // A successful new-person receipt clears the creation draft rather than reopening the old entry.
  await page.getByRole('button',{name:'Register new archer',exact:true}).tap();await expect(page.getByRole('form',{name:'Register new archer',exact:true}).getByLabel('New archer name',{exact:true})).toHaveValue('');
  // Register-only access is event scoped and never grants scoring or unrelated profiles.
