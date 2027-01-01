@@ -525,7 +525,7 @@ app.post('/api/admin/:collection',settledSave(async c=>{
     const entries=await list<Entry>(c.env.DB,state.generation,'entries');
     // The form says where each added archer was when they were picked.
     const moved=movedSince(entries,item.id,item.entryIds,check(picksSchema.optional(),input.expectedAssignments));if(moved.length)fail(movedMessage(moved),409);
-    if(entries.some(e=>e.groupId===item.id&&!item.entryIds.includes(e.id)))fail('Before removing this archer from the group, choose their lane or Unassigned in Groups & lanes.',409);
+    if(entries.some(e=>e.groupId===item.id&&!item.entryIds.includes(e.id)))fail('To take this archer out of the group, choose No group or Individual lane in Groups & lanes.',409);
     for(const entry of entries.filter(e=>item.entryIds.includes(e.id))){
       if(entry.groupId!==item.id){
         changes.push({collection:'entries',id:entry.id,before:await get(c.env.DB,state.generation,'entries',entry.id),body:{...entry,groupId:item.id,laneId:null}});

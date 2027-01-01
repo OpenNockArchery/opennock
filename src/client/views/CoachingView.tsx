@@ -35,7 +35,7 @@ function endSummary(result:EndResult|undefined,double:boolean){
  if(!complete)return 'End in progress';
  if(comparison.status==='awaiting'){
   if(comparison.scoreAgrees)return 'Paper check pending';
-  return double||partner?'Waiting for both scores':'Not sent yet';
+  return double||partner?'Waiting for both scores':'Waiting to sync';
  }
  const points=total+(total===1?' point':' points');
  if(!partner)return points;

@@ -92,7 +92,7 @@ const scoreProjection=(score:ScoreEnd,canCorrect:boolean,preset:Preset):ReviewSc
 async function publicationReview(env:Env,ctx:EventAccessContext,roundId:string){
  const loaded=await reviewData(env,ctx,roundId),{data,context,preset}=loaded;
  // Check before computing any totals/counts. Extra permissions never bypass a keeper's blind comparison.
- if(!canReviewPublication(ctx.user,data,context.round,true))deny('Finish your own scoring before you review results.',403);
+ if(!canReviewPublication(ctx.user,data,context.round,true))deny('Both scorers must finish and send their scores before you can review results.',403);
  data.classificationAssignments=await rows<ClassificationAssignment>(env,ctx,'classificationAssignments',4000,{roundId});
  if(context.round.classificationPolicy){const ref=context.round.classificationPolicy,scheme=await get<ClassificationScheme>(env.DB,ctx.state.generation,'classificationSchemes',ref.id+'@'+ref.version);data.classificationSchemes=scheme?[scheme.body]:[];}
  const accepted=data.entries.filter(entry=>entry.status==='accepted');

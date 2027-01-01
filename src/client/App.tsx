@@ -295,7 +295,7 @@ function Login({initialized,setupAllowed,passwordEmail,user,initialError,invite,
     </section>
     <section className="login-form"><div className="stack">{oldWork?<OldPasswordStep
       onOpen={old=>finishOldWork(data=>Vault.reprotect(old,password,data))}
-      onSkip={()=>finishOldWork(data=>Vault.startBeside(password,data))} onCancel={leaveOldWork}/>:forgot&&passwordEmail?<ForgotPassword initialEmail={email} request="/password-code" redeem="/password-code/redeem"
+      onSkip={()=>finishOldWork(data=>Vault.startBeside(password,data))} onCancel={leaveOldWork}/>:forgot&&passwordEmail?<ForgotPassword initialEmail={email} request="/password-code" redeem="/password-code/redeem" doneHint="Keep your old password. You may need it to open unsent scores."
       before={async()=>{if(signOutPending())await finishSignOut();}} onEmail={value=>{setEmail(value);setPassword('');setError('');}} onBack={()=>setForgot(false)}/>:<>
       <h2>{mfa?'Verify your sign-in':joining?'Create an archer account':invite?'Accept your invitation':create?'Create your account':'Welcome back'}</h2>
       {joining&&<p className="muted">Score privately and join a club whenever you’re ready.</p>}

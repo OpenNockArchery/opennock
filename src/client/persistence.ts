@@ -525,7 +525,7 @@ export class Vault {
       const indexed=changes.operations.has(receipt.operationId)?changes.operations.get(receipt.operationId):this.operations.get(receipt.operationId);if(!indexed)continue;
       const queued=indexed.queued,key=operationKey(queued.operation),local=changes.records.get(key)??this.state.records[key];
       if(receipt.status==='received'||receipt.status==='duplicate'){
-        if(!Number.isSafeInteger(receipt.revision)||receipt.revision!==queued.operation.baseRevision+1||!receipt.receivedAt||!Number.isFinite(Date.parse(receipt.receivedAt)))throw new Error('The server’s reply was incomplete. Your scores are still on this device, waiting to be sent.');
+        if(!Number.isSafeInteger(receipt.revision)||receipt.revision!==queued.operation.baseRevision+1||!receipt.receivedAt||!Number.isFinite(Date.parse(receipt.receivedAt)))throw new Error('We couldn’t confirm your scores arrived. They’re still on this device.');
         changes.operations.set(receipt.operationId,undefined);
         if(local?.score.lastOperationId===receipt.operationId)changes.records.set(key,{...local,status:'received',reason:undefined,score:{...local.score,receivedAt:receipt.receivedAt,revision:receipt.revision!}});
       }else if(receipt.status==='blocked'&&['concurrent-change','predecessor-pending','declaration-pending'].includes(receipt.retry??'')){

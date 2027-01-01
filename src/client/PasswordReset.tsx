@@ -37,7 +37,7 @@ export function ResetPassword({token,onDone}:{token:string;onDone:()=>void}){
    setError((cause as Error).message);setState('form');
   }
  }
- if(state==='done')return <LoginFrame><h2>Password changed</h2><p>You’re signed out everywhere. Sign in with your new password.</p><button className="btn primary" onClick={onDone}>Go to sign in</button></LoginFrame>;
+ if(state==='done')return <LoginFrame><h2>Password changed</h2><p>You’re signed out everywhere. Sign in with your new password.</p><p className="hint">Keep your old password. You may need it to open unsent scores.</p><button className="btn primary" onClick={onDone}>Go to sign in</button></LoginFrame>;
  if(state==='unknown')return <LoginFrame><h2>Check your new password</h2><p role="alert" className="notice">We can’t tell if your password changed. Try signing in with the new one. If that doesn’t work, use the link again.</p><button className="btn primary" onClick={()=>setState('form')}>Try again</button><button className="btn" onClick={onDone}>Go to sign in</button></LoginFrame>;
  return <LoginFrame><h2>Choose a new password</h2><p className="muted">This signs you out on every device.</p>
   <form className="stack" onSubmit={submit}>

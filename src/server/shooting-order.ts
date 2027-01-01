@@ -139,14 +139,14 @@ export async function saveOrderSettings(env:Env,user:User,input:unknown):Promise
  let preference:OrderPreference|undefined,record:OrderRecord|undefined;
  if(command.preference){
   const id=await prefId(scope.keeperId,context.entry.body.archerId),before=await get<OrderPreference>(env.DB,state.generation,'orderPreferences',id);
-  if((before?.version??0)!==command.preference.expectedVersion)deny('This setting changed. Reload it.');
+  if((before?.version??0)!==command.preference.expectedVersion)deny('This setting was changed somewhere else. Ask the organizer to check it.');
   preference={id,keeperId:scope.keeperId,archerId:context.entry.body.archerId,revision:(before?.body.revision??0)+1,enabled:command.preference.enabled,actorId:user.id,at,commandId:command.commandId};
   changes.push({collection:'orderPreferences',id,before,body:preference});
  }
  if(command.round){
   const id=await recordId(scope),before=await get<OrderRecord>(env.DB,state.generation,'orderRecords',id);
   if(!before)deny('This older assignment can’t be changed here. Ask the organizer to review it.');
-  if((before?.version??0)!==command.round.expectedVersion)deny('This setting changed. Reload it.');
+  if((before?.version??0)!==command.round.expectedVersion)deny('This setting was changed somewhere else. Ask the organizer to check it.');
   if(command.round.firstEnd>context.preset.body.ends)deny('The affected end exceeds the pinned round.');
   const highest=await lastReceived(env.DB,state,scope);
   if(command.round.firstEnd<=highest)deny('This end already has scores. Choose a later end.');

@@ -43,7 +43,7 @@ export async function loadAudience<T extends AudienceWatermark>(path:string,sign
   }
   let payload:{error?:string;requestId?:string};
   try{payload=await response.json();}catch{
-    throw failure('The server’s reply was incomplete. Try again.',502,response.headers.get('X-Request-ID')??undefined);
+    throw failure('The server’s reply was incomplete. Check if it worked before you try again.',502,response.headers.get('X-Request-ID')??undefined);
   }
   if(!response.ok)throw failure(payload?.error||`Request failed (${response.status}).`,response.status,payload?.requestId);
   return {status:200,value:payload as T,etag:response.headers.get('ETag'),accessTag:responseTag};

@@ -19,7 +19,7 @@ function SavedEnd({state,vault,refresh,queued}:Props&{queued:QueuedOperation}){
  const item=pendingWorkItem(state,queued),decision=vault&&reviewedScore(state,queued);
  const replacement=vault&&refresh&&changedScore(state,queued),end=decidedEnd(state,queued);
  const [confirm,setConfirm]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
- const status={pending:'Not sent yet',rejected:'Not accepted',conflict:'Conflicting edits',blocked:'Needs review'}[item.status];
+ const status={pending:'Waiting to sync',rejected:'Not accepted',conflict:'Conflicting edits',blocked:'Needs review'}[item.status];
  async function copy(){
   try{await navigator.clipboard.writeText(JSON.stringify(item.evidence,null,2));setNotice('Copied. Share only with the person reviewing this end.');}
   catch{setNotice('Open Saved details and copy the text.');}
@@ -114,7 +114,7 @@ export function PendingWork({state,vault,refresh,onClose}:Props){
   <div className="row spread"><h2>Saved work</h2>{onClose&&<button className="btn" aria-label="Close saved work review" onClick={onClose}>Close</button>}</div>
   {vault&&<><PendingUploads vault={vault} canRetry={false}/><PendingPaperCards vault={vault} canRetry={false}/></>}
   <PendingOrderSettings state={state} vault={vault} canRetry={!!onClose}/>
-  {empty?<p>Nothing waiting to send.</p>:<p className="hint">Keep this device’s data until you’ve reviewed these changes.</p>}
+  {empty?<p>Nothing waiting to sync.</p>:<p className="hint">Keep this device’s data until you’ve reviewed these changes.</p>}
   {onClose&&vault&&hasRetiredEdits(state)&&<p className="notice">A paper card moved to another archer. Your earlier edits stayed on this device.</p>}
   {cards.slice(0,limit).map(queued=><SavedEnd state={state} refresh={refresh} vault={onClose?vault:undefined} key={queued.operation.id} queued={queued}/>)}
   {cards.length>limit&&<button className="btn" onClick={()=>setLimit(value=>value+20)}>Show more</button>}

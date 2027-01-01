@@ -213,8 +213,8 @@ describe('fragment migration and failure recovery',()=>{
     const f=fixture(),vault=await Vault.unlock(f.data.user.email,f.password,f.data);
     await vault.capture(f.context,f.initial,s=>({...s,marks:[{id:'one',symbol:'10'}]}));
     const operationId=vault.state.outbox[0].operation.id,before=vault.state;
-    await expect(vault.receipt([{operationId,status:'received'}])).rejects.toThrow('reply was incomplete');
-    await expect(vault.receipt([{operationId,status:'duplicate',revision:9,receivedAt:'2026-11-21T10:00:00Z'}])).rejects.toThrow('reply was incomplete');
+    await expect(vault.receipt([{operationId,status:'received'}])).rejects.toThrow('couldn’t confirm your scores arrived');
+    await expect(vault.receipt([{operationId,status:'duplicate',revision:9,receivedAt:'2026-11-21T10:00:00Z'}])).rejects.toThrow('couldn’t confirm your scores arrived');
     expect(vault.state).toBe(before);expect(vault.state.records[f.key].status).toBe('saved');expect(vault.state.outbox).toHaveLength(1);
     await vault.lock();
   });

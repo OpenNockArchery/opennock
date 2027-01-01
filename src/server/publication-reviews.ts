@@ -89,7 +89,7 @@ async function entryData(env:Env,ctx:EventAccessContext,frozen:Frozen,entryId:st
  const where="AND event_id=? AND COALESCE(json_extract(body,'$.roundId'),event_id)=? AND entry_id=?",values=[ctx.event.id,frozen.round.id,entryId];
  const scores=(await bounded<ScoreEnd>(env,ctx,'scores',where,values)).map(row=>row.body);
  const data:Bootstrap={siteId:ctx.state.site_id,generation:ctx.state.generation,revision:ctx.state.revision,user:ctx.user,events:[ctx.event.body],rounds:[frozen.round],presets:[frozen.preset],entries:[entry],grants:currentGrants,scores,laneVisits:[],people:[],cohorts:[],groups:[],lanes:[],notes:[],goals:[],evidence:[]};
- if(!canReviewPublication(ctx.user,data,frozen.round,true))fail('Finish your own scoring before you review results.',403);
+ if(!canReviewPublication(ctx.user,data,frozen.round,true))fail('Both scorers must finish and send their scores before you can review results.',403);
  if(privacyOnly)return null;
  const laneVisits=(await bounded<LaneVisit>(env,ctx,'laneVisits',where,values)).map(row=>row.body),classificationAssignments=(await bounded<ClassificationAssignment>(env,ctx,'classificationAssignments',where,values)).map(row=>row.body);
  const result=standings([entry],scores,frozen.preset,roundPolicy(frozen.round),frozen.round.id,laneVisits,{round:frozen.round,assignments:classificationAssignments,schemes:frozen.schemes})[0];

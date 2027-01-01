@@ -166,7 +166,7 @@ export function workflowRoutes(app:Hono<AppEnv>){
     if(!context)deny('Round not found.',404);const {event,round}=context;
     // Fence the original snapshot before deriving or returning any diagnostics.
     const access=await authorizeEventAction(c.env.DB,state,user,event.id,'publish');
-    if(!canReviewPublication(user,data,round))deny('Finish your own scoring before you review results.',409);
+    if(!canReviewPublication(user,data,round))deny('Both scorers must finish and send their scores before you can review results.',409);
     if(round.legacyCaptureAmbiguous)deny('This round’s original scoring rules are unclear. An official needs to review them before publishing.',409);
     const preset=roundPreset(data,round);if(!preset)deny('Pinned rules are unavailable.',409);
     const policy=roundPolicy(round),entries=data.entries.filter(e=>e.eventId===event.id),accepted=entries.filter(e=>e.status==='accepted');

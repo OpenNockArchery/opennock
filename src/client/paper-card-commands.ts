@@ -71,7 +71,7 @@ export async function queuePaperCardCommand(vault:DraftVault,command:PaperCardCo
  if(existing!==undefined){const prior=parsePending(key,existing);if(!prior||prior.actorId!==actorId||!equal(prior.command,parsed)||!equal(prior.before??null,before??null)||!equal(prior.target??null,target??null))throw new Error('This paper command ID already has retained content.');if(!clearDraftKey)return;}
  for(const item of pendingPaperCardCommands(vault)){
   if(item.command.commandId===parsed.commandId)continue;
-  if(item.command.cardId===parsed.cardId)throw new Error('This card already has a change waiting to send.');
+  if(item.command.cardId===parsed.cardId)throw new Error('This card already has an unconfirmed change. Retry it first.');
   if(item.command.commandId===parsed.commandId)throw new Error('This paper command ID is already in use.');
  }
  for(const [receiptDraftKey,value]of Object.entries(vault.state.drafts??{}))if(receiptDraftKey.startsWith(receiptPrefix)){
@@ -85,7 +85,7 @@ export async function queuePaperCardCommand(vault:DraftVault,command:PaperCardCo
   if(current!==undefined){const prior=parsePending(key,current);if(!prior||prior.actorId!==actorId||!equal(prior.command,parsed)||!equal(prior.before??null,before??null)||!equal(prior.target??null,target??null))throw new Error('This paper command ID already has retained content.');}
   else {
    for(const [draftKey,value]of Object.entries(state.drafts))if(draftKey.startsWith(commandPrefix)){
-    const other=parsePending(draftKey,value);if(other?.command.commandId===parsed.commandId)continue;if(other?.command.cardId===parsed.cardId)throw new Error('This card already has a change waiting to send.');
+    const other=parsePending(draftKey,value);if(other?.command.commandId===parsed.commandId)continue;if(other?.command.cardId===parsed.cardId)throw new Error('This card already has an unconfirmed change. Retry it first.');
    }
    state.drafts[key]=pending;
   }
